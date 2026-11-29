@@ -703,8 +703,8 @@ namespace TimingShow.Options
                         s.Diag_UpdateTrace = NewUIWidgets.Toggle("Toggle_DiagUpdateTrace", s.Diag_UpdateTrace, null, 0f, UpdateBridge.Supported);
                         if (!updateTrace && s.Diag_UpdateTrace) UpdateBridge.CheckNow();
 
-                        s.Debug_SkipUpdateChecksum = NewUIWidgets.Toggle("Toggle_DebugSkipChecksum", s.Debug_SkipUpdateChecksum, "Desc_DebugSkipChecksum", 0f, UpdateBridge.Supported);
-                        s.Debug_SkipTlsValidation = NewUIWidgets.Toggle("Toggle_DebugSkipTls", s.Debug_SkipTlsValidation, "Desc_DebugSkipTls", 0f, UpdateBridge.Supported);
+                        s.Debug_SkipUpdateChecksum = NewUIWidgets.Toggle("Toggle_DebugSkipChecksum", s.Debug_SkipUpdateChecksum, null, 0f, UpdateBridge.Supported);
+                        s.Debug_SkipTlsValidation = NewUIWidgets.Toggle("Toggle_DebugSkipTls", s.Debug_SkipTlsValidation, null, 0f, UpdateBridge.Supported);
                     }
 
                     s.Diag_BoundsIntervalSec = NewUIWidgets.FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, s.Diag_BoundsIntervalSec, 0.1f, 5f);

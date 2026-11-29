@@ -802,8 +802,8 @@ namespace TimingShow.Options
                 bool previousGuiEnabled = GUI.enabled;
                 GUI.enabled = UpdateBridge.Supported;
                 Toggle(ref ModContext.Settings.Diag_UpdateTrace, "Toggle_DiagUpdateTrace", 0f);
-                ModContext.Settings.Debug_SkipUpdateChecksum = ToggleWithDescription(ModContext.Settings.Debug_SkipUpdateChecksum, "Toggle_DebugSkipChecksum", "Desc_DebugSkipChecksum", "", 0f);
-                ModContext.Settings.Debug_SkipTlsValidation = ToggleWithDescription(ModContext.Settings.Debug_SkipTlsValidation, "Toggle_DebugSkipTls", "Desc_DebugSkipTls", "", 0f);
+                Toggle(ref ModContext.Settings.Debug_SkipUpdateChecksum, "Toggle_DebugSkipChecksum", 0f);
+                Toggle(ref ModContext.Settings.Debug_SkipTlsValidation, "Toggle_DebugSkipTls", 0f);
                 GUI.enabled = previousGuiEnabled;
                 if (!updateTrace && ModContext.Settings.Diag_UpdateTrace) UpdateBridge.CheckNow();
             }
