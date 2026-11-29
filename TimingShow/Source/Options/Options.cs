@@ -235,7 +235,9 @@ namespace TimingShow.Options
                 Toggle(ref ModContext.Settings.HUD_UseJudgeColor, "HUD_UseJudgeColor");
                 if (ModContext.Settings.HUD_UseJudgeColor)
                 {
-                    if (!HitMarginCompat.IsR150)
+                    if (HitMarginCompat.IsR150)
+                        Toggle(ref ModContext.Settings.HUD_FollowGameColor, "HUD_FollowGameColor", OptionsWidgets.ContentIndent + 20f);
+                    else
                         Toggle(ref ModContext.Settings.HUD_EnableXPerfect, "Enable_XP", OptionsWidgets.ContentIndent + 20f);
                 }
                 Toggle(ref ModContext.Settings.HUD_ShowAngle, "Toggle_ShowAngle");

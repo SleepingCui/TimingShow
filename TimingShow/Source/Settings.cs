@@ -81,6 +81,7 @@ namespace TimingShow
         public int PercHUD = 1;
         public string HUD_Format = "Timing - {0}";
         public bool HUD_UseJudgeColor;
+        public bool HUD_FollowGameColor = true;
         public bool HUD_ShowAngle;
         public bool HUD_Bump;
         public bool HUD_UseCustomFont;

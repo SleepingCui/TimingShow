@@ -72,7 +72,7 @@ namespace TimingShow.Patches
                     ? Players.Current
                     : Players.Get(0);
 
-                Color targetColor = JColors.GetColor(judge, player.IsXPerfect(judge), ModContext.Settings.Planet_EnableXPerfect);
+                Color targetColor = JColors.GetReplacementTextColor(judge, player.IsXPerfect(judge), ModContext.Settings.Planet_EnableXPerfect, player.LastTiming);
 
                 string timingText = ModContext.Settings.Planet_ShowAngle ? ModContext.FormatAngle(player.LastAngle, ModContext.Settings.Perc2)
                     : ModContext.Format(player.LastTiming, ModContext.Settings.Perc2);
@@ -93,7 +93,7 @@ namespace TimingShow.Patches
                 state.Replaced = label.text;
 
                 if (judge == HitMan.XPerfect)
-                    HideXPerfectBorder(__instance);
+                    SyncXPerfectBorder(__instance, label.text, targetColor);
             }
 
             private sealed class ReplacedText
@@ -127,7 +127,19 @@ namespace TimingShow.Patches
             private static FieldInfo _xPerfectBorderField;
             private static bool _xPerfectBorderResolved;
 
-            private static void HideXPerfectBorder(scrHitTextMesh instance)
+            // Keep the border object active so its XPerfect particle is not disabled with it.
+            private static void SyncXPerfectBorder(scrHitTextMesh instance, string text, Color color)
+            {
+                TextMeshPro border = GetXPerfectBorder(instance);
+                if (border == null) return;
+
+                border.richText = true;
+                border.text = text;
+                border.color = color;
+                border.ForceMeshUpdate();
+            }
+
+            private static TextMeshPro GetXPerfectBorder(scrHitTextMesh instance)
             {
                 if (!_xPerfectBorderResolved)
                 {
@@ -143,24 +155,21 @@ namespace TimingShow.Patches
                         ModLog.UnityLog($"xPerfectBorder not available, skipping native border handling: {e.Message}");
                     }
                 }
-                if (_xPerfectBorderField == null) return;
+                if (_xPerfectBorderField == null) return null;
 
                 try
                 {
                     object border = _xPerfectBorderField.GetValue(instance);
-                    if (border is Component component)
-                    {
-                        if (component != null) component.gameObject.SetActive(false);
-                    }
-                    else if (border is GameObject go)
-                    {
-                        if (go != null) go.SetActive(false);
-                    }
+                    if (border is TextMeshPro text) return text;
+                    if (border is Component component) return component.GetComponent<TextMeshPro>();
+                    if (border is GameObject go) return go.GetComponent<TextMeshPro>();
                 }
                 catch (Exception e)
                 {
-                    ModLog.UnityLog($"Failed to disable xPerfectBorder: {e.Message}");
+                    ModLog.UnityLog($"Failed to access xPerfectBorder: {e.Message}");
                 }
+
+                return null;
             }
 
             private static bool ShouldReplace(HitMan judge)
@@ -452,7 +461,7 @@ namespace TimingShow.Patches
                 Settings s = ModContext.Settings;
                 if (s.Title_UseJudgeColor)
                 {
-                    Color color = JColors.GetColor(player.LastJudge, player.IsXPerfect(player.LastJudge), s.Title_EnableXPerfect);
+                    Color color = JColors.GetReplacementTextColor(player.LastJudge, player.IsXPerfect(player.LastJudge), s.Title_EnableXPerfect, player.LastTiming);
                     value = "<color=#" + ColorUtility.ToHtmlStringRGB(color) + ">" + value + "</color>";
                 }
 

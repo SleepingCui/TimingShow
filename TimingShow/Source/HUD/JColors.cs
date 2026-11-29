@@ -86,10 +86,77 @@ namespace TimingShow.HUD
                 case HitMan.PerfectPlus:
                     return GetGameColor("colourPerfectPlus", "colourPerfect");
                 case HitMan.EarlyPerfect:
+                    return GetGameColor("colourLittleEarly", "colourPerfect");
                 case HitMan.LatePerfect:
+                    return GetGameColor("colourLittleLate", "colourPerfect");
                 default:
                     return GetGameColor("colourPerfect");
             }
+        }
+
+        // Native text carries fast/slow <color> tags from HitMargin.FormatWithTextMode; replacing it drops them.
+        public static Color GetReplacementTextColor(HitMan judge, bool isXP, bool enableXP, double timing)
+        {
+            Color color = GetColor(judge, isXP, enableXP);
+            if (!HitMarginCompat.IsR150 || double.IsNaN(timing) || double.IsInfinity(timing)) return color;
+
+            int msDiff = Convert.ToInt32(timing);
+            if (msDiff == 0) return color;
+            if (judge == HitMan.FailMiss || judge == HitMan.FailOverload || judge == HitMan.OverPress) return color;
+
+            int preset = GetHitMarginColorPreset();
+            if (preset == 0 || preset == 1)
+            {
+                if (IsClassicPerfect(judge)) return color;
+            }
+            else if (preset == 2)
+            {
+                if (judge == HitMan.XPerfect) return color;
+            }
+            else
+            {
+                return color;
+            }
+
+            bool late = msDiff > 0;
+            if (ReadSwapFastSlowColor()) late = !late;
+            return late ? SlowColor : FastColor;
+        }
+
+        private static bool IsClassicPerfect(HitMan judge)
+        {
+            return judge == HitMan.PerfectMinus || judge == HitMan.XPerfect || judge == HitMan.PerfectPlus
+                || judge == HitMan.Auto || judge == HitMan.Midspin || judge == HitMan.Multipress;
+        }
+
+        private static int GetHitMarginColorPreset()
+        {
+            object value = ReadMember(typeof(Persistence), null, "hitMarginColor", BindingFlags.Public | BindingFlags.Static);
+            return value == null ? 0 : Convert.ToInt32(value);
+        }
+
+        private static bool ReadSwapFastSlowColor()
+        {
+            object value = ReadMember(typeof(Persistence), null, "swapHitMarginFastSlowColor", BindingFlags.Public | BindingFlags.Static);
+            return value is bool swap && swap;
+        }
+
+        private static Color FastColor => ReadExtendedColor("FastColor", Color.blue);
+
+        private static Color SlowColor => ReadExtendedColor("SlowColor", Color.red);
+
+        private static Color ReadExtendedColor(string name, Color fallback)
+        {
+            try
+            {
+                Type extended = typeof(ColourSchemeHitMargin).GetNestedType("Extended", BindingFlags.Public | BindingFlags.NonPublic);
+                FieldInfo field = extended?.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                if (field?.GetValue(null) is Color color) return color;
+            }
+            catch
+            {
+            }
+            return fallback;
         }
         
         private static Color GetGameColor(string name) => GetGameColor(name, null);

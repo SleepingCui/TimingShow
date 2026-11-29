@@ -414,8 +414,13 @@ namespace TimingShow.Options
                     DrawHudRows(ref s.HUD_x, ref s.HUD_y, ref s.HUD_scale, ref s.HUD_bold, ref s.HUD_align, ref s.HUD_Format, ref s.PercHUD);
                     DrawHudFontRow(ref s.HUD_UseCustomFont, ref s.HUD_FontPath);
                     s.HUD_UseJudgeColor = NewUIWidgets.Toggle("HUD_UseJudgeColor", s.HUD_UseJudgeColor);
-                    if (s.HUD_UseJudgeColor && !HitMarginCompat.IsR150)
-                        s.HUD_EnableXPerfect = NewUIWidgets.Toggle("Enable_XP", s.HUD_EnableXPerfect, null, 16f);
+                    if (s.HUD_UseJudgeColor)
+                    {
+                        if (HitMarginCompat.IsR150)
+                            s.HUD_FollowGameColor = NewUIWidgets.Toggle("HUD_FollowGameColor", s.HUD_FollowGameColor, null, 16f);
+                        else
+                            s.HUD_EnableXPerfect = NewUIWidgets.Toggle("Enable_XP", s.HUD_EnableXPerfect, null, 16f);
+                    }
                     s.HUD_ShowAngle = NewUIWidgets.Toggle("Toggle_ShowAngle", s.HUD_ShowAngle);
                     s.HUD_Bump = NewUIWidgets.Toggle("Toggle_Bump", s.HUD_Bump);
                     s.Coop_TimingHUD = NewUIWidgets.Toggle("Toggle_CoopPlayers", s.Coop_TimingHUD);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -104,6 +105,7 @@ namespace TimingShow.HUD
                 string timing = Coop.Join(ModContext.Settings.Coop_TimingHUD, FormatTiming);
                 BumpTrigger.Timing(timing);
                 UpdateTextHUD(_hudInstance, ModContext.Settings.HUD_Format, timing, ModContext.Settings.HUD_x, ModContext.Settings.HUD_y, ModContext.Settings.HUD_scale, ModContext.Settings.HUD_align, ModContext.Settings.HUD_bold);
+                UpdateXPerfectBorder(_hudInstance, ModContext.Settings.HUD_Format, timing);
             }
 
             // avg offset hud
@@ -145,13 +147,64 @@ namespace TimingShow.HUD
                 ? player.LastAngle.ToString("F" + s.PercHUD)
                 : player.LastTiming.ToString("F" + s.PercHUD);
 
+            string value = number + (s.HUD_ShowAngle ? "°" : "ms");
             if (s.HUD_UseJudgeColor)
             {
-                Color color = JColors.GetColor(player.LastJudge, player.IsXPerfect(player.LastJudge), s.HUD_EnableXPerfect);
-                number = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>" + number + "</color>";
+                Color color = ResolveJudgeColor(player, s);
+                value = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>" + value + "</color>";
             }
 
-            return number + (s.HUD_ShowAngle ? "°" : "ms");
+            return value;
+        }
+
+        private static Color ResolveJudgeColor(PlayerSession player, Settings s)
+        {
+            if (s.HUD_FollowGameColor)
+                return JColors.GetReplacementTextColor(player.LastJudge, player.IsXPerfect(player.LastJudge), s.HUD_EnableXPerfect, player.LastTiming);
+            return JColors.GetColor(player.LastJudge, player.IsXPerfect(player.LastJudge), s.HUD_EnableXPerfect);
+        }
+
+        private static void UpdateXPerfectBorder(TextUI instance, string format, string value)
+        {
+            if (instance == null) return;
+
+            Settings s = ModContext.Settings;
+            PlayerSession player = Players.Get(0);
+            bool show = s.HUD_UseJudgeColor && !(Coop.IsCoop && s.Coop_TimingHUD) && player.LastJudge == HitMan.XPerfect;
+            instance.SetXPerfectBorder(show, show ? ResolveJudgeColor(player, s) : Color.white, show ? BuildXPerfectBorderText(format, value) : null);
+        }
+
+        private static string BuildXPerfectBorderText(string format, string value)
+        {
+            if (string.IsNullOrEmpty(format))
+                return "<alpha=#FF>" + value;
+
+            const string marker = "\u0001";
+            string template;
+            try
+            {
+                template = string.Format(format, marker);
+            }
+            catch
+            {
+                return "<alpha=#FF>" + value;
+            }
+
+            if (!template.Contains(marker))
+                return "<alpha=#00>" + template;
+
+            // Keep the formatted literal text in place for layout, but hide it on the border layer.
+            string[] parts = template.Split(new[] { marker }, System.StringSplitOptions.None);
+            StringBuilder builder = new StringBuilder(template.Length + value.Length * parts.Length + 64);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (i > 0)
+                    builder.Append("<alpha=#FF>").Append(value);
+                if (parts[i].Length > 0)
+                    builder.Append("<alpha=#00>").Append(parts[i]);
+            }
+
+            return builder.ToString();
         }
 
         private static string FormatAvg(PlayerSession player)
