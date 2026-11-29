@@ -15,12 +15,16 @@
 
 - **除非用户明确要求，否则不得创建提交、修改提交历史、推送分支或执行其他会写入远端仓库的操作。** 用户要求实现、修复或审查代码，不代表授权提交或推送。
 - 默认只在工作区内完成所需改动，并保留用户已有的未提交变更。不要为了整理工作区而撤销、覆盖或重排无关改动。
+- 提交首行使用 `<type>(<scope>): <摘要>`，type 按改动性质选择，不能因为改了代码就写 `feat`：`feat` 是用户可感知的新能力或新选项，`fix` 是修复缺陷，`refactor` 是不改变外部行为的结构调整，`perf` 是纯性能，`style` 是纯视觉、绘制或格式调整，`docs` 是文档与翻译，`test` 是测试。
+- 构建与维护类改动使用 `build`（构建脚本、项目文件）、`ci`（workflow 与流水线）、`chore`（删除、版本号、依赖、文件整理）。
+- 反例：改 workflow、重命名 UI 分栏、调整缩进、删除文案都不是 `feat`；历史提交中的类型不作为范例。
+- 一个提交只做一件事；混合改动应拆开，无法拆分时按主导类型标注并在正文说明其余改动。
 
 ## 仓库结构
 
 - `TimingShow/`：共享 mod 实现，按功能放在 `HUD/`、`Logging/`、`Options/`、`Patches/`、`Bridge/`、`Diagnostics/` 等目录。
 - `TimingShow.Loader.UMM/` 与 `TimingShow.Loader.Melon/`：对应加载器的入口项目。
-- `TimingShow.slnx`：共享项目和两个加载器项目的解决方案。
+- `TimingShow.slnx`：共享、更新器、两个加载器与更新引导五个项目的解决方案。
 - `tools/GeometryTests/`：独立的 .NET 8 几何验证程序。
 - `.github/workflows/`：构建工作流。
 - `libs/`：单独提供的外部依赖，不得提交其中的程序集或其他私有二进制文件。
@@ -37,9 +41,18 @@
 - 用户可见文本应与现有本地化资源保持一致；需要新增或调整文案时，检查项目支持的语言资源。
 - 不提交游戏文件、生成的 `bin/` 或 `obj/` 输出、本机游戏路径、私有程序集或其他机器专属产物。
 
+## 避免重复造轮子
+
+- 动手前先确认已有能力：.NET 基类库、`UnityEngine` API、各 `.csproj` 已引用的程序集，以及仓库现有的共享实现（`TimingShow/Source/`、`TimingShow.Loader.Shared/`）。能用现成的就不要再写一份。
+- 以下类别尤其应先搜索而不是直接手写：JSON 解析与序列化、哈希与校验、压缩与归档、编码转换、版本号比较、路径规范化、颜色与十六进制、字符串拼接、百分位统计、日期解析。这类能力在 BCL 或 Unity 里通常已有对应实现。
+- 同一个能力全仓库只保留一份实现。发现第二份时合并到共享文件并删除重复，不要复制后再各自演进。
+- 引导层必须保持零第三方依赖：`TimingShow.Loader.UMM`、`TimingShow.Loader.Melon`、`TimingShow.UpdateBootstrap` 及其链接的 `TimingShow.Loader.Shared/` 源文件只能使用基类库（引导层的 JSON 解析即 `TimingShow.Loader.Shared/JsonText.cs`）；只有 `TimingShow/` 与 `TimingShow.Updater/` 可以使用 Newtonsoft.Json。这些代码要在核心程序集缺失、损坏或 Newtonsoft 版本不匹配时仍能运行并负责修复。
+- 用库或共享实现替换手写代码前，先确认行为等价：舍入方式（`Mathf.RoundToInt` 与 `Color32` 截断）、日期字符串解析（`DateParseHandling`）、宽松语法、错误提示与回退值都可能不同。仅为了"更规范"而改变既有行为需要先征得确认。
+- 确有理由保留手写实现时（性能热路径、零依赖、刻意的语义差异），在实现处写一句原因，避免后来者反复"修正"。
+
 ## 构建与验证
 
-- 完整构建：在仓库根目录运行 `build.bat`。该流程使用 MSBuild 构建四个 Release 项目并分别打包 `TimingShow.UMM.zip` 与 `TimingShow.Melon.zip`，需要 Visual Studio Build Tools/MSBuild 和单独提供的 `libs/` 依赖。
+- 完整构建：在仓库根目录运行 `build.bat`。该流程使用 MSBuild 构建五个 Release 项目并分别打包 `TimingShow.UMM.zip` 与 `TimingShow.Melon.zip`，需要 Visual Studio Build Tools/MSBuild 和单独提供的 `libs/` 依赖。
 - 单项目构建示例：`msbuild TimingShow/TimingShow.csproj /p:Configuration=Release /p:Platform="AnyCPU"`。加载器项目可替换为相应项目路径。
 - 几何检查：`dotnet run --project tools/GeometryTests/GeometryTests.csproj`。
 - `build2.ps1` 含有本机游戏路径，只构建并部署 UMM 版本，随后启动游戏。除非用户明确要求且流程不违反上文的游戏资产限制，否则不要运行或调整该脚本。
@@ -48,4 +61,4 @@
 ## 文档与交付
 
 - 文档、提交说明和用户可见文本沿用仓库既有语言与术语；保持表达直接、简洁。
-- 可见 UI 改动应在说明中指出受影响的区域；提交或 PR（仅在用户要求时创建）应概述行为变化、受影响的加载器以及实际执行的验证。UI 改动可附截图。
+- 可见 UI 改动应在说明中指出受影响的区域；提交或 PR（仅在用户要求时创建）应概述行为变化、受影响的加载器以及实际执行的验证。
