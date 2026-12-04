@@ -106,6 +106,8 @@ jobs:
               Name = "TimingShow.UMM"
               Files = @(
                 @{ Source = "TimingShow/bin/Release/TimingShow.dll"; Destination = "TimingShow.dll" },
+                @{ Source = "TimingShow.Calc/bin/Release/TS.Component.Calc.dll"; Destination = "Components/TS.Component.Calc.dll" },
+                @{ Source = "TimingShow.UI/bin/Release/TS.Component.UI.dll"; Destination = "Components/TS.Component.UI.dll" },
                 @{ Source = "TimingShow.Updater/bin/Release/TimingShow.Updater.dll"; Destination = "TimingShow.Updater.dll" },
                 @{ Source = "TimingShow.Loader.UMM/bin/Release/TimingShow.Loader.UMM.dll"; Destination = "TimingShow.Loader.UMM.dll" },
                 @{ Source = "TimingShow.Loader.UMM/bin/Release/Info.json"; Destination = "Info.json" },
@@ -116,10 +118,19 @@ jobs:
               Name = "TimingShow.Melon"
               Files = @(
                 @{ Source = "TimingShow/bin/Release/TimingShow.dll"; Destination = "Mods/TimingShow.dll" },
+                @{ Source = "TimingShow.Calc/bin/Release/TS.Component.Calc.dll"; Destination = "Mods/Components/TS.Component.Calc.dll" },
+                @{ Source = "TimingShow.UI/bin/Release/TS.Component.UI.dll"; Destination = "Mods/Components/TS.Component.UI.dll" },
                 @{ Source = "TimingShow.Updater/bin/Release/TimingShow.Updater.dll"; Destination = "Mods/TimingShow.Updater.dll" },
                 @{ Source = "TimingShow.Loader.Melon/bin/Release/TimingShow.Loader.Melon.dll"; Destination = "Mods/TimingShow.Loader.Melon.dll" },
                 @{ Source = "TimingShow/bin/Release/lang.json"; Destination = "Mods/lang.json" },
                 @{ Source = "TimingShow.UpdateBootstrap/bin/Release/TimingShow.UpdateBootstrap.dll"; Destination = "Plugins/TimingShow.UpdateBootstrap.dll" }
+              )
+            },
+            @{
+              Name = "TimingShow.Components"
+              Files = @(
+                @{ Source = "TimingShow.Calc/bin/Release/TS.Component.Calc.dll"; Destination = "TS.Component.Calc.dll" },
+                @{ Source = "TimingShow.UI/bin/Release/TS.Component.UI.dll"; Destination = "TS.Component.UI.dll" }
               )
             }
           )
@@ -177,6 +188,15 @@ jobs:
               Changes = ""
               Sha256 = (Get-FileHash (Join-Path $stage "TimingShow.Melon.zip") -Algorithm SHA256).Hash
               Size = (Get-Item (Join-Path $stage "TimingShow.Melon.zip")).Length
+            },
+            [ordered]@{
+              Id = "TimingShow.Components"
+              Version = $version
+              GameVersion = "*"
+              DownloadUrl = "https://github.com/$env:PREVIEW_REPOSITORY/releases/download/$version/TimingShow.Components.zip"
+              Changes = ""
+              Sha256 = (Get-FileHash (Join-Path $stage "TimingShow.Components.zip") -Algorithm SHA256).Hash
+              Size = (Get-Item (Join-Path $stage "TimingShow.Components.zip")).Length
             }
           )
 
@@ -218,7 +238,7 @@ jobs:
           gh release delete $tag --repo $env:PREVIEW_REPOSITORY --cleanup-tag --yes 2>$null
           $LASTEXITCODE = 0
 
-          gh release create $tag (Join-Path $stage "TimingShow.UMM.zip") (Join-Path $stage "TimingShow.Melon.zip") --repo $env:PREVIEW_REPOSITORY --title "Preview $tag" --prerelease --notes-file $notesPath
+          gh release create $tag (Join-Path $stage "TimingShow.UMM.zip") (Join-Path $stage "TimingShow.Melon.zip") (Join-Path $stage "TimingShow.Components.zip") --repo $env:PREVIEW_REPOSITORY --title "Preview $tag" --prerelease --notes-file $notesPath
           if ($LASTEXITCODE -ne 0) {
             gh release delete $tag --repo $env:PREVIEW_REPOSITORY --cleanup-tag --yes 2>$null
             throw "Failed to publish the preview release $tag."
