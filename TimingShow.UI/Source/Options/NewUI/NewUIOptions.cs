@@ -689,7 +689,11 @@ namespace TimingShow.Options
                     }
                 }
                 EndCard();
-
+                
+                BeginCard();
+                if (NewUIWidgets.Section("Btn_Components", "newui_components")) DrawComponentsSection();
+                EndCard();
+                
                 BeginCard();
                 if (NewUIWidgets.Section("Btn_Debug", "newui_debug", false))
                 {
@@ -709,6 +713,10 @@ namespace TimingShow.Options
                         s.Debug_SkipTlsValidation = NewUIWidgets.Toggle("Toggle_DebugSkipTls", s.Debug_SkipTlsValidation, null, 0f, UpdateBridge.Supported);
                     }
 
+                    s.Debug_ComponentVerbose = NewUIWidgets.Toggle("Toggle_DebugComponentVerbose", s.Debug_ComponentVerbose);
+                    s.Debug_ComponentIgnoreApiVersion = NewUIWidgets.Toggle("Toggle_DebugComponentIgnoreApiVersion", s.Debug_ComponentIgnoreApiVersion);
+                    s.Debug_ComponentNoAutoDisable = NewUIWidgets.Toggle("Toggle_DebugComponentNoAutoDisable", s.Debug_ComponentNoAutoDisable);
+
                     s.Diag_BoundsIntervalSec = NewUIWidgets.FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, s.Diag_BoundsIntervalSec, 0.1f, 5f);
                     s.Diag_BoundsTolerancePx = NewUIWidgets.FloatField("Label_DiagBoundsTolerance", ref _diagBoundsToleranceText, s.Diag_BoundsTolerancePx, 0f, 4f);
                     s.Diag_BoundsLogLimit = NewUIWidgets.IntField("Label_DiagBoundsLogLimit", ref _diagBoundsLogLimitText, s.Diag_BoundsLogLimit, 1, 200);
@@ -716,10 +724,6 @@ namespace TimingShow.Options
                     s.Diag_ScatterWarningLimit = NewUIWidgets.IntField("Label_ScatterWarningLimit", ref _scatterWarningLimitText, s.Diag_ScatterWarningLimit, 0, 50);
                     s.LogListDrawBudget = NewUIWidgets.IntField("Label_LogListDrawBudget", ref _logListDrawBudgetText, s.LogListDrawBudget, 4, 400);
                 }
-                EndCard();
-
-                BeginCard();
-                if (NewUIWidgets.Section("Btn_Components", "newui_components")) DrawComponentsSection();
                 EndCard();
             }
         }

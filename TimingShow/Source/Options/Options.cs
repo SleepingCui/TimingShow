@@ -915,6 +915,10 @@ namespace TimingShow.Options
                 if (!updateTrace && ModContext.Settings.Diag_UpdateTrace) UpdateBridge.CheckNow();
             }
 
+            Toggle(ref ModContext.Settings.Debug_ComponentVerbose, "Toggle_DebugComponentVerbose", 0f);
+            Toggle(ref ModContext.Settings.Debug_ComponentIgnoreApiVersion, "Toggle_DebugComponentIgnoreApiVersion", 0f);
+            Toggle(ref ModContext.Settings.Debug_ComponentNoAutoDisable, "Toggle_DebugComponentNoAutoDisable", 0f);
+
             FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, ref ModContext.Settings.Diag_BoundsIntervalSec, 0.1f, 5f, indent: 0f);
             FloatField("Label_DiagBoundsTolerance", ref _diagBoundsToleranceText, ref ModContext.Settings.Diag_BoundsTolerancePx, 0f, 4f, indent: 0f);
             IntField("Label_DiagBoundsLogLimit", ref _diagBoundsLogLimitText, ref ModContext.Settings.Diag_BoundsLogLimit, 1, 200, 40, 190, 0f);

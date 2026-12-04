@@ -39,6 +39,21 @@ namespace TimingShow.Components
             get { return _error; }
         }
 
+        private static bool VerboseEnabled
+        {
+            get { Settings settings = ModContext.Settings; return settings != null && settings.Debug_ComponentVerbose; }
+        }
+
+        private static bool IgnoreApiVersion
+        {
+            get { Settings settings = ModContext.Settings; return settings != null && settings.Debug_ComponentIgnoreApiVersion; }
+        }
+
+        private static bool NoAutoDisable
+        {
+            get { Settings settings = ModContext.Settings; return settings != null && settings.Debug_ComponentNoAutoDisable; }
+        }
+
         internal static void Initialize(string directory)
         {
             if (_initialized) return;
@@ -48,6 +63,7 @@ namespace TimingShow.Components
             AddDirectory(directory);
             AddDirectory(ModContext.ComponentsFallbackPath);
             EnsureResolver();
+            VLog("directories: " + string.Join(", ", Directories.ToArray()));
             LoadAll();
         }
 
@@ -183,14 +199,15 @@ namespace TimingShow.Components
             count++;
             Faults[id] = count;
             if (string.IsNullOrEmpty(info.Error)) info.Error = message;
-            if (count >= MaxFaults)
+            if (count >= MaxFaults && !NoAutoDisable)
             {
                 info.Assembly = null;
                 info.Error = "disabled after repeated faults: " + message;
                 Log(info.FileName + " disabled after " + count + " faults: " + message);
                 return;
             }
-            Log(info.FileName + " fault " + count + "/" + MaxFaults + ": " + message);
+            if (count >= MaxFaults) Log(info.FileName + " fault " + count + "/" + MaxFaults + " (auto-disable off): " + message);
+            else Log(info.FileName + " fault " + count + "/" + MaxFaults + ": " + message);
         }
 
         private static void AddDirectory(string directory)
@@ -218,6 +235,7 @@ namespace TimingShow.Components
 
                     string[] files = Directory.GetFiles(directory, FilePrefix + "*" + FileExtension);
                     Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                    VLog("scanning " + directory + ": " + files.Length + " candidate file(s)");
                     for (int j = 0; j < files.Length; j++) LoadFileIfNew(files[j]);
                 }
                 catch (Exception e)
@@ -233,7 +251,11 @@ namespace TimingShow.Components
             string fileName = Path.GetFileName(path);
             string id = fileName.Substring(FilePrefix.Length, fileName.Length - FilePrefix.Length - FileExtension.Length);
             ComponentInfo existing = Find(id);
-            if (existing != null && existing.Loaded) return;
+            if (existing != null && existing.Loaded)
+            {
+                VLog("skipping " + fileName + " (already loaded from " + (existing.Path ?? "unknown") + ")");
+                return;
+            }
             if (existing != null) Loaded.Remove(existing);
             LoadFile(path);
         }
@@ -249,13 +271,16 @@ namespace TimingShow.Components
             {
                 info.Path = path;
                 byte[] bytes = File.ReadAllBytes(path);
+                VLog("loading " + fileName + " (" + bytes.Length + " bytes)");
                 Assembly assembly = Assembly.Load(bytes);
                 info.Assembly = assembly;
 
                 Dictionary<string, string> metadata = ReadMetadata(assembly);
                 ApplyMetadata(info, metadata);
+                VLog("metadata " + fileName + ": id=" + info.Id + ", name=" + info.Name + ", required=" + info.Required + ", api=" + info.ApiVersion);
                 Validate(info);
                 Hook(info);
+                if (info.Loaded) VLog("loaded " + info.Id + " from " + fileName);
             }
             catch (Exception e)
             {
@@ -291,10 +316,13 @@ namespace TimingShow.Components
 
         private static void Validate(ComponentInfo info)
         {
-            if (info.ApiVersion != CurrentApiVersion)
+            if (info.ApiVersion == CurrentApiVersion) return;
+            if (IgnoreApiVersion)
             {
-                info.Error = "component api version " + info.ApiVersion + ", expected " + CurrentApiVersion;
+                VLog("ignoring api version mismatch for " + info.FileName + ": " + info.ApiVersion + ", expected " + CurrentApiVersion);
+                return;
             }
+            info.Error = "component api version " + info.ApiVersion + ", expected " + CurrentApiVersion;
         }
 
         private static void Hook(ComponentInfo info)
@@ -303,9 +331,14 @@ namespace TimingShow.Components
             try
             {
                 Type environment = info.Assembly.GetType("TimingShow.CalcEnvironment", false);
-                if (environment == null) return;
+                if (environment == null)
+                {
+                    VLog("no CalcEnvironment type in " + info.FileName);
+                    return;
+                }
                 SetProbe(environment, "R150", () => HitMarginCompat.IsR150);
                 SetProbe(environment, "XPerfect", () => Bridge.XPerfectBridge.IsXPerfect());
+                VLog("calc probes configured from " + info.FileName);
             }
             catch (Exception e)
             {
@@ -341,9 +374,23 @@ namespace TimingShow.Components
             Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
             for (int i = 0; i < assemblies.Length; i++)
             {
-                if (string.Equals(assemblies[i].GetName().Name, name, StringComparison.OrdinalIgnoreCase)) return assemblies[i];
+                if (string.Equals(assemblies[i].GetName().Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    VLog("resolved assembly " + name + " from loaded assemblies");
+                    return assemblies[i];
+                }
+            }
+            if (name != null && (name.StartsWith(FilePrefix, StringComparison.OrdinalIgnoreCase) || string.Equals(name, "TimingShow", StringComparison.OrdinalIgnoreCase)))
+            {
+                VLog("assembly resolve miss: " + name);
             }
             return null;
+        }
+
+        private static void VLog(string message)
+        {
+            if (!VerboseEnabled) return;
+            Log(message);
         }
 
         private static void Log(string message)
