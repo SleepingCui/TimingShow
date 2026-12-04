@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using TMPro;
+using UnityFileDialog;
+using TimingShow.Options;
 
 namespace TimingShow.HUD.LogGraphWindow
 {
@@ -24,6 +27,13 @@ namespace TimingShow.HUD.LogGraphWindow
             "LogGraph_DistKurtosis"
         };
 
+        private static readonly string[] StatsActionLabelKeys =
+        {
+            "LogGraph_StatsImport",
+            "LogGraph_StatsResetScale",
+            "LogGraph_StatsNoClip"
+        };
+
         private void CreateStatsTexts(Transform parent, TMP_FontAsset font)
         {
             _statsTitleText = CreateStatsText(parent, "StatsTitle", i18n.T("LogGraph_StatsTitle"), StatsLabelFontSize, StatsTitleColor, font);
@@ -32,6 +42,14 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 _statLabels[i] = CreateStatsText(parent, "StatLabel" + i, (i18n.T(StatLabelKeys[i]) ?? "").ToUpperInvariant(), StatsLabelFontSize, StatsLabelColor, font);
                 _statValues[i] = CreateStatsText(parent, "StatValue" + i, "", StatsValueFontSize, StatsValueColor, font);
+            }
+
+            for (int i = 0; i < StatsActionMax; i++)
+            {
+                TextMeshProUGUI label = CreateStatsText(parent, "StatAction" + i, "", StatsLabelFontSize, StatsLabelColor, font);
+                label.alignment = TextAlignmentOptions.Center;
+                label.gameObject.SetActive(false);
+                _statsActionLabels[i] = label;
             }
         }
 
@@ -50,8 +68,9 @@ namespace TimingShow.HUD.LogGraphWindow
             text.raycastTarget = false;
             text.richText = true;
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.overflowMode = TextOverflowModes.Overflow;
             if (font != null) text.font = font;
+            LogGraphFont.EnsureGlyphs(text.font, content);
             return text;
         }
 
@@ -148,7 +167,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 }
             }
 
-            _distributionStats = DistributionStats.Compute(FilteredSamples(samples), DistributionStats.DefaultBinCount);
+            _distributionStats = DistributionStats.Compute(FilteredSamples(samples), DistributionStats.DefaultBinCount,
+                !_distributionNoClip);
             _statsComputed = true;
         }
 
@@ -203,10 +223,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 _statTexts[3] = JoinPlayerValues(players, p => ComputeXAccText(_statTotalByPlayer[p], _statXPerfectByPlayer[p], percentDigits));
             }
 
-            for (int i = 0; i < 4; i++)
-            {
-                if (_statValues[i] != null) _statValues[i].text = _statTexts[i];
-            }
+            for (int i = 0; i < 4; i++) SetStatsText(_statValues[i], _statTexts[i]);
         }
 
         private static string ComputeRatioText(int total, int normalPerfect, int perfectFamily, int xPerfect, int ratioMode, int ratioDigits)
@@ -259,15 +276,10 @@ namespace TimingShow.HUD.LogGraphWindow
             for (int i = 0; i < StatsRowCount; i++)
             {
                 if (_statLabels[i] == null) continue;
-                string label = (i18n.T(StatLabelKeys[i]) ?? "").ToUpperInvariant();
-                if (_statLabels[i].text != label) _statLabels[i].text = label;
+                SetStatsText(_statLabels[i], (i18n.T(StatLabelKeys[i]) ?? "").ToUpperInvariant());
             }
 
-            if (_statsTitleText != null)
-            {
-                string title = i18n.T("LogGraph_StatsTitle");
-                if (_statsTitleText.text != title) _statsTitleText.text = title;
-            }
+            SetStatsText(_statsTitleText, i18n.T("LogGraph_StatsTitle"));
         }
 
         private void UpdateDistributionStatTexts()
@@ -279,8 +291,7 @@ namespace TimingShow.HUD.LogGraphWindow
             for (int i = 0; i < StatsRowCount; i++)
             {
                 if (_statLabels[i] == null) continue;
-                string label = (i18n.T(DistributionStatLabelKeys[i]) ?? "").ToUpperInvariant();
-                if (_statLabels[i].text != label) _statLabels[i].text = label;
+                SetStatsText(_statLabels[i], (i18n.T(DistributionStatLabelKeys[i]) ?? "").ToUpperInvariant());
             }
 
             string[] values = new string[StatsRowCount];
@@ -289,10 +300,7 @@ namespace TimingShow.HUD.LogGraphWindow
             values[2] = hasData ? FormatStat(stats.Skewness, 3) : "-";
             values[3] = hasData ? FormatStat(stats.ExcessKurtosis, 3) : "-";
 
-            for (int i = 0; i < StatsRowCount; i++)
-            {
-                if (_statValues[i] != null && _statValues[i].text != values[i]) _statValues[i].text = values[i];
-            }
+            for (int i = 0; i < StatsRowCount; i++) SetStatsText(_statValues[i], values[i]);
 
             if (_statsTitleText != null)
             {
@@ -300,7 +308,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 int clipped = hasData ? stats.ClippedCount : 0;
                 string title = string.Format(i18n.T("LogGraph_DistSampleCount"), valid);
                 if (clipped > 0) title = title + "  |  " + string.Format(i18n.T("LogGraph_DistClipped"), clipped);
-                if (_statsTitleText.text != title) _statsTitleText.text = title;
+                SetStatsText(_statsTitleText, title);
             }
         }
 
@@ -400,17 +408,80 @@ namespace TimingShow.HUD.LogGraphWindow
             for (int i = 0; i < StatsRowCount; i++)
             {
                 string label = i < labelKeys.Length ? (i18n.T(labelKeys[i]) ?? "").ToUpperInvariant() : "";
-                if (_statLabels[i] != null && _statLabels[i].text != label) _statLabels[i].text = label;
+                SetStatsText(_statLabels[i], label);
 
                 string value = i < values.Length ? values[i] : "";
-                if (_statValues[i] != null && _statValues[i].text != value) _statValues[i].text = value;
+                SetStatsText(_statValues[i], value);
             }
 
-            if (_statsTitleText != null)
+            SetStatsText(_statsTitleText, i18n.T("LogGraph_StatsTitle"));
+        }
+
+        private static void SetStatsText(TextMeshProUGUI text, string value)
+        {
+            if (text == null) return;
+            if (text.text == value) return;
+
+            text.text = value;
+            LogGraphFont.EnsureGlyphs(text.font, value);
+        }
+
+        private void ExecuteStatsAction(int index)
+        {
+            switch (index)
             {
-                string title = i18n.T("LogGraph_StatsTitle");
-                if (_statsTitleText.text != title) _statsTitleText.text = title;
+                case 0:
+                    ImportLogFile();
+                    break;
+                case 1:
+                    ResetUiScale();
+                    break;
+                case 2:
+                    ToggleDistributionNoClip();
+                    break;
             }
+        }
+
+        private void ImportLogFile()
+        {
+            try
+            {
+                string selected = FileBrowser.PickFile(
+                    OptionLogList.GetLogDirectory(),
+                    "Log",
+                    new[] { "json", "tlog", "gz" },
+                    i18n.T("LogGraph_StatsImport"));
+
+                if (string.IsNullOrWhiteSpace(selected)) return;
+                BeginLoadLogPath(selected);
+            }
+            catch (Exception e)
+            {
+                ModLog.UnityLog("Failed to pick log file: " + e.Message);
+            }
+        }
+
+        private void ResetUiScale()
+        {
+            Settings settings = ModContext.Settings;
+            if (settings == null) return;
+
+            settings.LogGraph_UIScale = 1.25f;
+            settings.Sanitize();
+            if (!string.IsNullOrEmpty(ModContext.DataDirectory)) settings.Save(ModContext.DataDirectory);
+            OnLogGraphSettingsChanged();
+            Trace("stats action: reset UI scale");
+        }
+
+        private void ToggleDistributionNoClip()
+        {
+            if (_view != GraphView.Distribution) return;
+
+            _distributionNoClip = !_distributionNoClip;
+            _statsComputed = false;
+            RefreshStats();
+            if (_windowRect != null) ApplyLayout(_windowRect.sizeDelta, _windowRect.anchoredPosition);
+            Trace("stats action: clipping " + (_distributionNoClip ? "enabled" : "disabled"));
         }
 
         private string UnitSuffix

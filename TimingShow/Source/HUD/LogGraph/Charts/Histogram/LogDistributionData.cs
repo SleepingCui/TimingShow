@@ -36,7 +36,8 @@ namespace TimingShow.HUD
 
         public bool HasData { get { return ValidCount > 0 && Bins.Length > 0; } }
 
-        public static DistributionStats Compute(List<TimingScatterSample> samples, int binCount)
+        public static DistributionStats Compute(List<TimingScatterSample> samples, int binCount,
+            bool clipOutliers = true)
         {
             if (samples == null || samples.Count == 0)
             {
@@ -57,10 +58,11 @@ namespace TimingShow.HUD
                 values.Add(value);
             }
 
-            return ComputeValues(values, binCount, true);
+            return ComputeValues(values, binCount, true, clipOutliers);
         }
 
-        public static DistributionStats ComputeValues(List<double> values, int binCount, bool buildCurve)
+        public static DistributionStats ComputeValues(List<double> values, int binCount, bool buildCurve,
+            bool clipOutliers = true)
         {
             DistributionStats stats = new DistributionStats();
             if (binCount < 1) binCount = 1;
@@ -118,7 +120,7 @@ namespace TimingShow.HUD
 
             double rangeMin;
             double rangeMax;
-            if (!(robustSigma > 0.0))
+            if (!clipOutliers || !(robustSigma > 0.0))
             {
                 rangeMin = dataMin;
                 rangeMax = dataMax;
