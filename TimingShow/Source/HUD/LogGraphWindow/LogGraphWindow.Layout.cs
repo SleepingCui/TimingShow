@@ -127,6 +127,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             ApplyHeaderLayout(size);
             PositionSelectorAndMenus(size);
+            if (_dialogOpen) ApplyDialogLayout(size);
             RefreshTitle();
             
             bool settingsOpen = _settingsUI != null && _settingsUI.IsOpen;
@@ -169,18 +170,18 @@ namespace TimingShow.HUD.LogGraphWindow
                 _graphRect.offsetMax = Vector2.zero;
             }
             
-            if (settingsOpen)
-            {
-                ApplyStatsLayout(size, ContentHeight(size.y), StatsColumnWidth(size.x));
-                ApplySettingsLayout(size);
-            }
-            
-            SetStatsSidebarVisible(settingsOpen);
+            bool statsVisible = StatsVisible;
+            if (statsVisible) ApplyStatsLayout(size, ContentHeight(size.y), StatsColumnWidth(size.x, true));
+            ApplyLogListLayout(size, ContentHeight(size.y));
+            if (settingsOpen) ApplySettingsLayout(size);
+
+            SetStatsSidebarVisible(statsVisible);
             SetGraphPageVisible(!settingsOpen);
 
             if (_panel != null)
             {
                 _panel.SetSettingsActive(settingsOpen);
+                _panel.SetStatsState(ViewHasStats(_view), statsVisible);
                 _panel.MarkDirty();
             }
 
@@ -211,7 +212,9 @@ namespace TimingShow.HUD.LogGraphWindow
             Rect chartRect;
             Rect playerRect;
             SelectorRects(size, hasPlayer, out chartRect, out playerRect);
-            float selectorsLeft = hasPlayer ? playerRect.xMin : chartRect.xMin;
+            Rect analyzerRect = AnalyzerRect(chartRect);
+            bool showAnalyzer = analyzerRect.width >= 56f * UiScale;
+            float selectorsLeft = Mathf.Max(pad, showAnalyzer ? analyzerRect.xMin : (hasPlayer ? playerRect.xMin : chartRect.xMin));
 
             float metaWidth = Mathf.Min(MetaWidth, Mathf.Max(0f, (size.x - TitleLeftPadding - TitleRightPadding) * 0.4f));
             float titleWidth = Mathf.Max(0f,
@@ -260,13 +263,23 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_metaText != null && _metaText.gameObject.activeSelf) _metaText.ForceMeshUpdate();
         }
 
-        private static float ChartSelectorWidth { get { return 172f * UiScale; } }
-        private static float PlayerSelectorWidth { get { return 76f * UiScale; } }
-        private static float SelectorGap { get { return 6f * UiScale; } }
+        private static float AnalyzerButtonWidth { get { return 150f * UiScale; } }
+
+        private static Rect AnalyzerRect(Rect chartRect)
+        {
+            float gap = SelectorGap;
+            float available = chartRect.xMin - gap - TitleLeftPadding;
+            float width = Mathf.Max(1f, Mathf.Min(AnalyzerButtonWidth, available));
+            return new Rect(chartRect.xMin - gap - width, chartRect.y, width, chartRect.height);
+        }
+
+        private static float ChartSelectorWidth { get { return 142f * UiScale; } }
+        private static float PlayerSelectorWidth { get { return 70f * UiScale; } }
+        private static float SelectorGap { get { return 4f * UiScale; } }
 
         private static float SelectorHeight
         {
-            get { return Mathf.Clamp(30f * UiScale, 12f, Mathf.Max(12f, HeaderHeight - HeaderPadding * 2f)); }
+            get { return Mathf.Clamp(24f * UiScale, 12f, Mathf.Max(12f, HeaderHeight - HeaderPadding * 2f)); }
         }
 
         private static void SelectorRects(Vector2 size, bool hasPlayer, out Rect chart, out Rect player)
@@ -285,15 +298,16 @@ namespace TimingShow.HUD.LogGraphWindow
         {
             float panelX = size.x - ContentInset - statsWidth;
             float textX = panelX + 2f * UiScale;
+            float textWidth = Mathf.Max(1f, statsWidth - 4f * UiScale);
             float top = HeaderHeight + ContentInset;
-            
+
             float headerHeight, rowsOffset, rowHeight, labelHeight, valueHeight;
             StatsRowMetrics(contentHeight, out headerHeight, out rowsOffset, out rowHeight, out labelHeight,
                 out valueHeight);
             float rowsTop = top + rowsOffset;
-            
-            float labelFontSize = Mathf.Clamp(Mathf.Min(StatsLabelFontSize, labelHeight / TextLineRatio), 8f, StatsLabelFontSize);
-            float valueFontSize = Mathf.Clamp(Mathf.Min(StatsValueFontSize, valueHeight / TextLineRatio), 8f, StatsValueFontSize);
+
+            float labelFontSize = Mathf.Clamp(Mathf.Min(StatsLabelFontSize, labelHeight / 1.55f), 8f, StatsLabelFontSize);
+            float valueFontSize = Mathf.Clamp(Mathf.Min(StatsValueFontSize, valueHeight / 1.2f), 8f, StatsValueFontSize);
             if (_playerCount > 1) valueFontSize = Mathf.Max(8f, valueFontSize * 0.8f);
 
             if (_statsTitleText != null)
@@ -307,7 +321,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 1f);
                 rect.anchoredPosition = new Vector2(textX, -top);
-                rect.sizeDelta = new Vector2(statsWidth, headerHeight);
+                rect.sizeDelta = new Vector2(textWidth, headerHeight);
             }
 
             for (int i = 0; i < StatsRowCount; i++)
@@ -321,7 +335,7 @@ namespace TimingShow.HUD.LogGraphWindow
                     rect.anchorMax = new Vector2(0f, 1f);
                     rect.pivot = new Vector2(0f, 1f);
                     rect.anchoredPosition = new Vector2(textX, -(rowsTop + i * rowHeight));
-                    rect.sizeDelta = new Vector2(statsWidth, labelHeight);
+                    rect.sizeDelta = new Vector2(textWidth, labelHeight);
                 }
 
                 if (_statValues[i] != null)
@@ -333,9 +347,39 @@ namespace TimingShow.HUD.LogGraphWindow
                     rect.anchorMax = new Vector2(0f, 1f);
                     rect.pivot = new Vector2(0f, 1f);
                     rect.anchoredPosition = new Vector2(textX, -(rowsTop + i * rowHeight + labelHeight));
-                    rect.sizeDelta = new Vector2(statsWidth, valueHeight);
+                    rect.sizeDelta = new Vector2(textWidth, valueHeight);
                 }
             }
+
+            int actionCount = StatsActionCount(_view == GraphView.Distribution);
+            Rect sidebar = SidebarRect(size.x, size.y, true);
+            Rect[] actions = StatsActionRects(sidebar, UiScale, actionCount);
+            for (int i = 0; i < StatsActionMax; i++)
+            {
+                TextMeshProUGUI label = _statsActionLabels[i];
+                if (label == null) continue;
+
+                bool show = actions != null && i < actionCount;
+                if (label.gameObject.activeSelf != show) label.gameObject.SetActive(show);
+                if (!show) continue;
+
+                label.text = i18n.T(StatsActionLabelKeys[i]);
+                LogGraphFont.EnsureGlyphs(label.font, label.text);
+                label.color = i == 2 && _distributionNoClip ? StatsValueColor : StatsLabelColor;
+
+                float actionFontSize = Mathf.Clamp(Mathf.Min(StatsLabelFontSize, actions[i].height / TextLineRatio),
+                    8f, StatsLabelFontSize);
+                if (!Mathf.Approximately(label.fontSize, actionFontSize)) label.fontSize = actionFontSize;
+
+                RectTransform rect = label.rectTransform;
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.anchoredPosition = new Vector2(actions[i].x + 2f * UiScale, -(size.y - actions[i].yMax));
+                rect.sizeDelta = new Vector2(Mathf.Max(1f, actions[i].width - 4f * UiScale), actions[i].height);
+            }
+
+            if (_panel != null) _panel.SetStatsActions(actionCount, _distributionNoClip);
         }
         
         private void OnGraphAxisMetricsChanged()
@@ -349,7 +393,7 @@ namespace TimingShow.HUD.LogGraphWindow
         {
             if (_settingsUI == null) return;
 
-            Rect settings = SettingsRect(size.x, size.y);
+            Rect settings = SettingsRect(size.x, size.y, StatsVisible, LogListVisible);
             _settingsUI.ApplyLayout(settings.x, settings.y, settings.width, settings.height);
         }
 

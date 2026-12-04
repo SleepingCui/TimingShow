@@ -37,43 +37,54 @@ namespace TimingShow.HUD.LogGraphWindow
         private const float MaxWindowWidth = 1920f;
         private const float MaxWindowHeight = 1080f;
         
-        private const float BaseHeaderHeight = 46f;
-        private const float BaseHeaderPadding = 5f;
+        private const float BaseHeaderHeight = 26f;
+        private const float BaseHeaderPadding = 3f;
         private const float BaseBorderThickness = 0f;
-        private const float BaseContentInset = 12f;
-        private const float BaseHeaderInset = 14f;
+        private const float BaseContentInset = 8f;
+        private const float BaseHeaderInset = 10f;
         private const float BaseTitleLeftPadding = BaseHeaderInset;
         private const float BaseSecondaryTitleFontSize = 10f;
-        private const float BaseMetaFontSize = 11f;
-        private const float BaseMetaWidth = 172f;
-        private const float BaseTitleMetaGap = 12f;
-        private const float BaseCloseButtonSize = 28f;
-        private const float BaseCloseButtonInset = 8f;
-        private const float BaseCloseGlyphThickness = 1.7f;
-        private const float BaseCloseGlyphInset = 8.5f;
-        private const float BaseSettingsButtonSize = 28f;
-        private const float BaseButtonGap = 5f;
-        private const float BaseGripSize = 14f;
-        private const float BaseGripInset = 9f;
-        private const float BaseGripLineThickness = 1.3f;
-        private const float BaseTitleFontSize = 16f;
-        private const float BaseStatsPanelWidth = 188f;
-        private const float BaseStatsMinWidth = 140f;
-        private const float BaseStatsRowHeight = 44f;
-        private const float BaseStatsLabelFontSize = 10.5f;
-        private const float BaseStatsValueFontSize = 18f;
-        private const float BaseStatsHeaderHeight = 22f;
+        private const float BaseMetaFontSize = 9.5f;
+        private const float BaseMetaWidth = 168f;
+        private const float BaseTitleMetaGap = 8f;
+        private const float BaseCloseButtonSize = 19f;
+        private const float BaseCloseButtonInset = 3f;
+        private const float BaseCloseGlyphThickness = 1.2f;
+        private const float BaseCloseGlyphInset = 5f;
+        private const float BaseSettingsButtonSize = 19f;
+        private const float BaseStatsButtonSize = 19f;
+        private const float BaseButtonGap = 2f;
+        private const float BaseGripSize = 11f;
+        private const float BaseGripInset = 4f;
+        private const float BaseGripLineThickness = 1f;
+        private const float BaseTitleFontSize = 12.5f;
+        private const float BaseStatsRatio = 0.16f;
+        private const float BaseStatsMinWidth = 100f;
+        private const float BaseStatsLabelFontSize = 9.5f;
+        private const float BaseStatsValueFontSize = 14f;
+        private const float BaseStatsHeaderHeight = 19f;
+        private const float BaseStatsRowHeight = 40f;
+        private const float BaseStatsActionHeight = 22f;
+        private const float BaseStatsActionGap = 3f;
+        private const float BaseStatsActionInset = 4f;
+        private const float BaseStatsActionTopGap = 8f;
+        private const float BaseLogListRatio = 0.18f;
+        private const float BaseLogListMinWidth = 150f;
+        private const float BaseLogListButtonSize = 19f;
+        private const float BaseLogListTitleHeight = 22f;
+        private const float BaseLogListRowHeight = 34f;
+        private const float BaseLogListPadding = 4f;
+        private const float BaseLogListGap = 8f;
+        private const int LogListMaxRows = 40;
         private const float BaseGraphPadding = 0f;
         private const float BaseChartPadding = 0f;
-        private const float BaseAxisGutterLeft = 74f;
-        private const float BaseAxisGutterRight = 96f;
-        private const float BaseAxisGutterBottom = 26f;
-        private const float BaseAxisGutterTop = 12f;
-        private const float BaseAxisLabelGap = 6f;
-        private const float BaseAxisLabelMargin = 3f;
+        private const float BaseAxisGutterLeft = 62f;
+        private const float BaseAxisGutterRight = 80f;
+        private const float BaseAxisGutterBottom = 24f;
+        private const float BaseAxisGutterTop = 10f;
+        private const float BaseAxisLabelGap = 5f;
+        private const float BaseAxisLabelMargin = 2.5f;
         private const float TextLineRatio = 1.35f;
-        private const float ShadowSpread = 26f;
-        private const float ShadowOffset = 8f;
 
         private const float OpenAnimDuration = 0.18f;
         private const float OpenAnimStartScale = 0.94f;
@@ -104,17 +115,25 @@ namespace TimingShow.HUD.LogGraphWindow
         private static float CloseGlyphThickness => BaseCloseGlyphThickness * UiScale;
         private static float CloseGlyphInset => BaseCloseGlyphInset * UiScale;
         private static float SettingsButtonSize => BaseSettingsButtonSize * UiScale;
+        private static float StatsButtonSize => BaseStatsButtonSize * UiScale;
+        private static float LogListButtonSize => BaseLogListButtonSize * UiScale;
+        private static float LogListTitleHeight => BaseLogListTitleHeight * UiScale;
+        private static float LogListRowHeight => BaseLogListRowHeight * UiScale;
+        private static float LogListPadding => BaseLogListPadding * UiScale;
+        private static float LogListGap => BaseLogListGap * UiScale;
         private static float ButtonGap => BaseButtonGap * UiScale;
         private static float GripSize => BaseGripSize * UiScale;
         private static float GripInset => BaseGripInset * UiScale;
         private static float GripLineThickness => BaseGripLineThickness * UiScale;
-        private static float StatsPanelWidth => BaseStatsPanelWidth * UiScale;
-        private static float StatsMinWidth => BaseStatsMinWidth * UiScale;
         private static float StatsPanelGap => BaseButtonGap * UiScale;
-        private static float StatsRowHeight => BaseStatsRowHeight * UiScale;
         private static float StatsLabelFontSize => BaseStatsLabelFontSize * UiScale;
         private static float StatsValueFontSize => BaseStatsValueFontSize * UiScale;
         private static float StatsHeaderHeight => BaseStatsHeaderHeight * UiScale;
+        private static float StatsRowHeight => BaseStatsRowHeight * UiScale;
+        private static float StatsActionHeight => BaseStatsActionHeight * UiScale;
+        private static float StatsActionGap => BaseStatsActionGap * UiScale;
+        private static float StatsActionInset => BaseStatsActionInset * UiScale;
+        private static float StatsActionTopGap => BaseStatsActionTopGap * UiScale;
         private static float GraphPadding => BaseGraphPadding * UiScale;
         private static float ChartPadding => BaseChartPadding * UiScale;
         private static float AxisGutterLeft => BaseAxisGutterLeft * UiScale;
@@ -123,7 +142,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private static float AxisGutterTop => BaseAxisGutterTop * UiScale;
         private static float AxisLabelGap => BaseAxisLabelGap * UiScale;
         private static float AxisLabelMargin => BaseAxisLabelMargin * UiScale;
-        private static float TitleRightPadding => CloseButtonSize + SettingsButtonSize + CloseButtonInset * 3f + ButtonGap;
+        private static float TitleRightPadding => CloseButtonSize + SettingsButtonSize + StatsButtonSize + LogListButtonSize + CloseButtonInset * 3f + ButtonGap * 3f;
         
         private static float ContentWidth(float windowWidth) => Mathf.Max(0f, windowWidth - ContentInset * 2f);
         
@@ -132,6 +151,7 @@ namespace TimingShow.HUD.LogGraphWindow
         
 
         private const int StatsRowCount = 4;
+        private const int StatsActionMax = 3;
         
         private static Rect HeaderRect(float windowWidth, float windowHeight) => new Rect(0f, Mathf.Max(0f, windowHeight - HeaderHeight), Mathf.Max(0f, windowWidth), HeaderHeight);
         private static Rect ContentRect(float windowWidth, float windowHeight) => ContentRectCore(windowWidth, windowHeight, UiScale);
@@ -144,34 +164,97 @@ namespace TimingShow.HUD.LogGraphWindow
             return new Rect(inset, inset, width, height);
         }
         
-        private static float StatsColumnWidth(float windowWidth)
+        private static float StatsColumnWidth(float windowWidth, bool visible) => StatsColumnWidthCore(windowWidth, UiScale, visible);
+
+        internal static float StatsColumnWidthCore(float windowWidth, float uiScale, bool visible)
         {
-            float max = Mathf.Max(StatsMinWidth, ContentWidth(windowWidth) * 0.25f);
-            return Mathf.Clamp(StatsPanelWidth, StatsMinWidth, max);
+            if (!visible) return 0f;
+
+            float contentWidth = Mathf.Max(0f, windowWidth - BaseContentInset * uiScale * 2f);
+            float min = BaseStatsMinWidth * uiScale;
+            float max = Mathf.Max(min, contentWidth * 0.28f);
+            return Mathf.Clamp(contentWidth * BaseStatsRatio, min, max);
+        }
+
+        private static float LogListWidth(float windowWidth, bool visible) => LogListWidthCore(windowWidth, UiScale, visible);
+
+        internal static float LogListWidthCore(float windowWidth, float uiScale, bool visible)
+        {
+            if (!visible) return 0f;
+
+            float contentWidth = Mathf.Max(0f, windowWidth - BaseContentInset * uiScale * 2f);
+            float min = BaseLogListMinWidth * uiScale;
+            float max = Mathf.Max(min, contentWidth * 0.30f);
+            return Mathf.Clamp(contentWidth * BaseLogListRatio, min, max);
+        }
+
+        private static Rect LogListRect(float windowWidth, float windowHeight, bool visible) =>
+            LogListRectCore(windowWidth, windowHeight, UiScale, visible);
+
+        internal static Rect LogListRectCore(float windowWidth, float windowHeight, float uiScale, bool visible)
+        {
+            if (!visible) return new Rect(0f, 0f, 0f, 0f);
+
+            Rect content = ContentRectCore(windowWidth, windowHeight, uiScale);
+            return new Rect(content.x, content.y, LogListWidthCore(windowWidth, uiScale, true), content.height);
+        }
+
+        private static Rect LogListRowsRect(float windowWidth, float windowHeight, bool visible) =>
+            LogListRowsRectCore(windowWidth, windowHeight, UiScale, visible);
+
+        internal static Rect LogListRowsRectCore(float windowWidth, float windowHeight, float uiScale, bool visible)
+        {
+            Rect column = LogListRectCore(windowWidth, windowHeight, uiScale, visible);
+            if (column.width <= 0f || column.height <= 0f) return new Rect(0f, 0f, 0f, 0f);
+
+            float pad = BaseLogListPadding * uiScale;
+            float title = BaseLogListTitleHeight * uiScale;
+            return new Rect(column.x + pad, column.y + pad,
+                Mathf.Max(1f, column.width - pad * 2f), Mathf.Max(1f, column.height - title - pad * 2f));
+        }
+
+        private static Rect LogListRowRect(Rect rows, int rowIndex, int firstRow)
+        {
+            float rowHeight = LogListRowHeight;
+            float top = rows.yMax - (rowIndex - firstRow) * rowHeight;
+            return new Rect(rows.x, top - rowHeight, rows.width, rowHeight);
         }
         
         private static Rect WindowRect(float windowWidth, float windowHeight) => new Rect(0f, 0f, Mathf.Max(0f, windowWidth), Mathf.Max(0f, windowHeight));
         
-        private static Rect GraphContainerRect(float windowWidth, float windowHeight) => GraphContainerRectCore(windowWidth, windowHeight, UiScale);
+        private static Rect GraphContainerRect(float windowWidth, float windowHeight, bool statsVisible, bool logListVisible) =>
+            GraphContainerRectCore(windowWidth, windowHeight, UiScale, statsVisible, logListVisible);
 
-        internal static Rect GraphContainerRectCore(float windowWidth, float windowHeight, float uiScale)
+        internal static Rect GraphContainerRectCore(float windowWidth, float windowHeight, float uiScale,
+            bool statsVisible, bool logListVisible)
         {
             Rect content = ContentRectCore(windowWidth, windowHeight, uiScale);
             float pad = BaseGraphPadding * uiScale;
-            return new Rect(content.x + pad, content.y + pad,
-                Mathf.Max(1f, content.width - pad * 2f), Mathf.Max(1f, content.height - pad * 2f));
+            float stats = StatsColumnWidthCore(windowWidth, uiScale, statsVisible);
+            float statsGap = stats > 0f ? BaseButtonGap * uiScale : 0f;
+            float logList = LogListWidthCore(windowWidth, uiScale, logListVisible);
+            float logGap = logList > 0f ? BaseLogListGap * uiScale : 0f;
+            return new Rect(content.x + logList + logGap + pad, content.y + pad,
+                Mathf.Max(1f, content.width - logList - logGap - stats - statsGap - pad * 2f),
+                Mathf.Max(1f, content.height - pad * 2f));
         }
         
-        private static Rect SettingsRect(float windowWidth, float windowHeight)
+        private static Rect SettingsRect(float windowWidth, float windowHeight, bool statsVisible, bool logListVisible)
         {
             Rect content = ContentRect(windowWidth, windowHeight);
-            float width = Mathf.Max(1f, content.width - StatsColumnWidth(windowWidth) - StatsPanelGap);
-            return new Rect(content.x, content.y, width, content.height);
+            float stats = StatsColumnWidth(windowWidth, statsVisible);
+            float statsGap = stats > 0f ? StatsPanelGap : 0f;
+            float logList = LogListWidth(windowWidth, logListVisible);
+            float logGap = logList > 0f ? LogListGap : 0f;
+            return new Rect(content.x, content.y,
+                Mathf.Max(1f, content.width - logList - logGap - stats - statsGap), content.height);
         }
         
-        private static Rect SidebarRect(float windowWidth, float windowHeight)
+        private static Rect SidebarRect(float windowWidth, float windowHeight, bool visible)
         {
-            float width = StatsColumnWidth(windowWidth);
+            if (!visible) return new Rect(0f, 0f, 0f, 0f);
+
+            float width = StatsColumnWidth(windowWidth, true);
             return new Rect(Mathf.Max(0f, windowWidth - ContentInset - width), ContentInset, width, ContentHeight(windowHeight));
         }
         
@@ -181,23 +264,55 @@ namespace TimingShow.HUD.LogGraphWindow
             headerHeight = Mathf.Min(StatsHeaderHeight, Mathf.Max(1f, contentHeight * 0.3f));
             rowsTop = headerHeight;
             float rowsHeight = Mathf.Max(1f, contentHeight - headerHeight);
-            rowHeight = Mathf.Min(StatsRowHeight, Mathf.Max(1f, rowsHeight / StatsRowCount));
-            labelHeight = Mathf.Min(rowHeight * 0.45f, StatsLabelFontSize * 1.6f);
+            rowHeight = Mathf.Clamp(rowsHeight / StatsRowCount, 18f * UiScale, StatsRowHeight);
+            labelHeight = Mathf.Min(rowHeight * 0.42f, StatsLabelFontSize * 1.55f);
             valueHeight = Mathf.Max(1f, rowHeight - labelHeight);
+        }
+
+        private static int StatsActionCount(bool distributionView) => distributionView ? 3 : 2;
+
+        private static Rect[] StatsActionRects(Rect sidebar, float uiScale, int count)
+        {
+            if (sidebar.width <= 0f || sidebar.height <= 0f || count <= 0) return null;
+
+            float headerHeight, rowsTop, rowHeight, labelHeight, valueHeight;
+            StatsRowMetrics(sidebar.height, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
+                out valueHeight);
+
+            float inset = BaseStatsActionInset * uiScale;
+            float height = BaseStatsActionHeight * uiScale;
+            float gap = BaseStatsActionGap * uiScale;
+            float rowsBottom = sidebar.yMax - headerHeight - StatsRowCount * rowHeight;
+            float bottom = sidebar.yMin + inset;
+            float block = count * height + (count - 1) * gap;
+            float blockTop = bottom + block;
+            if (blockTop > rowsBottom - BaseStatsActionTopGap * uiScale) return null;
+
+            Rect[] rects = new Rect[count];
+            float width = Mathf.Max(1f, sidebar.width - inset * 2f);
+            float y = bottom;
+            for (int i = count - 1; i >= 0; i--)
+            {
+                rects[i] = new Rect(sidebar.x + inset, y, width, height);
+                y += height + gap;
+            }
+
+            return rects;
         }
         
         private static void GraphRects(float windowWidth, float windowHeight, float yAxisLabelWidth, float footerHeight,
+            bool statsVisible, bool logListVisible,
             out Rect container, out Rect yAxis, out Rect plot, out Rect xAxis, out Rect topGutter, out Rect rightBand)
         {
-            GraphRectsCore(windowWidth, windowHeight, yAxisLabelWidth, footerHeight, UiScale,
+            GraphRectsCore(windowWidth, windowHeight, yAxisLabelWidth, footerHeight, UiScale, statsVisible, logListVisible,
                 out container, out yAxis, out plot, out xAxis, out topGutter, out rightBand);
         }
 
         internal static void GraphRectsCore(float windowWidth, float windowHeight, float yAxisLabelWidth,
-            float footerHeight, float uiScale,
+            float footerHeight, float uiScale, bool statsVisible, bool logListVisible,
             out Rect container, out Rect yAxis, out Rect plot, out Rect xAxis, out Rect topGutter, out Rect rightBand)
         {
-            container = GraphContainerRectCore(windowWidth, windowHeight, uiScale);
+            container = GraphContainerRectCore(windowWidth, windowHeight, uiScale, statsVisible, logListVisible);
 
             float pad = BaseChartPadding * uiScale;
             float innerX = container.x + pad;
@@ -215,7 +330,7 @@ namespace TimingShow.HUD.LogGraphWindow
             float gutterLeft = Mathf.Clamp(leftLabelWidth + labelGap + labelMargin, 1f, maxGutterLeft);
             float gutterTop = Mathf.Min(BaseAxisGutterTop * uiScale, innerHeight * 0.10f);
 
-            float axisFontSize = Mathf.Clamp(Mathf.RoundToInt(11f * uiScale), 8f, 32f);
+            float axisFontSize = Mathf.Clamp(Mathf.RoundToInt(12f * uiScale), 8f, 32f);
             float fallbackFooter = 3f * uiScale + 16f * (axisFontSize / 12f) + 1f;
             float footer = footerHeight > 1f ? footerHeight : fallbackFooter;
             float gutterBottom = Mathf.Clamp(footer, Mathf.Min(BaseAxisGutterBottom * uiScale, innerHeight * 0.16f), Mathf.Max(1f, innerHeight * 0.40f));
@@ -241,7 +356,7 @@ namespace TimingShow.HUD.LogGraphWindow
             float footerHeight = _drawer != null ? _drawer.AxisFooterHeight : 0f;
 
             Rect container, yAxis, plot, xAxis, topGutter, rightBand;
-            GraphRects(windowWidth, windowHeight, yAxisLabelWidth, footerHeight,
+            GraphRects(windowWidth, windowHeight, yAxisLabelWidth, footerHeight, StatsVisible, LogListVisible,
                 out container, out yAxis, out plot, out xAxis, out topGutter, out rightBand);
 
             _resolvedContainerRect = container;
@@ -272,27 +387,25 @@ namespace TimingShow.HUD.LogGraphWindow
             return _resolvedPlotRect;
         }
         
-        private static readonly Color PanelTopColor = LogGraphTheme.PanelTop;
-        private static readonly Color PanelBottomColor = LogGraphTheme.PanelBottom;
-        private static readonly Color WindowBorderColor = new Color(1f, 1f, 1f, 0.05f);
-        private static readonly Color WindowHighlightColor = new Color(1f, 1f, 1f, 0.04f);
-        private static readonly Color ShadowColor = LogGraphTheme.Shadow;
-        private static readonly Color TitleBarTopColor = LogGraphTheme.HeaderTop;
-        private static readonly Color TitleBarBottomColor = LogGraphTheme.HeaderBottom;
-        private static readonly Color HeaderEdgeColor = new Color(0f, 0f, 0f, 0.28f);
-        private static readonly Color CloseNormalColor = new Color(1f, 1f, 1f, 0.05f);
+        private static readonly Color PanelTopColor = LogGraphTheme.Panel;
+        private static readonly Color PanelBottomColor = LogGraphTheme.Panel;
+        private static readonly Color WindowBorderColor = LogGraphTheme.Border;
+        private static readonly Color TitleBarTopColor = LogGraphTheme.Header;
+        private static readonly Color TitleBarBottomColor = LogGraphTheme.Header;
+        private static readonly Color HeaderEdgeColor = LogGraphTheme.Separator;
+        private static readonly Color CloseNormalColor = LogGraphTheme.ChipBackground;
         private static readonly Color CloseHoverColor = LogGraphTheme.DangerHover;
-        private static readonly Color GripColor = new Color(1f, 1f, 1f, 0.16f);
-        private static readonly Color SettingsButtonHoverColor = new Color(1f, 1f, 1f, 0.11f);
+        private static readonly Color GripColor = LogGraphTheme.TextDisabled;
+        private static readonly Color SettingsButtonHoverColor = LogGraphTheme.RowHover;
         private static readonly Color TitlePrimaryColor = LogGraphTheme.TextMain;
         private static readonly Color TitleSecondaryColor = LogGraphTheme.TextMuted;
-        private static readonly Color TitleMetaColor = LogGraphTheme.TextMuted;
-        private static readonly Color SettingsButtonActiveColor = LogGraphTheme.AccentSoft;
-        private static readonly Color StatsPanelTopColor = new Color(1f, 1f, 1f, 0.035f);
-        private static readonly Color StatsPanelBottomColor = new Color(1f, 1f, 1f, 0.012f);
-        private static readonly Color StatsPanelBorderColor = new Color(1f, 1f, 1f, 0.06f);
-        private static readonly Color StatsDividerColor = new Color(1f, 1f, 1f, 0.05f);
-        private static readonly Color StatsLabelColor = LogGraphTheme.TextFaint;
+        private static readonly Color TitleMetaColor = LogGraphTheme.TextFaint;
+        private static readonly Color SettingsButtonActiveColor = LogGraphTheme.Accent;
+        private static readonly Color StatsPanelTopColor = LogGraphTheme.Section;
+        private static readonly Color StatsPanelBottomColor = LogGraphTheme.Section;
+        private static readonly Color StatsPanelBorderColor = LogGraphTheme.Separator;
+        private static readonly Color StatsDividerColor = LogGraphTheme.Separator;
+        private static readonly Color StatsLabelColor = LogGraphTheme.TextMuted;
         private static readonly Color StatsValueColor = LogGraphTheme.TextMain;
         private static readonly Color StatsTitleColor = LogGraphTheme.TextMuted;
         private static readonly Color GraphContainerTopColor = new Color(0f, 0f, 0f, 0f);
@@ -322,6 +435,9 @@ namespace TimingShow.HUD.LogGraphWindow
         private TextMeshProUGUI _statsTitleText;
         private readonly TextMeshProUGUI[] _statLabels = new TextMeshProUGUI[4];
         private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _statsActionLabels = new TextMeshProUGUI[StatsActionMax];
+        private int _pendingStatsAction = -1;
+        private bool _distributionNoClip;
         private readonly string[] _statTexts = new string[4];
         private bool _statsComputed;
         private int _statTotal;
@@ -348,7 +464,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private RectTransform _distributionRect;
         private DistributionStats _distributionStats;
         private TMP_FontAsset _graphFont;
-        private enum PendingButton { None, Close, Settings }
+        private enum PendingButton { None, Close, Settings, Stats, LogList }
         private PendingButton _pendingButton = PendingButton.None;
         
         private static bool DiagnoseInput
@@ -600,6 +716,8 @@ namespace TimingShow.HUD.LogGraphWindow
             window.RefreshStats();
             window._settingsUI = GraphSettingsUI.Create(windowRect, window, graphFont);
             window.CreateChartUi(graphFont);
+            window.CreateLogList(graphFont);
+            window.CreateDialog(graphFont);
             window.ApplyLayout(size, position);
             window._pendingTextRefresh = true;
             window._openAnimTargetPosition = position;
@@ -667,19 +785,24 @@ namespace TimingShow.HUD.LogGraphWindow
             UpdateOpenAnimation();
             InputGate.SetWindowArea(new Rect(_windowRect.anchoredPosition, _windowRect.sizeDelta), WindowCapturesKeys());
             TickRangeFilter();
+            TickLogList();
 
-            if ((_chartMenuOpen || _playerMenuOpen) && Input.GetKeyDown(KeyCode.Escape))
+            if (_dialogOpen && Input.GetKeyDown(KeyCode.Escape))
+                HideDialog();
+
+            if ((_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen) && Input.GetKeyDown(KeyCode.Escape))
                 CloseMenus();
 
             SyncSettingsInteraction();
             UpdateBoundsDiagnostics();
-            if (!_dragging) RefreshButtonHover(Input.mousePosition);
+            if (!_dragging && !_dialogOpen) RefreshButtonHover(Input.mousePosition);
             UpdateInputFallback();
         }
 
         private bool WindowCapturesKeys()
         {
-            if (_chartMenuOpen || _playerMenuOpen) return true;
+            if (_dialogOpen) return true;
+            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen) return true;
             if (_settingsUI != null && _settingsUI.IsOpen) return true;
             return LogRangeField.AnyEditing;
         }

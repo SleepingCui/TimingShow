@@ -55,6 +55,17 @@ namespace TimingShow.HUD.LogGraphWindow
             Trace(_settingsUI.IsOpen ? "settings page opened" : "settings page closed");
         }
         
+        private void ToggleStatsPanel()
+        {
+            if (!ViewHasStats(_view)) return;
+
+            CloseMenus();
+            _statsCollapsed = !_statsCollapsed;
+            if (_windowRect != null) ApplyLayout(_windowRect.sizeDelta, _windowRect.anchoredPosition);
+
+            Trace(_statsCollapsed ? "stats sidebar collapsed" : "stats sidebar expanded");
+        }
+        
         private void SetGraphPageVisible(bool visible)
         {
             RectTransform target = _graphContainerRect != null ? _graphContainerRect : _graphRect;
@@ -75,11 +86,22 @@ namespace TimingShow.HUD.LogGraphWindow
                 if (_statValues[i] != null && _statValues[i].gameObject.activeSelf != visible)
                     _statValues[i].gameObject.SetActive(visible);
             }
+
+            if (!visible)
+            {
+                for (int i = 0; i < StatsActionMax; i++)
+                {
+                    if (_statsActionLabels[i] != null && _statsActionLabels[i].gameObject.activeSelf)
+                        _statsActionLabels[i].gameObject.SetActive(false);
+                }
+
+                _pendingStatsAction = -1;
+            }
         }
         
         private void SyncSettingsInteraction()
         {
-            bool suspended = (_settingsUI != null && _settingsUI.IsOpen) || _view != GraphView.Scatter;
+            bool suspended = (_settingsUI != null && _settingsUI.IsOpen) || _view != GraphView.Scatter || _dialogOpen;
             if (_drawer != null) _drawer.InteractionSuspended = suspended;
 
             if (suspended && _graphPanActive)
@@ -276,6 +298,45 @@ namespace TimingShow.HUD.LogGraphWindow
             return local.x >= minX && local.x <= maxX && local.y >= minY && local.y <= maxY;
         }
         
+        private bool HitStatsButton(Vector2 local, Vector2 size)
+        {
+            if (!ViewHasStats(_view)) return false;
+
+            float maxX = size.x - CloseButtonInset - CloseButtonSize - ButtonGap - SettingsButtonSize - ButtonGap;
+            float maxY = size.y - CloseButtonInset;
+            float minX = maxX - StatsButtonSize;
+            float minY = maxY - StatsButtonSize;
+
+            return local.x >= minX && local.x <= maxX && local.y >= minY && local.y <= maxY;
+        }
+        
+        private bool HitLogListButton(Vector2 local, Vector2 size)
+        {
+            float setMinX = size.x - CloseButtonInset - CloseButtonSize - ButtonGap - SettingsButtonSize;
+            float maxX = (ViewHasStats(_view) ? setMinX - ButtonGap - StatsButtonSize : setMinX) - ButtonGap;
+            float maxY = size.y - ButtonInsetY;
+            float minX = maxX - LogListButtonSize;
+            float minY = maxY - LogListButtonSize;
+
+            return local.x >= minX && local.x <= maxX && local.y >= minY && local.y <= maxY;
+        }
+        
+        private int HitStatsAction(Vector2 local, Vector2 size)
+        {
+            if (!StatsVisible) return -1;
+
+            Rect[] actions = StatsActionRects(SidebarRect(size.x, size.y, true), UiScale,
+                StatsActionCount(_view == GraphView.Distribution));
+            if (actions == null) return -1;
+
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if (actions[i].Contains(local)) return i;
+            }
+
+            return -1;
+        }
+
         private void RefreshButtonHover(Vector2 screenPosition)
         {
             if (_panel == null || _windowRect == null)
@@ -284,6 +345,9 @@ namespace TimingShow.HUD.LogGraphWindow
                 {
                     _panel.SetHover(false);
                     _panel.SetSettingsHover(false);
+                    _panel.SetStatsHover(false);
+                    _panel.SetStatsActionHover(-1);
+                    _panel.SetLogListChipHover(false);
                 }
                 return;
             }
@@ -293,13 +357,21 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 _panel.SetHover(false);
                 _panel.SetSettingsHover(false);
+                _panel.SetStatsHover(false);
+                _panel.SetStatsActionHover(-1);
+                _panel.SetLogListChipHover(false);
                 return;
             }
 
             Vector2 size = _windowRect.sizeDelta;
             bool onClose = HitCloseButton(local, size);
+            bool onSettings = !onClose && HitSettingsButton(local, size);
             _panel.SetHover(onClose);
-            _panel.SetSettingsHover(!onClose && HitSettingsButton(local, size));
+            _panel.SetSettingsHover(onSettings);
+            _panel.SetStatsHover(!onClose && !onSettings && HitStatsButton(local, size));
+            _panel.SetStatsActionHover(!onClose && !onSettings ? HitStatsAction(local, size) : -1);
+            _panel.SetLogListChipHover(!onClose && !onSettings && HitLogListButton(local, size));
+            RefreshLogListHover(screenPosition);
         }
 
         private static Vector2 WorldToScreen(Vector3 world)

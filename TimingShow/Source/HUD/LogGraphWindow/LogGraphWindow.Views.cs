@@ -35,6 +35,14 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private GraphView _view = GraphView.Overview;
         private RectTransform[] _viewAreas;
+        private bool _statsCollapsed;
+
+        private static bool ViewHasStats(GraphView view)
+        {
+            return view != GraphView.Scatter && view != GraphView.Xacc && view != GraphView.Overview;
+        }
+
+        private bool StatsVisible => ViewHasStats(_view) && !_statsCollapsed;
 
         private LogXaccDrawer _xaccDrawer;
         private RectTransform _xaccRect;
@@ -67,6 +75,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private LogPillButton _chartButton;
         private LogPillButton _playerButton;
+        private LogPillButton _analyzerButton;
         private LogChartMenu _chartMenu;
         private LogChartMenu _playerMenu;
         private readonly string[] _chartMenuItems = new string[ViewCount];
@@ -113,7 +122,11 @@ namespace TimingShow.HUD.LogGraphWindow
             SyncRangeFilterVisible();
             SyncJudgeLegendVisible();
 
-            if (_windowRect != null) RefreshButtonHover(Input.mousePosition);
+            if (_windowRect != null)
+            {
+                ApplyLayout(_windowRect.sizeDelta, _windowRect.anchoredPosition);
+                RefreshButtonHover(Input.mousePosition);
+            }
         }
 
         private void PushViewData()
@@ -250,6 +263,14 @@ namespace TimingShow.HUD.LogGraphWindow
             _chartButton.Initialize(font, ToggleChartMenu);
             _chartButton.SetChevron(true);
 
+            GameObject analyzerGo = new GameObject("AnalyzerButton", typeof(RectTransform));
+            analyzerGo.transform.SetParent(_windowRect, false);
+            _analyzerButton = analyzerGo.AddComponent<LogPillButton>();
+            _analyzerButton.Initialize(font, OpenAnalyzer);
+            string analyzerLabel = i18n.T("LogGraph_OpenInAnalyzer");
+            _analyzerButton.SetLabel(analyzerLabel);
+            LogGraphFont.EnsureGlyphs(font, analyzerLabel);
+
             GameObject playerButtonGo = new GameObject("PlayerSelector", typeof(RectTransform));
             playerButtonGo.transform.SetParent(_windowRect, false);
             _playerButton = playerButtonGo.AddComponent<LogPillButton>();
@@ -332,6 +353,7 @@ namespace TimingShow.HUD.LogGraphWindow
         {
             CloseChartMenu();
             ClosePlayerMenu();
+            CloseLogContextMenu();
         }
 
         private void OnChartMenuItemSelected(int index)
@@ -368,6 +390,15 @@ namespace TimingShow.HUD.LogGraphWindow
             SelectorRects(size, hasPlayer, out chartRect, out playerRect);
 
             PlacePillButton(_chartButton, chartRect);
+
+            if (_analyzerButton != null)
+            {
+                Rect analyzerRect = AnalyzerRect(chartRect);
+                bool showAnalyzer = analyzerRect.width >= 56f * UiScale;
+                if (_analyzerButton.gameObject.activeSelf != showAnalyzer) _analyzerButton.gameObject.SetActive(showAnalyzer);
+                if (showAnalyzer) PlacePillButton(_analyzerButton, analyzerRect);
+            }
+
             if (_playerButton != null)
             {
                 bool active = hasPlayer && playerRect.width > 1f;
@@ -377,15 +408,15 @@ namespace TimingShow.HUD.LogGraphWindow
 
             if (_chartMenuOpen && _chartMenu != null)
             {
-                float width = Mathf.Max(chartRect.width + 50f * UiScale, 190f * UiScale);
-                _chartMenu.SetLayout(width, 28f * UiScale, 5f * UiScale);
+                float width = Mathf.Max(chartRect.width + 40f * UiScale, 150f * UiScale);
+                _chartMenu.SetLayout(width, 20f * UiScale, 3f * UiScale);
                 PlaceMenu(_chartMenu, chartRect, width, size);
             }
 
             if (_playerMenuOpen && _playerMenu != null)
             {
-                float width = Mathf.Max(playerRect.width + 40f * UiScale, 90f * UiScale);
-                _playerMenu.SetLayout(width, 28f * UiScale, 5f * UiScale);
+                float width = Mathf.Max(playerRect.width + 32f * UiScale, 80f * UiScale);
+                _playerMenu.SetLayout(width, 20f * UiScale, 3f * UiScale);
                 PlaceMenu(_playerMenu, playerRect, width, size);
             }
         }
@@ -400,7 +431,7 @@ namespace TimingShow.HUD.LogGraphWindow
             transform.pivot = Vector2.zero;
             transform.anchoredPosition = new Vector2(rect.x, rect.y);
             transform.sizeDelta = new Vector2(rect.width, rect.height);
-            button.SetFontSize(Mathf.Clamp(13f * UiScale, 8f, 32f));
+            button.SetFontSize(Mathf.Clamp(11f * UiScale, 8f, 32f));
         }
 
         private void PlaceMenu(LogChartMenu menu, Rect anchor, float width, Vector2 size)
