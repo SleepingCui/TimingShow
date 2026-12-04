@@ -1,11 +1,19 @@
 param(
-    [switch]$LaunchOnly
+    [switch]$LaunchOnly,
+    [switch]$Debug
 )
 
 $ErrorActionPreference = "Stop"
 
 $projectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $gameDir = "E:\Games\Steam\steamapps\common\A Dance of Fire and Ice"
+
+# CI 版本编译：配置页底部会显示提交哈希与构建时间。
+$buildProperties = @()
+if ($Debug)
+{
+    $buildProperties = @("/p:isCiVersion=true")
+}
 
 # 调用方自己可能就停在游戏目录（上一次运行的遗留），还原到那儿等于没还原。
 $originLocation = (Get-Location).ProviderPath
@@ -28,15 +36,15 @@ try
         Write-Host "=== Building TimingShow ===" -ForegroundColor Cyan
         # Rebuild the shared assembly: an incremental build can skip embedding a
         # regenerated .dfl, leaving the old font inside TimingShow.dll.
-        msbuild TimingShow\TimingShow.csproj /t:Rebuild /p:Configuration=Release /p:Platform="AnyCPU"
+        msbuild TimingShow\TimingShow.csproj /t:Rebuild /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow build failed" }
 
         Write-Host "=== Building TimingShow.Loader.UMM ===" -ForegroundColor Cyan
-        msbuild TimingShow.Loader.UMM\TimingShow.Loader.UMM.csproj /p:Configuration=Release /p:Platform="AnyCPU"
+        msbuild TimingShow.Loader.UMM\TimingShow.Loader.UMM.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow.Loader.UMM build failed" }
 
         Write-Host "=== Building TimingShow.Updater ===" -ForegroundColor Cyan
-        msbuild TimingShow.Updater\TimingShow.Updater.csproj /p:Configuration=Release /p:Platform="AnyCPU"
+        msbuild TimingShow.Updater\TimingShow.Updater.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow.Updater build failed" }
 
         Write-Host "=== Copying Mod ===" -ForegroundColor Cyan
