@@ -35,7 +35,7 @@ namespace TimingShow.Melon
             if (!firstRun && !settings.ShowConfigHintOnStart) return;
 
             KeyCode key = settings.ConfigKey == KeyCode.None ? KeyCode.F9 : settings.ConfigKey;
-            HUD.StartupHint.Schedule(string.Format(i18n.T("Hint_ConfigMenu"), key));
+            HUD.StartupHint.Schedule(string.Format(i18n.T("Hint_ConfigMenu"), MelonHotkeys.Format(key, settings.ConfigKeyModifiers)));
         }
 
         public static void InitializeUpdater(string modPath, string version)

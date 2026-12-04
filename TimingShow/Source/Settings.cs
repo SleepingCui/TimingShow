@@ -341,6 +341,7 @@ namespace TimingShow
 
         //ml only
         public KeyCode ConfigKey = KeyCode.F9;
+        public HotkeyModifiers ConfigKeyModifiers = HotkeyModifiers.None;
         public KeyCode ReportKey = KeyCode.F10;
         public bool ShowConfigHintOnStart;
         public float WindowScale = 1f;
@@ -374,7 +375,10 @@ namespace TimingShow
                     if (settings != null)
                     {
                         if (settings.ConfigKey == KeyCode.None)
+                        {
                             settings.ConfigKey = KeyCode.F9;
+                            settings.ConfigKeyModifiers = HotkeyModifiers.None;
+                        }
                         bool isLegacyConfig = json.IndexOf("settingsVersion", StringComparison.OrdinalIgnoreCase) < 0;
                         settings.Migrate(isLegacyConfig);
                         settings.Sanitize();
@@ -553,6 +557,7 @@ namespace TimingShow
             Graph_RedrawIntervalMs = Mathf.Clamp(Graph_RedrawIntervalMs, 0, 1000);
 
             WindowScale = Mathf.Clamp(WindowScale, MinWindowScale, MaxWindowScale);
+            ConfigKeyModifiers &= HotkeyModifiers.Ctrl | HotkeyModifiers.Shift | HotkeyModifiers.Alt;
             LogGraph_MaxRenderPoints = Mathf.Clamp(LogGraph_MaxRenderPoints, 20, 8000);
             LogGraph_PointSize = Mathf.Clamp(LogGraph_PointSize, 1f, 12f);
             LogGraph_BandThresholdBpm = Mathf.Clamp(LogGraph_BandThresholdBpm, 100f, 600f);

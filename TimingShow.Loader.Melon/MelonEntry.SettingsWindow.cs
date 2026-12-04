@@ -109,8 +109,7 @@ namespace TimingShow.Melon
             }
             else
             {
-                KeyCode key = ModContext.Settings.ConfigKey;
-                string keyText = key == KeyCode.None ? i18n.T("Status_Disabled") : key.ToString();
+                string keyText = MelonHotkeys.DescribeConfigKey();
                 if (GUILayout.Button(keyText, GUILayout.Width(140f))) _isRebinding = true;
             }
             GUILayout.EndHorizontal();
@@ -127,10 +126,7 @@ namespace TimingShow.Melon
             SettingsWindow.Divider(new Rect(rect.x, rect.y - 6f, rect.width, 1f));
             SettingsWindow.Label(new Rect(rect.x, rect.y, 110f, rect.height), i18n.T("Label_ConfigKey"));
 
-            KeyCode key = ModContext.Settings.ConfigKey;
-            string keyText = _isRebinding
-                ? i18n.T("Btn_PressKey")
-                : (key == KeyCode.None ? i18n.T("Status_Disabled") : key.ToString());
+            string keyText = _isRebinding ? i18n.T("Btn_PressKey") : MelonHotkeys.DescribeConfigKey();
             if (SettingsWindow.Button(new Rect(rect.x + 112f, rect.y + 2f, 130f, rect.height - 4f), keyText, _isRebinding)) _isRebinding = true;
             if (_isRebinding) CaptureConfigKey();
 
@@ -163,10 +159,12 @@ namespace TimingShow.Melon
         {
             Event evt = Event.current;
             if (evt == null || !evt.isKey || evt.type != EventType.KeyDown || evt.keyCode == KeyCode.None) return;
+            if (MelonHotkeys.IsModifierKey(evt.keyCode)) return;
 
             if (evt.keyCode != KeyCode.Escape)
             {
                 ModContext.Settings.ConfigKey = evt.keyCode;
+                ModContext.Settings.ConfigKeyModifiers = MelonHotkeys.ModifiersFromEvent(evt);
                 MelonHotkeys.SetConfigKey(evt.keyCode);
             }
 

@@ -114,6 +114,7 @@
     <Compile Include="Source\PlayerSession.cs" />
     <Compile Include="Source\i18n.cs" />
     <Compile Include="Source\Settings.cs" />
+    <Compile Include="Source\HotkeyModifiers.cs" />
     <Compile Include="Source\Bridge\LogAnalyzerBridge.cs" />
     <Compile Include="Source\Diagnostics\PatchGuard.cs" />
     <Compile Include="Source\Diagnostics\PerfStatsRecorder.cs" />

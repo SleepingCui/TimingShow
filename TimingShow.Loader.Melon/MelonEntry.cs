@@ -246,7 +246,7 @@ namespace TimingShow.Melon
             if (_isRebinding || _suppressHotkeyFrame == Time.frameCount) return;
             var key = ModContext.Settings.ConfigKey;
             if (key == KeyCode.None) key = KeyCode.F9;
-            if (!Input.GetKeyDown(key)) return;
+            if (!MelonHotkeys.IsPressed(key, ModContext.Settings.ConfigKeyModifiers)) return;
             if (_showSettings) CloseSettings();
             else OpenSettings();
         }
