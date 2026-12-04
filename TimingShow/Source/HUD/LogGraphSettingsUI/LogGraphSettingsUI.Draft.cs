@@ -117,25 +117,101 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             return value.ToString(row.Format);
         }
 
-        private void NotifyChanged()
-        {
-            if (_host != null) _host.OnLogGraphSettingsChanged();
-        }
-
-
-        private void ApplyDraft()
+        private void CommitDraft()
         {
             Settings settings = S;
             if (settings == null) return;
 
             _draft.ApplyTo(settings);
             settings.Sanitize();
-            _draft = Draft.FromSettings(settings);   
-            _draftDirty = false;
+            _draft = Draft.FromSettings(settings);
 
-            SaveSettings();
-            NotifyChanged();                   
+            RefreshRowValues();
+            RequestNotify();
+            ScheduleSave();
             MarkDirty();
+        }
+
+        private void RefreshRowValues()
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                Row row = _rows[i];
+                if (row.Kind == RowKind.Slider && row.Value != null) row.Value.text = FormatValue(row);
+            }
+
+            RefreshColorPreview();
+        }
+
+        private void RequestNotify()
+        {
+            _notifyPending = true;
+            _notifyReadyAt = Time.unscaledTime + NotifyInterval;
+        }
+
+        private void FlushNotify()
+        {
+            if (!_notifyPending) return;
+
+            _notifyPending = false;
+            if (_host != null) _host.OnLogGraphSettingsChanged();
+        }
+
+        private void ScheduleSave()
+        {
+            _savePending = true;
+            _saveReadyAt = Time.unscaledTime + SaveDelay;
+        }
+
+        private void FlushPendingSave()
+        {
+            if (!_savePending) return;
+
+            _savePending = false;
+            SaveSettings();
+        }
+
+        private void ResetChartSettings()
+        {
+            Settings defaults = new Settings();
+            Settings settings = S;
+            if (settings == null) return;
+
+            settings.LogGraph_UIScale = defaults.LogGraph_UIScale;
+            settings.LogGraph_CornerScale = defaults.LogGraph_CornerScale;
+            settings.LogGraph_PointSize = defaults.LogGraph_PointSize;
+            settings.LogGraph_MaxRenderPoints = defaults.LogGraph_MaxRenderPoints;
+            settings.LogGraph_IgnoreOutliers = defaults.LogGraph_IgnoreOutliers;
+            settings.LogGraph_UseHitAxis = defaults.LogGraph_UseHitAxis;
+            settings.LogGraph_UseJudgeColor = defaults.LogGraph_UseJudgeColor;
+            settings.LogGraph_DistinguishPlayers = defaults.LogGraph_DistinguishPlayers;
+            settings.LogGraph_ShowZeroLine = defaults.LogGraph_ShowZeroLine;
+            settings.LogGraph_ShowAvgLine = defaults.LogGraph_ShowAvgLine;
+            settings.LogGraph_ShowGrid = defaults.LogGraph_ShowGrid;
+            settings.LogGraph_ShowJudgeBands = defaults.LogGraph_ShowJudgeBands;
+            settings.LogGraph_ShowXpBand = defaults.LogGraph_ShowXpBand;
+            settings.LogGraph_ShowHitDetails = defaults.LogGraph_ShowHitDetails;
+            settings.LogGraph_BandUseLogDifficulty = defaults.LogGraph_BandUseLogDifficulty;
+            settings.LogGraph_BandThresholdBpm = defaults.LogGraph_BandThresholdBpm;
+            settings.LogGraph_UseCustomFont = defaults.LogGraph_UseCustomFont;
+            settings.LogGraph_FontPath = defaults.LogGraph_FontPath;
+            settings.LogGraph_BgColor = defaults.LogGraph_BgColor;
+            settings.LogGraph_GridColor = defaults.LogGraph_GridColor;
+            settings.LogGraph_PointColor = defaults.LogGraph_PointColor;
+            settings.LogGraph_ZeroLineColor = defaults.LogGraph_ZeroLineColor;
+            settings.LogGraph_AvgLineColor = defaults.LogGraph_AvgLineColor;
+            settings.LogGraph_AxisTextColor = defaults.LogGraph_AxisTextColor;
+            settings.LogGraph_BandPerfectColor = defaults.LogGraph_BandPerfectColor;
+            settings.LogGraph_BandElPerfectColor = defaults.LogGraph_BandElPerfectColor;
+            settings.LogGraph_BandEarlyLateColor = defaults.LogGraph_BandEarlyLateColor;
+            settings.LogGraph_BandXpColor = defaults.LogGraph_BandXpColor;
+
+            _draft = Draft.FromSettings(settings);
+            _colorIndex = 0;
+            _activeRow = null;
+            _hoverRow = null;
+            CommitDraft();
+            RebuildRows();
         }
 
         private static void SaveSettings()
@@ -155,8 +231,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private void MarkDirty()
         {
             if (_graphic != null) _graphic.MarkDirty();
+            if (_rowsGraphic != null) _rowsGraphic.MarkDirty();
         }
-
-
     }
 }

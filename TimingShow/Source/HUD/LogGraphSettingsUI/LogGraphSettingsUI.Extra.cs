@@ -11,50 +11,24 @@ namespace TimingShow.HUD.LogGraphSettingsUI
     {
         private bool _capturingReportKey;
 
-        private List<Row> BuildMiscRows()
+        private void AddMiscRows(List<Row> rows)
         {
-            List<Row> rows = new List<Row>(8);
+            rows.Add(Section("LogGraph_SectionMisc"));
 
             rows.Add(Toggle("Toggle_CustomFont",
                 () => _draft.UseCustomFont,
                 v => _draft.UseCustomFont = v));
 
             rows.Add(Text("Label_FontPath"));
-            rows.Add(new Row { Kind = RowKind.TextField });
+            rows.Add(new Row { Kind = RowKind.TextField, Height = BaseFieldHeight * UiScale });
 
-            rows.Add(new Row
-            {
-                Kind = RowKind.Button,
-                LabelKey = "Btn_SelectFont",
-                OnPress = PickFontFile
-            });
-
-            rows.Add(new Row
-            {
-                Kind = RowKind.Button,
-                LabelKey = "Label_ReportKey",
-                LabelText = ReportKeyButtonText(),
-                OnPress = ToggleReportKeyCapture
-            });
-
-            rows.Add(new Row
-            {
-                Kind = RowKind.Button,
-                LabelKey = "Btn_ResetReportKey",
-                IsEnabled = () => _draft.ReportKey != KeyCode.F10,
-                OnPress = ResetReportKey
-            });
-
-            rows.Add(new Row
-            {
-                Kind = RowKind.Button,
-                LabelKey = "Btn_ViewLastReport",
-                IsEnabled = () => SessionReport.LastSessionReport.HasReport,
-                OnPress = () => SessionReport.LastSessionReport.OpenWindow()
-            });
-
-            rows.Add(Text("LogGraph_ReportKeyHint"));
-            return rows;
+            rows.Add(Button("Btn_SelectFont", PickFontFile));
+            rows.Add(Button("Label_ReportKey", ToggleReportKeyCapture, null, ReportKeyButtonText()));
+            rows.Add(Button("Btn_ResetReportKey", ResetReportKey, () => _draft.ReportKey != KeyCode.F10));
+            rows.Add(Button("Btn_ViewLastReport", () => SessionReport.LastSessionReport.OpenWindow(),
+                () => SessionReport.LastSessionReport.HasReport));
+            rows.Add(Button("Btn_ResetDefaults", ResetChartSettings));
+            rows.Add(Hint("LogGraph_ReportKeyHint"));
         }
 
         private string ReportKeyButtonText()
@@ -80,8 +54,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private void ResetReportKey()
         {
             _draft.ReportKey = KeyCode.F10;
-            _draftDirty = true;
             SetReportKeyCapture(false);
+            CommitDraft();
             RebuildRows();
             MarkDirty();
         }
@@ -113,9 +87,9 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 if (!Input.GetKeyDown(key)) continue;
 
                 _draft.ReportKey = key;
-                _draftDirty = true;
                 _suppressHotkeyFrame = Time.frameCount;
                 SetReportKeyCapture(false);
+                CommitDraft();
                 RebuildRows();
                 MarkDirty();
                 return;
@@ -125,12 +99,14 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private void OnFontPathChanged(string path)
         {
             _draft.FontPath = path ?? "";
-            _draftDirty = true;
         }
 
         private void OnFontPathCommitted(LogRangeField field)
         {
-            if (field != null) _draft.FontPath = field.Value ?? "";
+            if (field == null) return;
+
+            _draft.FontPath = field.Value ?? "";
+            CommitDraft();
         }
 
         private void PickFontFile()
@@ -163,7 +139,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             _draft.FontPath = selected;
             _draft.UseCustomFont = true;
-            _draftDirty = true;
+            CommitDraft();
             RebuildRows();
             MarkDirty();
         }

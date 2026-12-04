@@ -95,7 +95,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             color.a = GetColorSlot(index).a;
             SetColorSlot(index, color);
 
-            _draftDirty = true;
+            CommitDraft();
             _activeRow = null;
             _hoverRow = null;
             RebuildRows();
@@ -177,16 +177,14 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 Mathf.Max(1f, ColorChipLabelWidth(row.Rect, scale)),
                 row.Rect.height);
 
-            PlaceText(row.Label, textRect, _panelWidth, _panelHeight, false);
+            PlaceText(row.Label, textRect, false);
 
             if (row.ResetRect.width > 0f)
             {
                 row.ResetLabel = CreateText("ColorReset" + row.ColorIndex, i18n.T("Btn_ResetColor"),
                     TextAlignmentOptions.Center, Mathf.Max(8f, fontSize), TextColor);
-                PlaceText(row.ResetLabel, row.ResetRect, _panelWidth, _panelHeight, false);
+                PlaceText(row.ResetLabel, row.ResetRect, false);
             }
-
-            _rows.Add(row);
         }
 
         private void AddColorPreview(Row row, float fontSize)
@@ -195,10 +193,9 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             row.Value = CreateText("ColorPreviewValue", ColorPreviewText(color),
                 TextAlignmentOptions.Center, Mathf.Max(8f, fontSize), ColorPreviewTextColor(color));
-            PlaceText(row.Value, row.Rect, _panelWidth, _panelHeight, false);
+            PlaceText(row.Value, row.Rect, false);
 
             _colorPreviewRow = row;
-            _rows.Add(row);
         }
 
     }

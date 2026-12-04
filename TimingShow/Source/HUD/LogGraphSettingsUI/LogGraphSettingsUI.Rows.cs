@@ -10,8 +10,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
     {
         private enum RowKind
         {
-            Title,
-            Tab,
+            Section,
             Slider,
             Toggle,
             ColorPick,
@@ -20,13 +19,15 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             Button,
             TextField
         }
-        
+
         private sealed class Row
         {
             public RowKind Kind;
             public string LabelKey;
             public Rect Rect;
-            public Rect[] Bars;        
+            public float Height;
+            public int Column = -1;
+            public Rect[] Bars;
             public float Min;
             public float Max;
             public bool LogScale;
@@ -35,7 +36,6 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public Action<float> Set;
             public Func<bool> GetToggle;
             public Action<bool> SetToggle;
-            public int TabIndex;
             public Func<Color> GetColor;
             public int ColorIndex;
             public Rect ResetRect;
@@ -46,17 +46,12 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public string LabelText;
             public Action OnPress;
             public Func<bool> IsEnabled;
-            public bool HighlightDirty;
+            public bool WrapText;
             public LogRangeField Field;
         }
 
-        private static readonly string[] TabKeys =
-        {
-            "LogGraph_TabBasic",
-            "LogGraph_TabColors",
-            "LogGraph_TabMisc"
-        };
-        
+        private const int ColorColumns = 2;
+
         private void RebuildRows()
         {
             ClearTexts();
@@ -70,141 +65,157 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             float pad = BasePadding * scale;
             float gap = BaseRowGap * scale;
             float fontSize = Mathf.Max(8f, Mathf.Round(BaseFontSize * scale));
+            float titleHeight = BaseTitleHeight * scale;
+
+            UpdateViewportMetrics(scale, pad, titleHeight, gap);
+
+            Rect titleRect = new Rect(pad, h - pad - titleHeight, Mathf.Max(1f, w - pad * 2f), titleHeight);
+            _titleText = CreateText("SettingsTitle", i18n.T("LogGraph_SettingsTitle"),
+                TextAlignmentOptions.MidlineLeft, fontSize, ValueColor, true);
+            PlaceText(_titleText, titleRect, false);
+
             float innerWidth = Mathf.Max(1f, w - pad * 2f);
             float contentWidth = Mathf.Min(innerWidth, BaseContentMaxWidth * scale);
             float left = pad + Mathf.Max(0f, (innerWidth - contentWidth) * 0.5f);
 
-            float top = h - pad;
-            
-            float titleHeight = BaseTitleHeight * scale;
-            Rect titleRect = new Rect(left, top - titleHeight, contentWidth, titleHeight);
-            _rows.Add(new Row { Kind = RowKind.Title, Rect = titleRect });
-            _titleText = CreateText("SettingsTitle", i18n.T("LogGraph_SettingsTitle"), TextAlignmentOptions.MidlineLeft, fontSize, TextColor);
-            PlaceText(_titleText, titleRect, w, h, false);
+            List<Row> content = BuildRows(scale);
+            float contentHeight = MeasureContent(content, pad, gap);
+            _contentHeight = contentHeight;
+            if (_content != null) _content.sizeDelta = new Vector2(0f, contentHeight);
 
-            top -= titleHeight + gap;
-
-            float tabHeight = BaseTabHeight * scale;
-            float tabWidth = Mathf.Max(1f, (contentWidth - gap * 2f) / TabKeys.Length);
-            for (int i = 0; i < TabKeys.Length; i++)
-            {
-                AddTab(new Row
-                {
-                    Kind = RowKind.Tab,
-                    LabelKey = TabKeys[i],
-                    TabIndex = i,
-                    Rect = new Rect(left + i * (tabWidth + gap), top - tabHeight, tabWidth, tabHeight)
-                }, fontSize);
-            }
-
-            top -= tabHeight + gap * 1.5f;
-            
-            float buttonHeight = BaseTabHeight * scale;
-            Row applyRow = new Row
-            {
-                Kind = RowKind.Button,
-                LabelKey = "LogGraph_Apply",
-                HighlightDirty = true,
-                Rect = new Rect(left, top - buttonHeight, contentWidth, buttonHeight)
-            };
-            AddButton(applyRow, fontSize);
-            top -= buttonHeight + gap * 1.5f;
-
-            if (_tab == 1)
-            {
-                BuildColorPicker(left, contentWidth, scale, gap, fontSize, ref top);
-                BuildColorPreview(left, contentWidth, scale, gap, fontSize, ref top);
-            }
-
-            List<Row> content = _tab == 0 ? BuildBasicRows() : (_tab == 1 ? BuildColorRows() : BuildMiscRows());
-            if (content.Count == 0) return;
-            
-            float available = Mathf.Max(1f, top - pad);
-            
-            float rowGap = Mathf.Min(gap, Mathf.Max(1f, available / content.Count * 0.15f));
-            float rowHeight = Mathf.Min(BaseRowHeight * scale, available / content.Count - rowGap);
-            rowHeight = Mathf.Max(12f, rowHeight);
-            
-            float rowFontSize = Mathf.Clamp(Mathf.Min(fontSize * 0.9f, rowHeight / LineHeightRatio), 8f, fontSize);
-
-            float y = top;
+            float chipGap = Mathf.Max(1f, gap * 0.5f);
+            float cellWidth = Mathf.Max(1f, (contentWidth - chipGap * (ColorColumns - 1)) / ColorColumns);
+            float y = contentHeight - pad;
             for (int i = 0; i < content.Count; i++)
             {
                 Row row = content[i];
-                row.Rect = new Rect(left, y - rowHeight, contentWidth, rowHeight);
-                LayoutRowBars(row, scale, rowHeight);
-                AddRowText(row, rowFontSize, w, h);
-                _rows.Add(row);
-                y -= rowHeight + rowGap;
+                if (row.Column == 0)
+                {
+                    row.Rect = new Rect(left, y - row.Height, cellWidth, row.Height);
+                    FinalizeRow(row, scale, fontSize);
+                    float lineHeight = row.Height;
+                    if (i + 1 < content.Count && content[i + 1].Column == 1)
+                    {
+                        Row second = content[i + 1];
+                        second.Rect = new Rect(left + cellWidth + chipGap, y - second.Height, cellWidth, second.Height);
+                        FinalizeRow(second, scale, fontSize);
+                        lineHeight = Mathf.Max(lineHeight, second.Height);
+                        i++;
+                    }
+                    y -= lineHeight + gap;
+                    continue;
+                }
+
+                if (row.Column == 1)
+                {
+                    row.Rect = new Rect(left + cellWidth + chipGap, y - row.Height, cellWidth, row.Height);
+                    FinalizeRow(row, scale, fontSize);
+                    y -= row.Height + gap;
+                    continue;
+                }
+
+                row.Rect = new Rect(left, y - row.Height, contentWidth, row.Height);
+                FinalizeRow(row, scale, fontSize);
+                y -= row.Height + gap;
             }
+
+            _scroll = Mathf.Clamp(_scroll, 0f, MaxScroll);
+            ApplyScroll();
+            MarkDirty();
         }
 
-        private List<Row> BuildBasicRows()
+        private void FinalizeRow(Row row, float scale, float fontSize)
         {
-            List<Row> rows = new List<Row>(12);
-            
+            LayoutRowBars(row, scale);
+            if (row.Kind == RowKind.ColorPick) AddColorChip(row, Mathf.Max(8f, fontSize * 0.9f));
+            else if (row.Kind == RowKind.ColorPreview) AddColorPreview(row, fontSize);
+            else AddRowText(row, fontSize);
+            _rows.Add(row);
+        }
+
+        private static float MeasureContent(List<Row> rows, float pad, float gap)
+        {
+            float height = pad * 2f;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                height += rows[i].Height;
+                if (rows[i].Column == 0 && i + 1 < rows.Count && rows[i + 1].Column == 1)
+                {
+                    height += Mathf.Max(0f, rows[i + 1].Height - rows[i].Height);
+                    i++;
+                }
+
+                if (i < rows.Count - 1) height += gap;
+            }
+
+            return height;
+        }
+
+        private void UpdateViewportMetrics(float scale, float pad, float titleHeight, float gap)
+        {
+            _viewportHeight = Mathf.Max(1f, _panelHeight - pad * 2f - titleHeight - gap);
+            if (_viewport == null) return;
+
+            _viewport.anchorMin = Vector2.zero;
+            _viewport.anchorMax = Vector2.one;
+            _viewport.pivot = new Vector2(0.5f, 0.5f);
+            _viewport.offsetMin = new Vector2(0f, pad);
+            _viewport.offsetMax = new Vector2(0f, -(pad + titleHeight + gap));
+        }
+
+        private List<Row> BuildRows(float scale)
+        {
+            List<Row> rows = new List<Row>(64);
+            float rowHeight = BaseRowHeight * scale;
+            float sectionHeight = BaseSectionHeight * scale;
+
+            rows.Add(Section("LogGraph_SectionAppearance"));
             rows.Add(Slider("LogGraph_UiScale", 0.75f, 3f, false, "F2",
-                () => _draft.UiScale,
-                v => _draft.UiScale = v));
-
+                () => _draft.UiScale, v => _draft.UiScale = v));
             rows.Add(Slider("LogGraph_CornerScale", 0f, 2f, false, "F2",
-                () => _draft.CornerScale,
-                v => _draft.CornerScale = v));
+                () => _draft.CornerScale, v => _draft.CornerScale = v));
 
+            rows.Add(Section("LogGraph_SectionDrawing"));
             rows.Add(Slider("Label_PointSize", 1f, 12f, false, "F1",
-                () => _draft.PointSize,
-                v => _draft.PointSize = v));
-
+                () => _draft.PointSize, v => _draft.PointSize = v));
             rows.Add(Slider("Label_MaxRenderPoints", 20f, 8000f, true, "F0",
-                () => _draft.MaxRenderPoints,
-                v => _draft.MaxRenderPoints = Mathf.RoundToInt(v)));
-
+                () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v)));
             rows.Add(Toggle("Toggle_IgnoreOutliers",
-                () => _draft.IgnoreOutliers,
-                v => _draft.IgnoreOutliers = v));
+                () => _draft.IgnoreOutliers, v => _draft.IgnoreOutliers = v));
             rows.Add(Toggle("Toggle_UseHitAxis",
-                () => _draft.UseHitAxis,
-                v => _draft.UseHitAxis = v));
+                () => _draft.UseHitAxis, v => _draft.UseHitAxis = v));
             rows.Add(Toggle("Toggle_UseJudgeColor",
-                () => _draft.UseJudgeColor,
-                v => _draft.UseJudgeColor = v));
+                () => _draft.UseJudgeColor, v => _draft.UseJudgeColor = v));
             rows.Add(Toggle("Toggle_DistinguishPlayers",
-                () => _draft.DistinguishPlayers,
-                v => _draft.DistinguishPlayers = v));
+                () => _draft.DistinguishPlayers, v => _draft.DistinguishPlayers = v));
+
+            rows.Add(Section("LogGraph_SectionGuides"));
             rows.Add(Toggle("Toggle_ShowZeroLine",
-                () => _draft.ShowZeroLine,
-                v => _draft.ShowZeroLine = v));
+                () => _draft.ShowZeroLine, v => _draft.ShowZeroLine = v));
             rows.Add(Toggle("Toggle_ShowAvgLine",
-                () => _draft.ShowAvgLine,
-                v => _draft.ShowAvgLine = v));
+                () => _draft.ShowAvgLine, v => _draft.ShowAvgLine = v));
             rows.Add(Toggle("Toggle_ShowGrid",
-                () => _draft.ShowGrid,
-                v => _draft.ShowGrid = v));
+                () => _draft.ShowGrid, v => _draft.ShowGrid = v));
+
+            rows.Add(Section("LogGraph_SectionBands"));
             rows.Add(Toggle("Toggle_ShowJudgeBands",
-                () => _draft.ShowJudgeBands,
-                v => _draft.ShowJudgeBands = v));
+                () => _draft.ShowJudgeBands, v => _draft.ShowJudgeBands = v));
             rows.Add(Toggle("Toggle_ShowXpBand",
-                () => _draft.ShowXpBand,
-                v => _draft.ShowXpBand = v));
-            rows.Add(Toggle("Toggle_ShowHitDetails",
-                () => _draft.ShowHitDetails,
-                v => _draft.ShowHitDetails = v));
+                () => _draft.ShowXpBand, v => _draft.ShowXpBand = v));
             rows.Add(Toggle("Toggle_BandUseLogDifficulty",
-                () => _draft.BandUseLogDifficulty,
-                v => _draft.BandUseLogDifficulty = v));
+                () => _draft.BandUseLogDifficulty, v => _draft.BandUseLogDifficulty = v));
             Row bandBpmRow = Slider("Label_BandThresholdBpm", 100f, 600f, false, "F0",
-                () => _draft.BandThresholdBpm,
-                v => _draft.BandThresholdBpm = v);
+                () => _draft.BandThresholdBpm, v => _draft.BandThresholdBpm = v);
             bandBpmRow.IsEnabled = () => !_draft.BandUseLogDifficulty;
             rows.Add(bandBpmRow);
 
-            return rows;
-        }
+            rows.Add(Section("LogGraph_SectionDetails"));
+            rows.Add(Toggle("Toggle_ShowHitDetails",
+                () => _draft.ShowHitDetails, v => _draft.ShowHitDetails = v));
 
-        private List<Row> BuildColorRows()
-        {
-            List<Row> rows = new List<Row>(3);
-
+            rows.Add(Section("LogGraph_SectionColors"));
+            for (int i = 0; i < ColorSlotCount; i++) rows.Add(ColorChip(i));
+            rows.Add(ColorPreviewRow());
             for (int channel = 0; channel < ColorChannelKeys.Length; channel++)
             {
                 int c = channel;
@@ -216,72 +227,28 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                     Max = 1f,
                     Format = "F2",
                     ByteDisplay = true,
+                    Height = rowHeight,
                     Get = () => GetColorChannel(_colorIndex, c),
                     Set = v => SetColorChannel(_colorIndex, c, v)
                 });
             }
 
+            AddMiscRows(rows);
+
             return rows;
         }
 
-        private void BuildColorPicker(float left, float contentWidth, float scale, float gap, float fontSize, ref float top)
+        private Row Section(string key)
         {
-            const int columns = 2;
-
-            float chipHeight = Mathf.Min(BaseRowHeight * scale, 26f * scale);
-            float chipGap = Mathf.Max(1f, gap * 0.5f);
-            float cellWidth = Mathf.Max(1f, (contentWidth - chipGap * (columns - 1)) / columns);
-
-            for (int i = 0; i < ColorSlotCount; i++)
+            return new Row
             {
-                int slot = i;
-                int column = i % columns;
-                int line = i / columns;
-
-                Rect chipRect = new Rect(
-                    left + column * (cellWidth + chipGap),
-                    top - chipHeight - line * (chipHeight + chipGap),
-                    cellWidth,
-                    chipHeight);
-
-                Row chip = new Row
-                {
-                    Kind = RowKind.ColorPick,
-                    LabelKey = ColorSlotKeys[slot],
-                    ColorIndex = slot,
-                    GetColor = () => GetColorSlot(slot),
-                    Rect = chipRect,
-                    ResetRect = ColorResetRect(chipRect, scale)
-                };
-
-                AddColorChip(chip, Mathf.Max(8f, fontSize * 0.9f));
-            }
-
-            int lines = (ColorSlotCount + columns - 1) / columns;
-            top -= lines * chipHeight + Mathf.Max(0, lines - 1) * chipGap + gap * 1.5f;
-        }
-
-        private void BuildColorPreview(float left, float contentWidth, float scale, float gap, float fontSize, ref float top)
-        {
-            float freeHeight = Mathf.Max(1f, top - BasePadding * scale);
-            float previewHeight = Mathf.Min(freeHeight * 0.38f, BaseRowHeight * scale * 4f);
-            if (previewHeight < 20f * scale)
-            {
-                previewHeight = Mathf.Min(freeHeight * 0.8f, 20f * scale);
-            }
-
-            Row preview = new Row
-            {
-                Kind = RowKind.ColorPreview,
-                GetColor = () => GetColorSlot(_colorIndex),
-                Rect = new Rect(left, top - previewHeight, contentWidth, previewHeight)
+                Kind = RowKind.Section,
+                LabelKey = key,
+                Height = BaseSectionHeight * UiScale
             };
-
-            AddColorPreview(preview, fontSize);
-            top -= previewHeight + gap * 1.5f;
         }
 
-        private static Row Slider(string key, float min, float max, bool logScale, string format,
+        private Row Slider(string key, float min, float max, bool logScale, string format,
             Func<float> get, Action<float> set)
         {
             return new Row
@@ -293,68 +260,111 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 LogScale = logScale,
                 Format = format,
                 Get = get,
-                Set = set
+                Set = set,
+                Height = BaseRowHeight * UiScale
             };
         }
 
-        private static Row Toggle(string key, Func<bool> get, Action<bool> set)
+        private Row Toggle(string key, Func<bool> get, Action<bool> set)
         {
             return new Row
             {
                 Kind = RowKind.Toggle,
                 LabelKey = key,
                 GetToggle = get,
-                SetToggle = set
+                SetToggle = set,
+                Height = BaseRowHeight * UiScale
             };
         }
 
-        private static Row Text(string key)
+        private Row Text(string key)
         {
-            return new Row { Kind = RowKind.Text, LabelKey = key };
+            return new Row { Kind = RowKind.Text, LabelKey = key, Height = BaseTextHeight * UiScale };
         }
 
-        private void LayoutRowBars(Row row, float scale, float rowHeight)
+        private Row Hint(string key)
+        {
+            return new Row
+            {
+                Kind = RowKind.Text,
+                LabelKey = key,
+                Height = BaseHintHeight * UiScale,
+                WrapText = true
+            };
+        }
+
+        private Row Button(string key, Action onPress, Func<bool> isEnabled = null, string labelText = null)
+        {
+            return new Row
+            {
+                Kind = RowKind.Button,
+                LabelKey = key,
+                LabelText = labelText,
+                OnPress = onPress,
+                IsEnabled = isEnabled,
+                Height = BaseButtonHeight * UiScale
+            };
+        }
+
+        private Row ColorChip(int index)
+        {
+            int slot = index;
+            return new Row
+            {
+                Kind = RowKind.ColorPick,
+                LabelKey = ColorSlotKeys[slot],
+                ColorIndex = slot,
+                GetColor = () => GetColorSlot(slot),
+                Column = index % ColorColumns,
+                Height = BaseChipHeight * UiScale
+            };
+        }
+
+        private Row ColorPreviewRow()
+        {
+            return new Row
+            {
+                Kind = RowKind.ColorPreview,
+                GetColor = () => GetColorSlot(_colorIndex),
+                Height = BasePreviewHeight * UiScale
+            };
+        }
+
+        private void LayoutRowBars(Row row, float scale)
         {
             Rect r = row.Rect;
 
             if (row.Kind == RowKind.Slider)
             {
                 float labelWidth = r.width * BaseLabelRatio;
-                float valueWidth = 48f * scale;
+                float valueWidth = ValueColumnWidth(scale);
                 float barLeft = r.x + labelWidth;
                 float barRight = r.x + r.width - valueWidth - 4f * scale;
-                float trackHeight = Mathf.Max(6f, Mathf.Min(BaseTrackHeight * scale, rowHeight * 0.7f));
-                float barY = r.y + (rowHeight - trackHeight) * 0.5f;
+                float trackHeight = Mathf.Max(6f, Mathf.Min(BaseTrackHeight * scale, r.height * 0.7f));
+                float barY = r.y + (r.height - trackHeight) * 0.5f;
 
                 row.Bars = new[] { new Rect(barLeft, barY, Mathf.Max(1f, barRight - barLeft), trackHeight) };
             }
             else if (row.Kind == RowKind.Toggle)
             {
-                float toggleHeight = Mathf.Min(BaseToggleHeight * scale, rowHeight * 0.8f);
-                float toggleWidth = toggleHeight * (BaseToggleWidth / BaseToggleHeight);
+                float toggleSize = Mathf.Min(BaseToggleSize * scale, r.height * 0.8f);
                 row.Bars = new[]
                 {
-                    new Rect(r.x + r.width - toggleWidth - 2f * scale,
-                        r.y + (rowHeight - toggleHeight) * 0.5f, toggleWidth, toggleHeight)
+                    new Rect(r.x + r.width - toggleSize - 2f * scale,
+                        r.y + (r.height - toggleSize) * 0.5f, toggleSize, toggleSize)
                 };
+            }
+            else if (row.Kind == RowKind.ColorPick)
+            {
+                row.ResetRect = ColorResetRect(r, scale);
             }
         }
 
-        private void AddRowText(Row row, float fontSize, float w, float h)
+        private void AddRowText(Row row, float fontSize)
         {
             if (row.Kind == RowKind.Button)
             {
                 AddButton(row, fontSize);
-                return;
-            }
-
-            if (row.Kind == RowKind.Text)
-            {
-                row.Label = CreateText("RowText" + _rows.Count,
-                    row.LabelText ?? (row.LabelKey != null ? i18n.T(row.LabelKey) : ""),
-                    TextAlignmentOptions.MidlineLeft, Mathf.Max(8f, fontSize * 0.9f), TextColor);
-                row.Label.overflowMode = TextOverflowModes.Ellipsis;
-                PlaceText(row.Label, row.Rect, w, h, false);
                 return;
             }
 
@@ -364,32 +374,56 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 return;
             }
 
+            if (row.Kind == RowKind.Section)
+            {
+                row.Label = CreateText("Section" + _rows.Count, i18n.T(row.LabelKey),
+                    TextAlignmentOptions.MidlineLeft, Mathf.Max(8f, fontSize * 0.95f), ValueColor);
+                PlaceText(row.Label, row.Rect, false);
+                return;
+            }
+
+            if (row.Kind == RowKind.Text)
+            {
+                row.Label = CreateText("RowText" + _rows.Count,
+                    row.LabelText ?? (row.LabelKey != null ? i18n.T(row.LabelKey) : ""),
+                    row.WrapText ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft,
+                    Mathf.Max(8f, fontSize * 0.85f), TextColor);
+                if (row.WrapText)
+                {
+                    row.Label.textWrappingMode = TextWrappingModes.Normal;
+                    row.Label.overflowMode = TextOverflowModes.Truncate;
+                }
+                else
+                {
+                    row.Label.overflowMode = TextOverflowModes.Ellipsis;
+                }
+
+                PlaceText(row.Label, row.Rect, false);
+                return;
+            }
+
             if (string.IsNullOrEmpty(row.LabelKey)) return;
 
             row.Label = CreateText("RowLabel" + _rows.Count, i18n.T(row.LabelKey),
                 TextAlignmentOptions.MidlineLeft, fontSize, TextColor);
 
             float labelWidth = row.Rect.width * BaseLabelRatio;
-
             Rect labelRect = new Rect(row.Rect.x, row.Rect.y, labelWidth, row.Rect.height);
-            PlaceText(row.Label, labelRect, w, h, false);
+            PlaceText(row.Label, labelRect, false);
 
             if (row.Kind == RowKind.Slider)
             {
                 row.Value = CreateText("RowValue" + _rows.Count, FormatValue(row),
                     TextAlignmentOptions.MidlineRight, fontSize, ValueColor);
-                Rect valueRect = new Rect(row.Rect.x + row.Rect.width - 48f * UiScale, row.Rect.y,
-                    48f * UiScale, row.Rect.height);
-                PlaceText(row.Value, valueRect, w, h, true);
+                float valueWidth = ValueColumnWidth(UiScale);
+                Rect valueRect = new Rect(row.Rect.xMax - valueWidth, row.Rect.y, valueWidth, row.Rect.height);
+                PlaceText(row.Value, valueRect, true);
             }
         }
 
-        private void AddTab(Row row, float fontSize)
+        private static float ValueColumnWidth(float scale)
         {
-            row.Label = CreateText("Tab" + row.TabIndex, i18n.T(row.LabelKey),
-                TextAlignmentOptions.Center, fontSize, TextColor);
-            PlaceText(row.Label, row.Rect, _panelWidth, _panelHeight, false);
-            _rows.Add(row);
+            return 48f * scale;
         }
 
         private void AddButton(Row row, float fontSize)
@@ -397,11 +431,10 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             row.Label = CreateText("Button" + row.LabelKey,
                 row.LabelText ?? (row.LabelKey != null ? i18n.T(row.LabelKey) : ""),
                 TextAlignmentOptions.Center, fontSize, TextColor);
-            PlaceText(row.Label, row.Rect, _panelWidth, _panelHeight, false);
-            _rows.Add(row);
+            PlaceText(row.Label, row.Rect, false);
         }
-        
-        private static void PlaceText(TextMeshProUGUI text, Rect rect, float w, float h, bool right)
+
+        private void PlaceText(TextMeshProUGUI text, Rect rect, bool right)
         {
             if (text == null) return;
 
@@ -424,10 +457,10 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         }
 
         private TextMeshProUGUI CreateText(string name, string content, TextAlignmentOptions alignment,
-            float fontSize, Color color)
+            float fontSize, Color color, bool root = false)
         {
             GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(root || _content == null ? transform : _content, false);
             go.transform.localScale = Vector3.one;
             go.transform.localRotation = Quaternion.identity;
 
@@ -447,7 +480,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private LogRangeField CreateField(Row row, float fontSize)
         {
             GameObject go = new GameObject("RowField" + _rows.Count, typeof(RectTransform));
-            go.transform.SetParent(transform, false);
+            go.transform.SetParent(_content != null ? _content : transform, false);
             go.transform.localScale = Vector3.one;
             go.transform.localRotation = Quaternion.identity;
 
@@ -482,7 +515,5 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             _titleText = null;
             _colorPreviewRow = null;
         }
-        
-
     }
 }
