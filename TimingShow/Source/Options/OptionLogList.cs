@@ -1119,7 +1119,7 @@ namespace TimingShow.Options
             catch { return path; }
         }
 
-        private static void OpenLogFile(string filePath)
+        internal static void OpenLogFile(string filePath)
         {
             try
             {
