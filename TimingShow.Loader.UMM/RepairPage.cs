@@ -167,6 +167,7 @@ namespace TimingShow.UMM
                 _loadFailed = false;
                 _failureDetails = string.Empty;
                 _modEntry.Logger.Log("[Repair] TimingShow was loaded after the core download.");
+                UiNoticePage.Start(_modEntry);
             }
             catch (Exception e)
             {

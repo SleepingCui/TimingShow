@@ -37,7 +37,7 @@ namespace TimingShow.Melon
                 _settingsWindowRect.x = Mathf.Clamp(_settingsWindowRect.x, 0f, Mathf.Max(0f, availableWidth - _settingsWindowRect.width));
                 _settingsWindowRect.y = Mathf.Clamp(_settingsWindowRect.y, 0f, Mathf.Max(0f, availableHeight - _settingsWindowRect.height));
 
-                if (ModContext.Settings != null && ModContext.Settings.NewSettingsUI)
+                if (ModContext.Settings != null && ModContext.Settings.NewSettingsUI && ModEntry.UiAvailable)
                 {
                     _settingsWindowRect = GUI.Window(GetHashCode(), _settingsWindowRect, DrawSettingsWindow, GUIContent.none, SettingsWindow.WindowStyle);
                 }
