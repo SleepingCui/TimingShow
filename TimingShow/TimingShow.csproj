@@ -101,11 +101,24 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\TimingShow.Calc\TimingShow.Calc.csproj">
+      <Project>{3E5B7A14-6C2D-4F8E-9A31-7B4D2C8E5F02}</Project>
+      <Name>TS.Component.Calc</Name>
+      <Private>False</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="IModLogger.cs" />
     <Compile Include="DelegateLogger.cs" />
     <Compile Include="Main.cs" />
     <Compile Include="Source\Calc.cs" />
     <Compile Include="Source\ModContext.cs" />
+    <Compile Include="Source\Ui\ITimingShowUiModule.cs" />
+    <Compile Include="Source\Ui\UiBridge.cs" />
+    <Compile Include="Source\Components\ComponentInfo.cs" />
+    <Compile Include="Source\Components\ComponentHost.cs" />
+    <Compile Include="Source\Components\ComponentActions.cs" />
+    <Compile Include="Source\Components\ComponentNotice.cs" />
     <Compile Include="Source\Game\GameDifficulty.cs" />
     <Compile Include="Source\Game\HitWindowScale.cs" />
     <Compile Include="Source\Game\Coop.cs" />
@@ -136,59 +149,10 @@
     <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Detail.cs" />
     <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Players.cs" />
     <Compile Include="Source\HUD\TimingScatterDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterJudgeLegend.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDistributionData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDistributionDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Common\LogChartDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\UI\LogChartUi.cs" />
+    <Compile Include="Source\HUD\LogGraph\Font\LogGraphFont.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogGraphTheme.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogRoundedRect.cs" />
-    <Compile Include="Source\HUD\LogGraph\UI\LogJudgeLegendChip.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDeltaData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Rolling\LogRollingData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Rolling\LogRollingDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\ReturnMap\LogReturnData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\ReturnMap\LogReturnDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Combo\LogComboData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Combo\LogComboDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Overview\LogOverviewData.cs" />
-    <Compile Include="Source\HUD\LogGraph\Charts\Overview\LogOverviewDrawer.cs" />
-    <Compile Include="Source\HUD\LogGraph\Font\LogGraphFont.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphPlotFrame.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Window.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Layout.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Stats.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Distribution.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Views.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Input.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Diagnostics.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Pane.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Filter.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Legend.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Dialog.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.LogList.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogRangeField.cs" />
-    <Compile Include="Source\HUD\ILogGraphSettingsHost.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Rows.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Colors.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Draft.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Graphics.cs" />
-    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Extra.cs" />
     <Compile Include="Source\LevelEditor\EditorHitSnapshot.cs" />
-    <Compile Include="Source\LevelEditor\EditorHitMarkerController.cs" />
-    <Compile Include="Source\LevelEditor\EditorHitMarkerController.Panel.cs" />
-    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayFilter.cs" />
-    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayPanel.cs" />
-    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayRenderer.cs" />
-    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySearch.cs" />
-    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySkin.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\InputGate.cs" />
     <Compile Include="Source\Logging\ColorConverter.cs" />
     <Compile Include="Source\SettingsJsonConverter.cs" />
@@ -206,9 +170,7 @@
     <Compile Include="Source\Options\Options.cs" />
     <Compile Include="Source\Options\OptionsWidgets.cs" />
     <Compile Include="Source\Options\NewUI\NewUISkin.cs" />
-    <Compile Include="Source\Options\NewUI\NewUIUpdateBanner.cs" />
     <Compile Include="Source\Options\NewUI\NewUIWidgets.cs" />
-    <Compile Include="Source\Options\NewUI\NewUIOptions.cs" />
     <Compile Include="Source\Options\NewUI\SettingsWindow.cs" />
     <Compile Include="Source\Patches\InputPatches.cs" />
     <Compile Include="Source\Patches\PlayStatePatches.cs" />
