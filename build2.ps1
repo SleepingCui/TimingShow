@@ -39,6 +39,10 @@ try
         msbuild TimingShow\TimingShow.csproj /t:Rebuild /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow build failed" }
 
+        Write-Host "=== Building TimingShow.UI ===" -ForegroundColor Cyan
+        msbuild TimingShow.UI\TimingShow.UI.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
+        if ($LASTEXITCODE -ne 0) { throw "TimingShow.UI build failed" }
+
         Write-Host "=== Building TimingShow.Loader.UMM ===" -ForegroundColor Cyan
         msbuild TimingShow.Loader.UMM\TimingShow.Loader.UMM.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow.Loader.UMM build failed" }
@@ -103,6 +107,31 @@ try
         Copy-Item `
             -Path ".\TimingShow.Updater\bin\Release\TimingShow.Updater.pdb" `
             -Destination $modDir `
+            -Force `
+            -ErrorAction SilentlyContinue
+
+        $componentDir = Join-Path $modDir "Components"
+        New-Item -ItemType Directory -Path $componentDir -Force | Out-Null
+
+        Copy-Item `
+            -Path ".\TimingShow.Calc\bin\Release\TS.Component.Calc.dll" `
+            -Destination $componentDir `
+            -Force
+
+        Copy-Item `
+            -Path ".\TimingShow.Calc\bin\Release\TS.Component.Calc.pdb" `
+            -Destination $componentDir `
+            -Force `
+            -ErrorAction SilentlyContinue
+
+        Copy-Item `
+            -Path ".\TimingShow.UI\bin\Release\TS.Component.UI.dll" `
+            -Destination $componentDir `
+            -Force
+
+        Copy-Item `
+            -Path ".\TimingShow.UI\bin\Release\TS.Component.UI.pdb" `
+            -Destination $componentDir `
             -Force `
             -ErrorAction SilentlyContinue
 

@@ -21,7 +21,9 @@ namespace TimingShow.UMM
             if (!File.Exists(Path.Combine(modEntry.Path, RepairInstaller.CoreFileName))) return RepairPage.Start(modEntry, null);
             try
             {
-                return StartCore(modEntry);
+                if (!StartCore(modEntry)) return false;
+                UiNoticePage.Start(modEntry);
+                return true;
             }
             catch (TypeLoadException e)
             {

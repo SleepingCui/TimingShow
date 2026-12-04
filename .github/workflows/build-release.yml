@@ -46,7 +46,7 @@ jobs:
       - name: Verify packages
         shell: pwsh
         run: |
-          $packages = @("TimingShow.UMM.zip", "TimingShow.Melon.zip")
+          $packages = @("TimingShow.UMM.zip", "TimingShow.Melon.zip", "TimingShow.Components.zip")
           foreach ($package in $packages) {
             if (-not (Test-Path $package)) {
               Write-Error "$package was not generated."
@@ -95,6 +95,7 @@ jobs:
           gh release create "$env:TAG" `
             "TimingShow.UMM.zip" `
             "TimingShow.Melon.zip" `
+            "TimingShow.Components.zip" `
             --draft `
             --title "$env:TAG" `
             --notes "$env:RELEASE_BODY"
@@ -113,14 +114,24 @@ jobs:
 
           $packages = @(
             @{ Id = "TimingShow"; Zip = "TimingShow.UMM.zip" },
-            @{ Id = "TimingShow.Melon"; Zip = "TimingShow.Melon.zip" }
+            @{ Id = "TimingShow.Melon"; Zip = "TimingShow.Melon.zip" },
+            @{ Id = "TimingShow.Components"; Zip = "TimingShow.Components.zip" }
           )
 
           $json = Get-Content $repoPath -Raw | ConvertFrom-Json
           foreach ($package in $packages) {
             $entry = $json.Releases | Where-Object { $_.Id -eq $package.Id } | Select-Object -First 1
             if ($null -eq $entry) {
-              throw "$($package.Id) entry not found in Repository.json."
+              $entry = [pscustomobject][ordered]@{
+                Id = $package.Id
+                Version = ""
+                GameVersion = "*"
+                DownloadUrl = ""
+                Changes = ""
+                Sha256 = ""
+                Size = 0
+              }
+              $json.Releases = @($json.Releases) + $entry
             }
 
             $zip = Get-Item $package.Zip

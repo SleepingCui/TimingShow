@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityFileDialog;
 using static TimingShow.Options.OptionsWidgets;
 using TimingShow.Bridge;
+using TimingShow.Components;
 using TimingShow.Patches;
 using TimingShow.Update;
 
@@ -33,7 +34,7 @@ namespace TimingShow.Options
 
         internal static bool HotkeySuppressed
         {
-            get { return TimingShow.HUD.LogGraphSettingsUI.LogGraphSettingsUI.SuppressReportHotkey; }
+            get { return Ui.UiBridge.SuppressReportHotkey; }
         }
 
         internal static bool HitPanelHotkeySuppressed
@@ -41,7 +42,8 @@ namespace TimingShow.Options
             get
             {
                 if (_capturingPanelKey || _panelKeySuppressFrame == Time.frameCount) return true;
-                return ModContext.Settings != null && ModContext.Settings.NewSettingsUI && NewUIWidgets.IsCapturingKey;
+                return ModContext.Settings != null && ModContext.Settings.NewSettingsUI
+                    && Ui.UiBridge.Available && NewUIWidgets.IsCapturingKey;
             }
         }
 
@@ -75,13 +77,13 @@ namespace TimingShow.Options
             ModContext.LastConfigGuiFrame = Time.frameCount;
             ModContext.UIDirty = true;
 
-            if (ModContext.Settings != null && ModContext.Settings.NewSettingsUI)
+            if (ModContext.Settings != null && ModContext.Settings.NewSettingsUI && Ui.UiBridge.DrawSettingsPage())
             {
-                NewUIOptions.Draw();
                 return;
             }
 
             UpdateBridge.DrawBanner();
+            DrawComponentBanner();
             string ciVersion = CiVersionBanner.Text();
             if (ciVersion != null) DrawCiVersionWarning(ciVersion);
             if (ModContext.Settings.InsecureUpdateDebugEnabled) DrawInsecureUpdateWarning();
@@ -567,12 +569,17 @@ namespace TimingShow.Options
             {
                 GUILayout.Space(5);
 
-                ModContext.Settings.NewSettingsUI = ToggleWithDescription(
-                    ModContext.Settings.NewSettingsUI,
+                bool uiAvailable = Ui.UiBridge.Available;
+                bool prevToggleEnabled = GUI.enabled;
+                GUI.enabled = uiAvailable;
+                bool newUiEnabled = ToggleWithDescription(
+                    ModContext.Settings.NewSettingsUI && uiAvailable,
                     "Toggle_NewSettingsUI",
-                    "Desc_NewSettingsUI",
+                    uiAvailable ? "Desc_NewSettingsUI" : "Desc_NewSettingsUIUnavailable",
                     indent: 0f
                 );
+                if (uiAvailable) ModContext.Settings.NewSettingsUI = newUiEnabled;
+                GUI.enabled = prevToggleEnabled;
 
                 bool autoLanguage = ModContext.Settings.AutoLanguage;
                 Toggle(ref ModContext.Settings.AutoLanguage, "Toggle_AutoLanguage", 0f);
@@ -580,7 +587,7 @@ namespace TimingShow.Options
 
                 Toggle(ref ModContext.Settings.SessionReport_Enabled, "Toggle_SessionReport", 0f);
 
-                bool windowOpen = TimingShow.HUD.LogGraphWindow.LogGraphWindow.IsOpen;
+                bool windowOpen = Ui.UiBridge.IsLogGraphOpen;
                 bool canToggleWindow = windowOpen || TimingShow.SessionReport.LastSessionReport.HasReport;
                 bool prevGuiEnabled = GUI.enabled;
                 GUI.enabled = canToggleWindow;
@@ -728,6 +735,9 @@ namespace TimingShow.Options
                 IndentedLabel($"<color=#888888>{i18n.T("Btn_StartupIntegrity")}</color>", 0f);
                 ModContext.Settings.Startup_VerifyFiles = ToggleWithDescription(ModContext.Settings.Startup_VerifyFiles, "Toggle_StartupVerifyFiles", "Desc_StartupVerifyFiles", "", 0f);
                 ModContext.Settings.Startup_RuntimeGuard = ToggleWithDescription(ModContext.Settings.Startup_RuntimeGuard, "Toggle_StartupRuntimeGuard", "Desc_StartupRuntimeGuard", "", 0f);
+                ModContext.Settings.SuppressUiMissingNotice = ToggleWithDescription(ModContext.Settings.SuppressUiMissingNotice, "Toggle_SuppressUiMissingNotice", "Desc_SuppressUiMissingNotice", "", 0f);
+
+                DrawComponentSettings();
 
                 GUILayout.Space(8);
 
@@ -766,18 +776,114 @@ namespace TimingShow.Options
             GUILayout.EndVertical();
         }
 
+        private static GUIStyle WarningStyle
+        {
+            get
+            {
+                if (_warningLabelStyle == null)
+                    _warningLabelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
+                return _warningLabelStyle;
+            }
+        }
+
         private static void DrawCiVersionWarning(string text)
         {
-            if (_warningLabelStyle == null)
-                _warningLabelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
-            GUILayout.Label($"<color=#F79009>{text}</color>", _warningLabelStyle);
+            GUILayout.Label($"<color=#F79009>{text}</color>", WarningStyle);
         }
 
         private static void DrawInsecureUpdateWarning()
         {
-            if (_warningLabelStyle == null)
-                _warningLabelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
-            GUILayout.Label($"<color=#F79009>{i18n.T("Warning_InsecureUpdateDebug")}</color>", _warningLabelStyle);
+            GUILayout.Label($"<color=#F79009>{i18n.T("Warning_InsecureUpdateDebug")}</color>", WarningStyle);
+        }
+
+        private static void DrawComponentBanner()
+        {
+            string text = ComponentNotice.ProblemText();
+            if (text == null) return;
+
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(text, WarningStyle);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(i18n.T("Btn_ComponentReload"), GUILayout.Width(120f))) ComponentActions.ReloadAll();
+            if (GUILayout.Button(i18n.T("Btn_ComponentDismiss"), GUILayout.Width(140f)))
+            {
+                ModContext.Settings.SuppressUiMissingNotice = true;
+                ModEntry.SaveSettings();
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+            GUILayout.Space(8);
+        }
+
+        private static void DrawComponentSettings()
+        {
+            GUILayout.Space(8);
+            IndentedLabel($"<color=#888888>{i18n.T("Btn_Components")}</color>", 0f);
+            IndentedLabel($"<color=#888888>{i18n.T("Desc_Components")}</color>", 0f);
+
+            string directory = ComponentHost.DirectoryPath;
+            if (string.IsNullOrEmpty(directory)) directory = ModContext.ComponentsPath;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(i18n.T("Label_ComponentDirectory"), GUILayout.Width(190));
+            GUILayout.Label(directory ?? "-");
+            if (GUILayout.Button(i18n.T("Btn_ComponentOpenFolder"), GUILayout.Width(110))) ComponentActions.OpenFolder(directory);
+            if (GUILayout.Button(i18n.T("Btn_ComponentRescan"), GUILayout.Width(110))) ComponentActions.ReloadAll();
+            GUILayout.EndHorizontal();
+
+            string fallback = ModContext.ComponentsFallbackPath;
+            if (!string.IsNullOrEmpty(fallback) && !string.Equals(fallback, directory, StringComparison.OrdinalIgnoreCase))
+                IndentedLabel($"<color=#888888>{i18n.T("Label_ComponentFallback")} {fallback}</color>", 0f);
+
+            ComponentInfo[] components = ComponentHost.All();
+            for (int i = 0; i < components.Length; i++) DrawComponentRow(components[i], null);
+
+            string[] required = ComponentHost.RequiredComponentIds;
+            for (int i = 0; i < required.Length; i++)
+            {
+                if (ComponentHost.Find(required[i]) == null) DrawComponentRow(null, required[i]);
+            }
+
+            if (ModEntry.ComponentsReady) return;
+            string file = ModEntry.MissingComponentFile;
+            string message = i18n.T("Label_ComponentMissing");
+            if (!string.IsNullOrEmpty(file)) message += " " + file;
+            IndentedLabel($"<color=#FF5555>{message}</color>", 0f);
+        }
+
+        private static void DrawComponentRow(ComponentInfo info, string missingId)
+        {
+            string id = info != null ? info.Id : missingId;
+            string name = info != null && !string.IsNullOrEmpty(info.Name) ? info.Name : id;
+            bool required = info == null || info.Required;
+            bool loaded = info != null && info.Loaded;
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(name, GUILayout.Width(190));
+            GUILayout.Label(i18n.T(required ? "Label_ComponentRequired" : "Label_ComponentOptional"), GUILayout.Width(56));
+
+            string statusKey = loaded ? "Status_ComponentLoaded" : (info == null ? "Status_ComponentMissing" : "Status_ComponentFailed");
+            string statusColor = loaded ? "#55FF55" : (info == null ? "#FFB454" : "#FF5555");
+            GUILayout.Label($"<color={statusColor}>{i18n.T(statusKey)}</color>", GUILayout.Width(90));
+
+            bool canReload = !loaded || string.Equals(id, ComponentHost.UiId, StringComparison.OrdinalIgnoreCase);
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = canReload;
+            if (GUILayout.Button(i18n.T("Btn_ComponentReload"), GUILayout.Width(90))) ComponentActions.Reload(id);
+            GUI.enabled = previousEnabled;
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+
+            string detail = info != null && !string.IsNullOrEmpty(info.FileName) ? info.FileName : ComponentHost.DisplayFileName(id);
+            if (info != null)
+            {
+                detail += "  ·  API " + info.ApiVersion;
+                Version version = info.Assembly == null ? null : info.Assembly.GetName().Version;
+                if (version != null) detail += "  ·  v" + version;
+                detail += "  ·  " + i18n.T("Label_ComponentFaults") + " " + ComponentHost.FaultCount(id) + "/" + ComponentHost.MaxFaults;
+            }
+
+            IndentedLabel($"<color=#888888>{detail}</color>", 0f);
+            if (info != null && !string.IsNullOrEmpty(info.Error)) IndentedLabel($"<color=#FF5555>{info.Error}</color>", 0f);
         }
 
         private static void DrawDebugSettings()

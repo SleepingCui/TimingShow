@@ -110,7 +110,7 @@ namespace TimingShow.LevelEditor
                     Samples = copy
                 };
 
-                EditorHitMarkerController.EnsureHost();
+                Ui.UiBridge.EnsureEditorPanel();
             }
             catch (Exception e)
             {
@@ -182,7 +182,7 @@ namespace TimingShow.LevelEditor
                 };
 
                 sampleCount = placed;
-                EditorHitMarkerController.EnsureHost();
+                Ui.UiBridge.EnsureEditorPanel();
                 return true;
             }
             catch (Exception e)
@@ -201,7 +201,7 @@ namespace TimingShow.LevelEditor
         internal static void Clear()
         {
             _pending = null;
-            EditorHitMarkerController.DestroyHost();
+            Ui.UiBridge.DestroyEditorPanel();
         }
     }
 }

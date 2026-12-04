@@ -14,7 +14,7 @@ namespace TimingShow.UMM
 
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
-            ModEntry.Initialize(modEntry.Path, message => modEntry.Logger.Log(message), message => modEntry.Logger.Error(message));
+            ModEntry.Initialize(modEntry.Path, Path.Combine(modEntry.Path, "Components"), message => modEntry.Logger.Log(message), message => modEntry.Logger.Error(message));
             ModContext.Settings = Settings.Load(modEntry.Path);
 
             i18n.LoadLanguages(ModContext.ModPath);

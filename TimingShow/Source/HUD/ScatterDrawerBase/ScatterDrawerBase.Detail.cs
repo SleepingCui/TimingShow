@@ -9,17 +9,17 @@ namespace TimingShow.HUD.ScatterDrawerBase
     public abstract partial class ScatterDrawerBase
     {
         private const float HintShowSeconds = 8f;
-        private const float DetailOffset = 14f;
-        private const float DetailPanelPadding = 9f;
+        private const float DetailOffset = 10f;
+        private const float DetailPanelPadding = 7f;
         private const float DetailMinHitRadius = 6f;
         private const int DetailLineCount = 4;
-        private const float DetailPanelWidth = 198f;
-        private const float DetailPanelWideWidth = 224f;
-        private const float DetailCornerRadius = 10f;
-        private static readonly Color DetailPanelTopColor = LogGraphTheme.Rgb(34, 38, 54, 0.96f);
-        private static readonly Color DetailPanelBottomColor = LogGraphTheme.Rgb(22, 25, 36, 0.97f);
-        private static readonly Color DetailPanelBorderColor = LogGraphTheme.HairStrong;
-        private static readonly Color DetailShadowColor = LogGraphTheme.Rgb(0, 0, 0, 0.42f);
+        private const float DetailPanelWidth = 176f;
+        private const float DetailPanelWideWidth = 200f;
+        private const float DetailCornerRadius = 2f;
+        private static readonly Color DetailPanelTopColor = new Color(0.106f, 0.106f, 0.106f, 0.78f);
+        private static readonly Color DetailPanelBottomColor = new Color(0.106f, 0.106f, 0.106f, 0.78f);
+        private static readonly Color DetailPanelBorderColor = new Color(1f, 1f, 1f, 0.85f);
+        private static readonly Color DetailShadowColor = LogGraphTheme.Shadow;
         private static readonly string DetailLabelHex = ColorUtility.ToHtmlStringRGB(LogGraphTheme.TextMuted);
         private static readonly string DetailValueHex = ColorUtility.ToHtmlStringRGB(LogGraphTheme.TextMain);
 
@@ -120,7 +120,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
             }
 
             float scale = Mathf.Max(0.01f, Scale);
-            int fontSize = Mathf.Clamp(Mathf.RoundToInt(12.5f * scale), 8, 32);
+            int fontSize = Mathf.Clamp(Mathf.RoundToInt(10.5f * scale), 8, 32);
             float pad = DetailPanelPadding * (fontSize / 12f);
             bool showDetails = ScatterShowHitDetails;
             float panelWidth = (showDetails ? DetailPanelWideWidth : DetailPanelWidth) * (fontSize / 12f) + pad * 2f;

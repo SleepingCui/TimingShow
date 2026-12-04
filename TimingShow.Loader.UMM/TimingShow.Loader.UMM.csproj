@@ -70,6 +70,7 @@
     <Compile Include="ModBootstrap.cs" />
     <Compile Include="CoreCrashWatcher.cs" />
     <Compile Include="RepairPage.cs" />
+    <Compile Include="UiNoticePage.cs" />
     <Compile Include="PendingUpdate.cs" />
     <Compile Include="UMMEntry.cs" />
     <Compile Include="..\TimingShow.Loader.Shared\RepairInstaller.cs">
@@ -89,6 +90,9 @@
     </Compile>
     <Compile Include="..\TimingShow.Loader.Shared\CoreFailureDetector.cs">
       <Link>CoreFailureDetector.cs</Link>
+    </Compile>
+    <Compile Include="..\TimingShow.Loader.Shared\UiNoticeText.cs">
+      <Link>UiNoticeText.cs</Link>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

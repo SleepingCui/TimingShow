@@ -29,6 +29,7 @@ namespace TimingShow.Bootstrap
     internal sealed class RepairInstaller
     {
         public const string CoreFileName = "TimingShow.dll";
+        public const string UiFileName = "TS.Component.UI.dll";
         public const string LanguageFileName = "lang.json";
         public const string InfoFileName = "Info.json";
         public const string DefaultRepositoryUrl = "https://raw.githubusercontent.com/SleepingCui/TimingShow/refs/heads/master/Repository.json";
@@ -57,6 +58,7 @@ namespace TimingShow.Bootstrap
         private readonly string _runningLoaderPath;
         private readonly string _runningLoaderHash;
         private readonly bool _melonLayout;
+        private readonly string _onlyFile;
         private readonly Action<string> _log;
         private readonly Action<string> _error;
 
@@ -69,7 +71,13 @@ namespace TimingShow.Bootstrap
         private bool _loaderChanged;
 
         public RepairInstaller(string modPath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, Action<string> log, Action<string> error)
+            : this(modPath, pluginsPath, melonLayout, releaseId, repositoryUrl, settingsPath, updateRoot, loaderFileName, null, log, error)
         {
+        }
+
+        public RepairInstaller(string modPath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, string onlyFile, Action<string> log, Action<string> error)
+        {
+            _onlyFile = string.IsNullOrEmpty(onlyFile) ? null : onlyFile.Trim();
             _modPath = PendingUpdateApplier.NormalizeDirectory(modPath);
             _pluginsPath = string.IsNullOrEmpty(pluginsPath) ? null : PendingUpdateApplier.NormalizeDirectory(pluginsPath);
             _melonLayout = melonLayout;
@@ -384,6 +392,12 @@ namespace TimingShow.Bootstrap
             using (FileStream stream = File.OpenRead(zipPath))
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
             {
+                if (_onlyFile != null)
+                {
+                    ExtractSingleFile(archive, stagingDirectory);
+                    return;
+                }
+
                 List<ZipArchiveEntry> entries = new List<ZipArchiveEntry>();
                 bool hasLoaderLayout = false;
                 bool hasRootFiles = false;
@@ -422,8 +436,27 @@ namespace TimingShow.Bootstrap
             }
         }
 
+        private void ExtractSingleFile(ZipArchive archive, string staging)
+        {
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name)) continue;
+                if (!string.Equals(entry.Name, _onlyFile, StringComparison.OrdinalIgnoreCase)) continue;
+                ExtractEntry(entry, Path.Combine(staging, _onlyFile));
+                return;
+            }
+
+            throw new InvalidDataException("The package does not contain " + _onlyFile + ".");
+        }
+
         private void VerifyStaging(string staging)
         {
+            if (_onlyFile != null)
+            {
+                VerifySingleFile(staging);
+                return;
+            }
+
             string core = Path.Combine(staging, CoreFileName);
             if (!File.Exists(core)) throw new InvalidDataException("The package does not contain " + CoreFileName + ".");
             AssemblyName coreName = AssemblyName.GetAssemblyName(core);
@@ -438,8 +471,28 @@ namespace TimingShow.Bootstrap
             if (!string.Equals(loaderName.Name, Path.GetFileNameWithoutExtension(_loaderFileName), StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The package contains an unexpected loader assembly.");
         }
 
+        private void VerifySingleFile(string staging)
+        {
+            string file = Path.Combine(staging, _onlyFile);
+            if (!File.Exists(file) || new FileInfo(file).Length == 0) throw new InvalidDataException("The package does not contain " + _onlyFile + ".");
+            if (!_onlyFile.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) return;
+
+            AssemblyName name = AssemblyName.GetAssemblyName(file);
+            if (!string.Equals(name.Name, Path.GetFileNameWithoutExtension(_onlyFile), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The package contains an unexpected " + _onlyFile + ".");
+        }
+
         private void InstallStaging(string staging, string pluginStaging)
         {
+            if (_onlyFile != null)
+            {
+                string target = Path.Combine(_modPath, _onlyFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
+        ReplaceLoadedFile(Path.Combine(staging, _onlyFile), target);
+                _log(_onlyFile + " installed into " + _modPath + ".");
+                return;
+            }
+
             string stagedLoader = Path.Combine(staging, _loaderFileName);
             string stagedHash = PendingUpdateFile.ComputeHash(stagedLoader);
             bool canLoadNow = _runningLoaderHash.Length > 0

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using TimingShow.HUD.LogGraphWindow;
 using TimingShow.Logging;
 
 namespace TimingShow.SessionReport
@@ -83,7 +82,7 @@ namespace TimingShow.SessionReport
 
         public static void ToggleWindow()
         {
-            if (_showingReport && LogGraphWindow.IsOpen)
+            if (_showingReport && Ui.UiBridge.IsLogGraphOpen)
             {
                 CloseWindow();
                 return;
@@ -100,14 +99,13 @@ namespace TimingShow.SessionReport
                 return;
             }
 
-            LogGraphWindow.Open(_data);
-            _showingReport = LogGraphWindow.IsOpen;
+            _showingReport = Ui.UiBridge.OpenLogGraph(_data);
         }
 
         public static void CloseWindow()
         {
             _showingReport = false;
-            LogGraphWindow.Close();
+            Ui.UiBridge.CloseLogGraph();
         }
         
         public static void CloseOnLevelStart()

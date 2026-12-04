@@ -18,6 +18,7 @@ namespace TimingShow.Melon
         private bool _crashWatcherInstalled;
         private string _crashDetails;
         private RepairPage _repair;
+        private UiNoticePage _uiNotice;
 
         public override void OnInitializeMelon()
         {
@@ -39,6 +40,7 @@ namespace TimingShow.Melon
             {
                 InitializeCore(_modPath);
                 InstallCrashWatcher();
+                StartUiNoticeIfMissing();
             }
             catch (TypeLoadException e)
             {
@@ -64,6 +66,12 @@ namespace TimingShow.Melon
         {
             MelonLogger.Warning("[TimingShow] " + message);
             _repair = new RepairPage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, null, details, runtimeFailure);
+        }
+
+        private void StartUiNoticeIfMissing()
+        {
+            if (TimingShow.ModEntry.ComponentsReady) return;
+            _uiNotice = new UiNoticePage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, Info.Name);
         }
 
         private void InstallCrashWatcher()
@@ -145,7 +153,7 @@ namespace TimingShow.Melon
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void InitializeCore(string modPath)
         {
-            ModEntry.Initialize(modPath, MelonLogger.Msg, MelonLogger.Error);
+            ModEntry.Initialize(modPath, Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow", "Components"), Path.Combine(modPath, "Components"), MelonLogger.Msg, MelonLogger.Error);
             ModContext.IsMelon = true;
 
             string dataPath = Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow");
@@ -197,6 +205,7 @@ namespace TimingShow.Melon
             }
 
             if (!_coreReady) return;
+            if (_uiNotice != null) return;
             UpdateCore();
         }
 
@@ -230,6 +239,7 @@ namespace TimingShow.Melon
                 _repair.Dispose();
                 _repair = null;
                 MelonLogger.Msg("[TimingShow] Loaded after the core download.");
+                StartUiNoticeIfMissing();
             }
             catch (Exception e)
             {
@@ -260,6 +270,13 @@ namespace TimingShow.Melon
             }
 
             if (!_coreReady) return;
+            if (_uiNotice != null)
+            {
+                _uiNotice.OnGUI();
+                if (_uiNotice.Finished) _uiNotice = null;
+                return;
+            }
+
             try
             {
                 DrawCoreSettings();
