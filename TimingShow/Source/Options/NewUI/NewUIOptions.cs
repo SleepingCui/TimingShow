@@ -54,6 +54,7 @@ namespace TimingShow.Options
             DrawTabs();
             GUILayout.Space(6f);
             DrawPage();
+            CiVersionFooter.Draw();
         }
 
         private static void DrawCiVersionBanner()

@@ -101,6 +101,7 @@ namespace TimingShow.Options
             OptionLogList.Draw();
             DrawOtherSettings();
             DrawAdvancedSettings();
+            CiVersionFooter.Draw();
         }
 
 

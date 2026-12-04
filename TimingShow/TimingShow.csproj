@@ -198,6 +198,7 @@
     <Compile Include="Source\Logging\LogWriteStats.cs" />
     <Compile Include="Source\Options\CacheCleaner.cs" />
     <Compile Include="Source\Options\CiVersionBanner.cs" />
+    <Compile Include="Source\Options\CiVersionFooter.cs" />
     <Compile Include="Source\Options\OptionLogList.cs" />
     <Compile Include="Source\Options\Options.cs" />
     <Compile Include="Source\Options\OptionsWidgets.cs" />
@@ -226,6 +227,15 @@
           Inputs="$(MSBuildProjectDirectory)\Assets\SourceHanSansSC-Regular.otf;$(MSBuildProjectDirectory)\Assets\GmarketSansMedium.otf;$(MSBuildProjectDirectory)\Assets\OFL.txt"
           Outputs="$(MSBuildProjectDirectory)\embedded\SourceHanSansSC-Regular.otf.dfl;$(MSBuildProjectDirectory)\embedded\GmarketSansMedium.otf.dfl;$(MSBuildProjectDirectory)\embedded\OFL.txt.dfl">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\tools\Pack-EmbeddedAssets.ps1&quot;" />
+  </Target>
+  <Target Name="GenerateCiBuildInfo" BeforeTargets="CoreCompile" Condition=" '$(isCiVersion)' == 'true' ">
+    <PropertyGroup>
+      <CiBuildInfoFile>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)CiBuildInfo.g.cs</CiBuildInfoFile>
+    </PropertyGroup>
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\tools\Generate-CiBuildInfo.ps1&quot; -OutputPath &quot;$(CiBuildInfoFile)&quot;" />
+    <ItemGroup>
+      <Compile Include="$(CiBuildInfoFile)" />
+    </ItemGroup>
   </Target>
   <ItemGroup>
     <None Include="lang.json">
