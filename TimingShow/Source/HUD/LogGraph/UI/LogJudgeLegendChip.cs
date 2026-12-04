@@ -14,12 +14,12 @@ namespace TimingShow.HUD
         private const float DotSizeBase = 6.5f;
         private const float TextGapBase = 6f;
         private const float FontSizeBase = 11f;
-        private const float RadiusBase = 8f;
+        private const float RadiusBase = 1f;
 
         private static readonly Color LabelOnColor = LogGraphTheme.TextMain;
         private static readonly Color LabelOffColor = LogGraphTheme.TextFaint;
-        private static readonly Color FillColor = LogGraphTheme.SurfaceRaised;
-        private static readonly Color FillHoverColor = LogGraphTheme.Rgb(78, 85, 116);
+        private static readonly Color FillColor = LogGraphTheme.ChipBackground;
+        private static readonly Color FillHoverColor = LogGraphTheme.RowHover;
 
         private TextMeshProUGUI _label;
         private System.Action _onClick;
@@ -128,8 +128,11 @@ namespace TimingShow.HUD
             float corner = Mathf.Min(RadiusBase * _scale, Mathf.Min(w, h) * 0.5f);
             Color fill = _checked
                 ? (_hovered ? FillHoverColor : FillColor)
-                : (_hovered ? LogGraphTheme.WithAlpha(Color.white, 0.05f) : new Color(0f, 0f, 0f, 0f));
-            if (fill.a > 0f) LogRoundedRect.DrawFilled(vh, rect, corner, fill, 8);
+                : (_hovered ? LogGraphTheme.RowHover : new Color(0f, 0f, 0f, 0f));
+            if (fill.a > 0f) LogRoundedRect.DrawFilled(vh, rect, corner, fill, 4);
+
+            Color edge = _hovered ? LogGraphTheme.Border : LogGraphTheme.ChipBorder;
+            LogRoundedRect.DrawBorder(vh, rect, corner, 1f, edge, edge, 4, 0f);
 
             float dot = DotSizeBase * _scale;
             Vector2 center = new Vector2(rect.xMin + PaddingBase * _scale + dot * 0.5f, rect.center.y);

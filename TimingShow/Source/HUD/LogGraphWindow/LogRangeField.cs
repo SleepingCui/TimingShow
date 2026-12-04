@@ -20,10 +20,10 @@ namespace TimingShow.HUD.LogGraphWindow
         private const float RingThickness = 1.25f;
         private const int UndoLimit = 32;
 
-        private static readonly Color IdleColor = LogGraphTheme.Rgb(16, 18, 28, 0.55f);
-        private static readonly Color HoverColor = LogGraphTheme.Rgb(22, 25, 38, 0.70f);
-        private static readonly Color EditColor = LogGraphTheme.Rgb(10, 11, 18, 0.80f);
-        private static readonly Color HoverBorderColor = LogGraphTheme.HairStrong;
+        private static readonly Color IdleColor = LogGraphTheme.FieldBackground;
+        private static readonly Color HoverColor = LogGraphTheme.FieldBackground;
+        private static readonly Color EditColor = LogGraphTheme.FieldBackground;
+        private static readonly Color HoverBorderColor = LogGraphTheme.Border;
         private static readonly Color FocusBorderColor = LogGraphTheme.Accent;
         private static readonly Color TextColor = LogGraphTheme.TextMain;
         private static readonly Color HintColor = LogGraphTheme.TextDisabled;
@@ -729,18 +729,12 @@ namespace TimingShow.HUD.LogGraphWindow
             Rect rect = rectTransform != null ? rectTransform.rect : new Rect(0f, 0f, 0f, 0f);
             if (rect.width <= 0f || rect.height <= 0f) return;
 
-            float corner = Mathf.Min(rect.height * 0.34f, 10f);
             Color fill = _editing ? EditColor : (_hover ? HoverColor : IdleColor);
-            LogRoundedRect.DrawFilled(vh, rect, corner, fill, 8);
+            LogRoundedRect.DrawFilled(vh, rect, 0f, fill, 4);
 
-            if (_editing)
-            {
-                LogRoundedRect.DrawBorder(vh, rect, corner, Mathf.Max(1f, RingThickness), FocusBorderColor, 8);
-            }
-            else if (_hover)
-            {
-                LogRoundedRect.DrawBorder(vh, rect, corner, 1f, HoverBorderColor, 8);
-            }
+            Color edge = _editing ? FocusBorderColor : (_hover ? HoverBorderColor : LogGraphTheme.ChipBorder);
+            float thickness = _editing ? Mathf.Max(1f, RingThickness) : 1f;
+            LogRoundedRect.DrawBorder(vh, rect, 0f, thickness, edge, edge, 4, 0f);
 
             if (!_editing) return;
 
@@ -752,8 +746,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 {
                     Rect selection = new Rect(rect.xMin + left, rect.yMin + rect.height * 0.16f,
                         right - left, rect.height * 0.68f);
-                    LogRoundedRect.DrawFilled(vh, selection, Mathf.Min(1.5f, selection.height * 0.3f),
-                        SelectionColor, 4);
+                    LogRoundedRect.DrawFilled(vh, selection, 0f, SelectionColor, 4);
                 }
                 return;
             }
@@ -763,13 +756,13 @@ namespace TimingShow.HUD.LogGraphWindow
             float caretX = Mathf.Clamp(TextInset + _caretX - _scroll, TextInset, rect.width - TextInset);
             Rect caret = new Rect(rect.xMin + caretX - CaretWidth * 0.5f, rect.yMin + rect.height * 0.22f,
                 CaretWidth, rect.height * 0.56f);
-            LogRoundedRect.DrawFilled(vh, caret, CaretWidth * 0.5f, CaretColor, 4);
+            LogRoundedRect.DrawFilled(vh, caret, 0f, CaretColor, 4);
         }
     }
 
     public sealed class LogRangeBar : MaskableGraphic
     {
-        private static readonly Color BarColor = LogGraphTheme.WithAlpha(LogGraphTheme.Surface, 0.72f);
+        private static readonly Color BarColor = LogGraphTheme.ChipBackground;
 
         protected override void Awake()
         {
@@ -787,8 +780,8 @@ namespace TimingShow.HUD.LogGraphWindow
             Rect rect = rectTransform != null ? rectTransform.rect : new Rect(0f, 0f, 0f, 0f);
             if (rect.width <= 0f || rect.height <= 0f) return;
 
-            float corner = Mathf.Min(rect.height * 0.36f, 15f);
-            LogRoundedRect.DrawFilled(vh, rect, corner, BarColor, 10);
+            LogRoundedRect.DrawFilled(vh, rect, 0f, BarColor, 4);
+            LogRoundedRect.DrawBorder(vh, rect, 0f, 1f, LogGraphTheme.ChipBorder, LogGraphTheme.ChipBorder, 4, 0f);
         }
     }
 }

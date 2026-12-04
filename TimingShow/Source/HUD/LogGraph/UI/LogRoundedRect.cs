@@ -8,15 +8,15 @@ namespace TimingShow.HUD
     {
         internal static float GlobalScale = 0.4f;
 
-        internal static float WindowRadius { get { return 26f * GlobalScale; } }
-        internal static float InnerPanelRadius { get { return 16f * GlobalScale; } }
-        internal static float PanelRadius { get { return 18f * GlobalScale; } }
-        internal static float ControlRadius { get { return 10f * GlobalScale; } }
-        internal static float SmallRadius { get { return 8f * GlobalScale; } }
-        internal static float SwatchRadius { get { return 6f * GlobalScale; } }
-        internal static float MenuRadius { get { return 18f * GlobalScale; } }
-        internal static float MenuItemRadius { get { return 9f * GlobalScale; } }
-        internal static float CapsuleRatio { get { return Mathf.Clamp01(0.35f + 0.5f * GlobalScale); } }
+        internal static float WindowRadius { get { return 2f * GlobalScale; } }
+        internal static float InnerPanelRadius { get { return 1f * GlobalScale; } }
+        internal static float PanelRadius { get { return 2f * GlobalScale; } }
+        internal static float ControlRadius { get { return 1f * GlobalScale; } }
+        internal static float SmallRadius { get { return 1f * GlobalScale; } }
+        internal static float SwatchRadius { get { return 1f * GlobalScale; } }
+        internal static float MenuRadius { get { return 2f * GlobalScale; } }
+        internal static float MenuItemRadius { get { return 1f * GlobalScale; } }
+        internal static float CapsuleRatio { get { return Mathf.Clamp01(0.25f * GlobalScale); } }
 
         // Chord length stays near one pixel, so the polygon edge reads as a curve once feathered.
         internal static int SegmentsFor(float radius)

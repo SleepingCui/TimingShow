@@ -225,7 +225,7 @@ namespace TimingShow
         public bool LogGraph_IgnoreOutliers;
         public int LogGraph_MaxRenderPoints = 800;
         public float LogGraph_PointSize = 3f;
-        public static readonly Color LogGraph_DefaultBgColor = new Color(0f, 0f, 0f, 0.60f);
+        public static readonly Color LogGraph_DefaultBgColor = new Color(0.106f, 0.106f, 0.106f, 1f);
         public static readonly Color LogGraph_DefaultGridColor = new Color(1f, 1f, 1f, 0.16f);
         public static readonly Color LogGraph_DefaultZeroLineColor = new Color(1f, 1f, 1f, 0.65f);
         public static readonly Color LogGraph_DefaultAvgLineColor = new Color(1f, 0.85f, 0.20f, 0.95f);

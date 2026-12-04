@@ -9,10 +9,10 @@ namespace TimingShow.HUD
         IPointerClickHandler, IPointerDownHandler, IPointerUpHandler,
         IPointerEnterHandler, IPointerExitHandler
     {
-        private static readonly Color NormalColor = LogGraphTheme.Rgb(66, 72, 99, 0.95f);
-        private static readonly Color HoverColor = LogGraphTheme.Rgb(78, 85, 116, 0.98f);
-        private static readonly Color ActiveColor = LogGraphTheme.AccentSoft;
-        private static readonly Color GhostHoverColor = LogGraphTheme.WithAlpha(Color.white, 0.06f);
+        private static readonly Color NormalColor = LogGraphTheme.ChipBackground;
+        private static readonly Color HoverColor = LogGraphTheme.RowHover;
+        private static readonly Color ActiveColor = LogGraphTheme.Accent;
+        private static readonly Color GhostHoverColor = LogGraphTheme.RowHover;
 
         private TextMeshProUGUI _label;
         private System.Action _onClick;
@@ -39,7 +39,7 @@ namespace TimingShow.HUD
 
             _label = go.AddComponent<TextMeshProUGUI>();
             _label.font = font != null ? font : TMP_Settings.defaultFontAsset;
-            _label.fontSize = 13f;
+            _label.fontSize = 12f;
             _label.alignment = TextAlignmentOptions.Center;
             _label.color = LogGraphTheme.TextMain;
             _label.raycastTarget = false;
@@ -154,18 +154,23 @@ namespace TimingShow.HUD
             float h = rect.height;
             if (w <= 0f || h <= 0f) return;
 
-            float corner = Mathf.Min(h * 0.34f, 13f);
+            float corner = Mathf.Min(LogRoundedRect.ControlRadius, h * 0.2f);
             Color fill;
+            Color edge;
             if (_ghost)
             {
-                fill = _active ? ActiveColor : (_hovered ? GhostHoverColor : new Color(0f, 0f, 0f, 0f));
+                fill = _active ? LogGraphTheme.AccentSoft : (_hovered ? GhostHoverColor : new Color(0f, 0f, 0f, 0f));
+                edge = _active ? LogGraphTheme.Accent
+                    : (_hovered ? LogGraphTheme.Border : new Color(0f, 0f, 0f, 0f));
             }
             else
             {
                 fill = _active ? ActiveColor : (_hovered ? HoverColor : NormalColor);
+                edge = _active ? LogGraphTheme.Accent : (_hovered ? LogGraphTheme.Border : LogGraphTheme.ChipBorder);
             }
 
-            if (fill.a > 0f) LogRoundedRect.DrawFilled(vh, rect, corner, fill, 8);
+            if (fill.a > 0f) LogRoundedRect.DrawFilled(vh, rect, corner, fill, 4);
+            if (edge.a > 0f) LogRoundedRect.DrawBorder(vh, rect, corner, 1f, edge, 4);
 
             if (!_chevron) return;
 
@@ -194,10 +199,10 @@ namespace TimingShow.HUD
         IPointerDownHandler, IPointerUpHandler,
         IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        private static readonly Color TrackColor = LogGraphTheme.Rgb(0, 0, 0, 0.38f);
-        private static readonly Color FillColor = LogGraphTheme.WithAlpha(LogGraphTheme.Accent, 0.92f);
-        private static readonly Color HandleColor = LogGraphTheme.TextMain;
-        private static readonly Color HandleBorderColor = LogGraphTheme.WithAlpha(LogGraphTheme.Accent, 0.85f);
+        private static readonly Color TrackColor = LogGraphTheme.Track;
+        private static readonly Color FillColor = LogGraphTheme.Accent;
+        private static readonly Color HandleColor = LogGraphTheme.Knob;
+        private static readonly Color HandleBorderColor = LogGraphTheme.Border;
 
         private float _min = 5f;
         private float _max = 500f;
@@ -298,21 +303,23 @@ namespace TimingShow.HUD
             float usable = Mathf.Max(1f, width - pad * 2f);
             float t = Mathf.Clamp01((_value - _min) / Mathf.Max(1e-4f, _max - _min));
             float centerY = rect.yMin + height * 0.5f;
-            float trackHalf = Mathf.Max(1f, height * 0.10f);
+            float trackHalf = Mathf.Max(1f, height * 0.09f);
 
             Rect trackRect = new Rect(rect.xMin + pad, centerY - trackHalf, usable, trackHalf * 2f);
-            float trackRadius = trackRect.height * LogRoundedRect.CapsuleRatio;
-            LogRoundedRect.DrawFilled(vh, trackRect, trackRadius, TrackColor, 8);
+            LogRoundedRect.DrawFilled(vh, trackRect, 0f, TrackColor, 4);
             if (t > 0f)
             {
                 Rect fillRect = new Rect(trackRect.xMin, trackRect.yMin, usable * t, trackRect.height);
-                LogRoundedRect.DrawFilled(vh, fillRect, trackRadius, FillColor, 8);
+                LogRoundedRect.DrawFilled(vh, fillRect, 0f, FillColor, 4);
             }
 
-            float handleRadius = Mathf.Max(3f, height * 0.32f);
+            LogRoundedRect.DrawBorder(vh, trackRect, 0f, 1f, LogGraphTheme.ChipBorder, 4);
+
+            float handleWidth = Mathf.Max(4f, height * 0.16f);
             float handleX = rect.xMin + pad + usable * t;
-            DrawCircle(vh, new Vector2(handleX, centerY), handleRadius, HandleColor, 14);
-            DrawCircleOutline(vh, new Vector2(handleX, centerY), handleRadius, 1.2f, HandleBorderColor, 14);
+            Rect handleRect = new Rect(handleX - handleWidth * 0.5f, trackRect.yMin - 2f, handleWidth, trackRect.height + 4f);
+            LogRoundedRect.DrawFilled(vh, handleRect, 1f, HandleColor, 4);
+            LogRoundedRect.DrawBorder(vh, handleRect, 1f, 1f, HandleBorderColor, 4);
         }
 
         private static void DrawQuad(VertexHelper vh, Vector2 min, Vector2 max, Color color)
@@ -328,56 +335,6 @@ namespace TimingShow.HUD
             vh.AddTriangle(start, start + 2, start + 3);
         }
 
-        private static void DrawCircle(VertexHelper vh, Vector2 center, float radius, Color color, int segments)
-        {
-            if (!(radius > 0.01f)) return;
-            if (segments < 6) segments = 6;
-
-            int start = vh.currentVertCount;
-            vh.AddVert(new Vector3(center.x, center.y), color, Vector2.zero);
-            for (int i = 0; i < segments; i++)
-            {
-                float angle = Mathf.PI * 2f * i / segments;
-                vh.AddVert(new Vector3(center.x + Mathf.Cos(angle) * radius,
-                    center.y + Mathf.Sin(angle) * radius), color, Vector2.zero);
-            }
-
-            for (int i = 0; i < segments; i++)
-            {
-                int a = start + 1 + i;
-                int b = start + 1 + ((i + 1) % segments);
-                vh.AddTriangle(start, a, b);
-            }
-        }
-
-        private static void DrawCircleOutline(VertexHelper vh, Vector2 center, float radius, float width,
-            Color color, int segments)
-        {
-            if (!(radius > 0.01f)) return;
-            if (segments < 6) segments = 6;
-
-            float inner = Mathf.Max(0f, radius - width);
-            int start = vh.currentVertCount;
-            for (int i = 0; i < segments; i++)
-            {
-                float angle = Mathf.PI * 2f * i / segments;
-                float cos = Mathf.Cos(angle);
-                float sin = Mathf.Sin(angle);
-                vh.AddVert(new Vector3(center.x + cos * inner, center.y + sin * inner), color, Vector2.zero);
-                vh.AddVert(new Vector3(center.x + cos * radius, center.y + sin * radius), color, Vector2.zero);
-            }
-
-            for (int i = 0; i < segments; i++)
-            {
-                int next = (i + 1) % segments;
-                int a = start + i * 2;
-                int b = start + i * 2 + 1;
-                int c = start + next * 2 + 1;
-                int d = start + next * 2;
-                vh.AddTriangle(a, b, c);
-                vh.AddTriangle(a, c, d);
-            }
-        }
     }
 
     public class LogChartMenu : MaskableGraphic,
@@ -386,10 +343,10 @@ namespace TimingShow.HUD
     {
         private const int MaxRows = 12;
 
-        private static readonly Color PanelColor = LogGraphTheme.Rgb(34, 38, 54, 0.985f);
-        private static readonly Color BorderColor = LogGraphTheme.HairStrong;
-        private static readonly Color RowHoverColor = LogGraphTheme.WithAlpha(Color.white, 0.055f);
-        private static readonly Color RowSelectedColor = LogGraphTheme.AccentSoft;
+        private static readonly Color PanelColor = LogGraphTheme.Panel;
+        private static readonly Color BorderColor = LogGraphTheme.Border;
+        private static readonly Color RowHoverColor = LogGraphTheme.RowHover;
+        private static readonly Color RowSelectedColor = LogGraphTheme.Accent;
         private static readonly Color SelectedTextColor = LogGraphTheme.TextMain;
         private static readonly Color NormalTextColor = LogGraphTheme.TextMuted;
 
@@ -578,8 +535,7 @@ namespace TimingShow.HUD
             float h = rect.height;
             if (w <= 0f || h <= 0f) return;
 
-            float panelCorner = Mathf.Min(Mathf.Min(w, h) * 0.16f, 14f);
-            LogRoundedRect.DrawFilled(vh, rect, panelCorner, PanelColor, 10);
+            LogRoundedRect.DrawFilled(vh, rect, 0f, PanelColor, 4);
 
             for (int i = 0; i < _itemCount; i++)
             {
@@ -587,17 +543,13 @@ namespace TimingShow.HUD
                 float bottom = top - _rowHeight;
                 if (i == _selected || i == _hover)
                 {
-                    Color color = i == _hover ? RowHoverColor : RowSelectedColor;
-                    if (i == _selected && i == _hover)
-                    {
-                        color.a = Mathf.Clamp01(RowSelectedColor.a + RowHoverColor.a);
-                    }
-                    Rect rowRect = new Rect(rect.xMin + 4f, bottom + 1f, rect.width - 8f, _rowHeight - 2f);
-                    LogRoundedRect.DrawFilled(vh, rowRect, Mathf.Min(_rowHeight * 0.34f, 9f), color, 6);
+                    Color color = i == _selected ? RowSelectedColor : RowHoverColor;
+                    Rect rowRect = new Rect(rect.xMin + 1f, bottom, rect.width - 2f, _rowHeight);
+                    LogRoundedRect.DrawFilled(vh, rowRect, 0f, color, 4);
                 }
             }
 
-            LogRoundedRect.DrawBorder(vh, rect, panelCorner, 1f, BorderColor, 10);
+            LogRoundedRect.DrawBorder(vh, rect, 0f, 1f, BorderColor, 4);
         }
 
         private static void DrawQuad(VertexHelper vh, Vector2 min, Vector2 max, Color color)

@@ -5,25 +5,36 @@ namespace TimingShow.HUD
 {
     internal static class LogGraphTheme
     {
-        internal static readonly Color PanelTop = Rgb(30, 33, 48, 0.985f);
-        internal static readonly Color PanelBottom = Rgb(17, 19, 29, 0.99f);
-        internal static readonly Color HeaderTop = Rgb(39, 43, 62);
-        internal static readonly Color HeaderBottom = Rgb(30, 33, 48);
-        internal static readonly Color Surface = Rgb(52, 57, 80, 0.92f);
-        internal static readonly Color SurfaceHover = Rgb(64, 70, 96, 0.96f);
-        internal static readonly Color SurfaceRaised = Rgb(66, 72, 99);
-        internal static readonly Color Sunken = new Color(0f, 0f, 0f, 0.30f);
-        internal static readonly Color Accent = Rgb(132, 168, 255);
-        internal static readonly Color AccentSoft = Rgb(132, 168, 255, 0.16f);
-        internal static readonly Color AccentDisabled = Rgb(132, 168, 255, 0.28f);
-        internal static readonly Color TextMain = Rgb(234, 238, 250);
-        internal static readonly Color TextMuted = Rgb(163, 171, 199);
-        internal static readonly Color TextFaint = Rgb(118, 126, 156);
-        internal static readonly Color TextDisabled = Rgb(96, 102, 128);
-        internal static readonly Color Hair = new Color(1f, 1f, 1f, 0.06f);
-        internal static readonly Color HairStrong = new Color(1f, 1f, 1f, 0.10f);
-        internal static readonly Color Shadow = new Color(0f, 0f, 0f, 0.50f);
-        internal static readonly Color DangerHover = Rgb(255, 120, 120, 0.22f);
+        internal static readonly Color Panel = Rgb(38, 38, 38);
+        internal static readonly Color PanelTop = Panel;
+        internal static readonly Color PanelBottom = Panel;
+        internal static readonly Color Header = Rgb(46, 46, 46);
+        internal static readonly Color HeaderTop = Header;
+        internal static readonly Color HeaderBottom = Header;
+        internal static readonly Color Section = Rgb(33, 33, 33);
+        internal static readonly Color Border = Rgb(74, 74, 74);
+        internal static readonly Color Separator = Rgb(56, 56, 56);
+        internal static readonly Color Surface = Rgb(51, 51, 51);
+        internal static readonly Color SurfaceHover = Rgb(58, 58, 58);
+        internal static readonly Color SurfaceRaised = Header;
+        internal static readonly Color Sunken = Rgb(27, 27, 27);
+        internal static readonly Color ChipBackground = Rgb(51, 51, 51);
+        internal static readonly Color ChipBorder = Rgb(74, 74, 74);
+        internal static readonly Color RowHover = Rgb(58, 58, 58);
+        internal static readonly Color FieldBackground = Rgb(27, 27, 27);
+        internal static readonly Color Track = Rgb(27, 27, 27);
+        internal static readonly Color Knob = Rgb(180, 180, 180);
+        internal static readonly Color Accent = Rgb(66, 116, 179);
+        internal static readonly Color AccentSoft = Rgb(66, 116, 179, 0.28f);
+        internal static readonly Color AccentDisabled = Rgb(66, 116, 179, 0.35f);
+        internal static readonly Color TextMain = Rgb(216, 216, 216);
+        internal static readonly Color TextMuted = Rgb(154, 154, 154);
+        internal static readonly Color TextFaint = Rgb(122, 122, 122);
+        internal static readonly Color TextDisabled = Rgb(106, 106, 106);
+        internal static readonly Color Hair = new Color(1f, 1f, 1f, 0.08f);
+        internal static readonly Color HairStrong = new Color(1f, 1f, 1f, 0.14f);
+        internal static readonly Color Shadow = new Color(0f, 0f, 0f, 0f);
+        internal static readonly Color DangerHover = Rgb(122, 46, 46);
 
         internal static Color Rgb(int r, int g, int b, float a = 1f)
         {
