@@ -1,0 +1,170 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6E1B7C24-9A54-4E0B-9C1D-3F7A2B8C5D41}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>TimingShow</RootNamespace>
+    <AssemblyName>TS.Component.UI</AssemblyName>
+    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+    <Reference Include="0Harmony">
+      <HintPath>..\libs\0Harmony.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>..\libs\Assembly-CSharp340.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="RDTools">
+      <HintPath>..\libs\RDTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>..\libs\Unity.TextMeshPro.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>..\libs\UnityEngine.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>..\libs\UnityEngine.AudioModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>..\libs\UnityEngine.CoreModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>..\libs\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>..\libs\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>..\libs\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>..\libs\UnityEngine.UI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>..\libs\UnityEngine.UIModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityFileDialog">
+      <HintPath>..\libs\UnityFileDialog.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\libs\Newtonsoft.Json.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Source\HUD\ILogGraphSettingsHost.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Combo\LogComboData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Combo\LogComboDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Common\LogChartDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDeltaData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDistributionData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Histogram\LogDistributionDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Overview\LogOverviewData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Overview\LogOverviewDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\ReturnMap\LogReturnData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\ReturnMap\LogReturnDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Rolling\LogRollingData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Rolling\LogRollingDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterJudgeLegend.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccData.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccDrawer.cs" />
+    <Compile Include="Source\HUD\LogGraph\UI\LogChartUi.cs" />
+    <Compile Include="Source\HUD\LogGraph\UI\LogJudgeLegendChip.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Colors.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Draft.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Extra.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Graphics.cs" />
+    <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Rows.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphPlotFrame.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Diagnostics.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Dialog.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Distribution.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Filter.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Input.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Layout.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.LogList.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Legend.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Pane.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Stats.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Views.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Window.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogRangeField.cs" />
+    <Compile Include="Source\LevelEditor\EditorHitMarkerController.cs" />
+    <Compile Include="Source\LevelEditor\EditorHitMarkerController.Panel.cs" />
+    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayFilter.cs" />
+    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayPanel.cs" />
+    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayRenderer.cs" />
+    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySearch.cs" />
+    <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySkin.cs" />
+    <Compile Include="Source\Options\NewUI\NewUIOptions.Components.cs" />
+    <Compile Include="Source\Options\NewUI\NewUIOptions.cs" />
+    <Compile Include="Source\Options\NewUI\NewUIUpdateBanner.cs" />
+    <Compile Include="Source\Options\NewUI\NewUIComponentBanner.cs" />
+    <Compile Include="Source\Ui\TimingShowUiModule.cs" />
+    <Compile Include="Source\Ui\UiComponentInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TimingShow\TimingShow.csproj">
+      <Project>{BD86317D-26B5-43F4-9CFA-3761BD6863E0}</Project>
+      <Name>TimingShow</Name>
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\TimingShow.Calc\TimingShow.Calc.csproj">
+      <Project>{3E5B7A14-6C2D-4F8E-9A31-7B4D2C8E5F02}</Project>
+      <Name>TS.Component.Calc</Name>
+      <Private>False</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

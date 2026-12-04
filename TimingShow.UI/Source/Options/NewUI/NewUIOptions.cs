@@ -9,7 +9,7 @@ using TimingShow.Update;
 
 namespace TimingShow.Options
 {
-    internal static class NewUIOptions
+    internal static partial class NewUIOptions
     {
         private static readonly string[] TabKeys =
         {
@@ -49,6 +49,7 @@ namespace TimingShow.Options
             NewUISkin.Ensure();
             NewUIWidgets.BeginFrame();
             NewUIUpdateBanner.Draw();
+            NewUIComponentBanner.Draw();
             DrawCiVersionBanner();
             DrawInsecureUpdateWarning();
             DrawTabs();
@@ -715,6 +716,10 @@ namespace TimingShow.Options
                     s.Diag_ScatterWarningLimit = NewUIWidgets.IntField("Label_ScatterWarningLimit", ref _scatterWarningLimitText, s.Diag_ScatterWarningLimit, 0, 50);
                     s.LogListDrawBudget = NewUIWidgets.IntField("Label_LogListDrawBudget", ref _logListDrawBudgetText, s.LogListDrawBudget, 4, 400);
                 }
+                EndCard();
+
+                BeginCard();
+                if (NewUIWidgets.Section("Btn_Components", "newui_components")) DrawComponentsSection();
                 EndCard();
             }
         }

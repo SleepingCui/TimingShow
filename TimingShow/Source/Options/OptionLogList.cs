@@ -10,8 +10,6 @@ using UnityEngine;
 using TimingShow.Bridge;
 using TimingShow.Logging;
 
-using TimingShow.HUD.LogGraphWindow;
-
 namespace TimingShow.Options
 {
     internal static class OptionLogList
@@ -1025,7 +1023,7 @@ namespace TimingShow.Options
             {
                 if (_graphLoadPending != null) return;
                 if (string.Equals(job.FilePath, _lastGraphOpenedPath, StringComparison.OrdinalIgnoreCase)
-                    && LogGraphWindow.IsOpen) return;
+                    && Ui.UiBridge.IsLogGraphOpen) return;
 
                 _lastGraphOpenedPath = job.FilePath;
                 _graphLoadPending = job;
@@ -1085,7 +1083,7 @@ namespace TimingShow.Options
 
             if (job.Result == LogGraphLoadResult.Success && job.Data != null)
             {
-                try { LogGraphWindow.Open(job.Data); }
+                try { Ui.UiBridge.OpenLogGraph(job.Data); }
                 catch (Exception e) { ModContext.Logger.Error("Failed to open log graph window: " + e.Message); }
                 return;
             }

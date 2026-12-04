@@ -489,12 +489,12 @@ namespace TimingShow.HUD.LogGraphWindow
 
 
         
-        public static void Open(TimingLogData data)
+        public static bool Open(TimingLogData data)
         {
             if (data == null)
             {
                 ModContext.Logger?.Error("[LogGraphWindow] Cannot open scatter plot window: log data is null");
-                return;
+                return false;
             }
 
             Close();
@@ -508,6 +508,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 ModContext.Logger?.Error("[LogGraphWindow] Failed to create scatter plot window: " + e);
                 Close();
             }
+
+            return IsOpen;
         }
         
         public static void Close()
