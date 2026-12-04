@@ -23,18 +23,20 @@ namespace TimingShow.HUD.LogGraphWindow
             Vector2 size = _windowRect.sizeDelta;
             bool onClose = HitCloseButton(local, size);
             bool onSettings = !onClose && HitSettingsButton(local, size);
+            bool onStats = !onClose && !onSettings && HitStatsButton(local, size);
+            bool onLogList = !onClose && !onSettings && !onStats && HitLogListButton(local, size);
 
-            if (_chartMenuOpen || _playerMenuOpen)
+            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen)
             {
                 _ignoreNextClick = true;
                 CloseMenus();
                 return;
             }
 
-            bool onGrip = !onClose && !onSettings && HitResizeGrip(local, size);
-            bool onTitleBar = !onClose && !onSettings && !onGrip && local.y >= size.y - HeaderHeight;
+            bool onGrip = !onClose && !onSettings && !onStats && !onLogList && HitResizeGrip(local, size);
+            bool onTitleBar = !onClose && !onSettings && !onStats && !onLogList && !onGrip && local.y >= size.y - HeaderHeight;
             
-            if (onClose || onSettings) return;
+            if (onClose || onSettings || onStats || onLogList) return;
             if (IsPointerInsideGraphArea(screen)) return;
             if (!onGrip && !onTitleBar) return;
 
@@ -85,11 +87,18 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 _panel.SetHover(false);
                 _panel.SetSettingsHover(false);
+                _panel.SetStatsHover(false);
+                _panel.SetStatsActionHover(-1);
+                _panel.SetLogListChipHover(false);
             }
+
+            SetLogListHover(-1);
         }
         
         private void UpdateInputFallback()
         {
+            if (_dialogOpen) return;
+
             if (_ignoreNextClick && Input.GetMouseButtonUp(0)) _ignoreNextClick = false;
 
             Vector2 screen = Input.mousePosition;
@@ -97,6 +106,7 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 if (_dragging) EndDrag();
                 _pendingButton = PendingButton.None;
+                _pendingStatsAction = -1;
                 if (_graphPanActive)
                 {
                     _graphPanActive = false;
@@ -153,8 +163,12 @@ namespace TimingShow.HUD.LogGraphWindow
             }
 
             if (_windowRect == null) return;
-            
+
+            if (Input.GetMouseButtonDown(1) && HandleLogContextRightClick(screen)) return;
+
             float wheel = Input.mouseScrollDelta.y;
+            if (!Mathf.Approximately(wheel, 0f) && TryScrollLogList(screen, wheel)) return;
+
             if (!Mathf.Approximately(wheel, 0f)
                 && _view == GraphView.Scatter
                 && !_chartMenuOpen && !_playerMenuOpen
@@ -187,8 +201,49 @@ namespace TimingShow.HUD.LogGraphWindow
                         ToggleSettingsPanel();
                         return;
                     }
+
+                    if (pending == PendingButton.Stats && HitStatsButton(upLocal, _windowRect.sizeDelta))
+                    {
+                        ToggleStatsPanel();
+                        return;
+                    }
+
+                    if (pending == PendingButton.LogList && HitLogListButton(upLocal, _windowRect.sizeDelta))
+                    {
+                        ToggleLogListPanel();
+                        return;
+                    }
                 }
                 return;
+            }
+
+            if (Input.GetMouseButtonUp(0) && _pendingStatsAction >= 0)
+            {
+                int pendingAction = _pendingStatsAction;
+                _pendingStatsAction = -1;
+
+                Vector2 upLocal;
+                if (ScreenToLocal(screen, out upLocal) &&
+                    HitStatsAction(upLocal, _windowRect.sizeDelta) == pendingAction)
+                {
+                    ExecuteStatsAction(pendingAction);
+                    return;
+                }
+            }
+
+            if (Input.GetMouseButtonUp(0) && _pendingLogRow >= 0)
+            {
+                int pendingRow = _pendingLogRow;
+                _pendingLogRow = -1;
+
+                Vector2 upLocal;
+                int row;
+                if (ScreenToLocal(screen, out upLocal) &&
+                    HitLogListRows(upLocal, _windowRect.sizeDelta, out row) && row == pendingRow)
+                {
+                    BeginLoadLog(row);
+                    return;
+                }
             }
 
             if (!Input.GetMouseButtonDown(0)) return;
@@ -196,6 +251,14 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_ignoreNextClick)
             {
                 _ignoreNextClick = false;
+                return;
+            }
+
+            if (_logContextMenuOpen)
+            {
+                if (IsPointerInsideLogContextMenu(screen)) return;
+                _ignoreNextClick = true;
+                CloseLogContextMenu();
                 return;
             }
 
@@ -225,6 +288,18 @@ namespace TimingShow.HUD.LogGraphWindow
                 return;
             }
 
+            if (HitStatsButton(local, size))
+            {
+                _pendingButton = PendingButton.Stats;
+                return;
+            }
+
+            if (HitLogListButton(local, size))
+            {
+                _pendingButton = PendingButton.LogList;
+                return;
+            }
+
             if (HitResizeGrip(local, size))
             {
                 _resizing = true;
@@ -240,8 +315,22 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 return;
             }
+
+            int logRow;
+            if (HitLogListRows(local, size, out logRow))
+            {
+                _pendingLogRow = logRow;
+                return;
+            }
+
+            int statsAction = HitStatsAction(local, size);
+            if (statsAction >= 0)
+            {
+                _pendingStatsAction = statsAction;
+                return;
+            }
             
-            if (local.y >= size.y - HeaderHeight)
+            if (!HitStatsButton(local, size) && !HitLogListButton(local, size) && local.y >= size.y - HeaderHeight)
             {
                 Trace("press -> header");
                 _resizing = false;
@@ -264,6 +353,36 @@ namespace TimingShow.HUD.LogGraphWindow
             
         }
 
+
+        private bool HandleLogContextRightClick(Vector2 screen)
+        {
+            if (_windowRect == null) return false;
+
+            if (LogListVisible)
+            {
+                Vector2 local;
+                int row;
+                if (ScreenToLocal(screen, out local) && HitLogListRows(local, _windowRect.sizeDelta, out row))
+                {
+                    OpenLogContextMenu(row, local);
+                    return true;
+                }
+            }
+
+            if (_logContextMenuOpen)
+            {
+                CloseLogContextMenu();
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsPointerInsideLogContextMenu(Vector2 screenPosition)
+        {
+            return _logContextMenuOpen && _logContextMenu != null
+                && RectTransformUtility.RectangleContainsScreenPoint(_logContextMenu.rectTransform, screenPosition, null);
+        }
 
         private bool IsPointerInsideOpenMenu(Vector2 screenPosition)
         {
