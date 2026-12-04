@@ -171,6 +171,7 @@
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Pane.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Filter.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Legend.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Dialog.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogRangeField.cs" />
     <Compile Include="Source\HUD\ILogGraphSettingsHost.cs" />
     <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.cs" />
