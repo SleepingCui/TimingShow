@@ -4,7 +4,7 @@ namespace TimingShow.Options
 {
     public static class SettingsWindow
     {
-        public const float TitleBarHeight = 34f;
+        public const float TitleBarHeight = 26f;
 
         private const float WindowRadius = 8f;
         private const float ContentPadding = 12f;
@@ -15,7 +15,6 @@ namespace TimingShow.Options
 
         private static GUIStyle _windowStyle;
         private static GUIStyle _titleStyle;
-        private static GUIStyle _glyphStyle;
         private static GUIStyle _labelStyle;
         private static GUIStyle _valueStyle;
         private static int _styleRevision = -1;
@@ -49,16 +48,16 @@ namespace TimingShow.Options
             NewUISkin.DrawRect(new Rect(inner.x, titleBar.yMax, inner.width, WindowRadius), NewUISkin.Background);
             NewUISkin.DrawRect(new Rect(inner.x + 1f, titleBar.yMax, inner.width - 2f, 1f), NewUISkin.Fade(NewUISkin.Border, 0.6f));
 
-            GUI.Label(new Rect(inner.x + 40f, titleBar.y, inner.width - 80f, TitleBarHeight), title, _titleStyle);
+            GUI.Label(new Rect(inner.x + 14f, titleBar.y, Mathf.Max(20f, inner.width - CloseSize - 36f), TitleBarHeight), title, _titleStyle);
 
             Rect close = new Rect(inner.xMax - 10f - CloseSize, titleBar.y + (TitleBarHeight - CloseSize) * 0.5f, CloseSize, CloseSize);
             bool hover = close.Contains(Event.current.mousePosition);
             if (hover) NewUISkin.DrawRounded(close, CloseSize * 0.5f, Event.current.type == EventType.MouseDown ? ClosePressed : CloseHover);
 
-            Color previous = GUI.contentColor;
-            GUI.contentColor = hover ? Color.white : NewUISkin.TextDim;
-            GUI.Label(close, "\u00D7", _glyphStyle);
-            GUI.contentColor = previous;
+            Color previous = GUI.color;
+            GUI.color = hover ? Color.white : NewUISkin.Text;
+            GUI.DrawTexture(new Rect(close.x + 4f, close.y + 4f, CloseSize - 8f, CloseSize - 8f), NewUISkin.CloseIcon, ScaleMode.ScaleToFit, true);
+            GUI.color = previous;
 
             bool closed = GUI.Button(close, GUIContent.none, GUIStyle.none);
             GUI.DragWindow(new Rect(inner.x, inner.y, inner.width - CloseSize - 20f, TitleBarHeight));
@@ -111,8 +110,7 @@ namespace TimingShow.Options
             Font font = GUI.skin != null ? GUI.skin.font : null;
             int size = NewUISkin.FontSize;
 
-            _titleStyle = TextStyle(font, size + 1, FontStyle.Bold, TextAnchor.MiddleCenter, NewUISkin.Text);
-            _glyphStyle = TextStyle(font, size + 4, FontStyle.Normal, TextAnchor.MiddleCenter, Color.white);
+            _titleStyle = TextStyle(font, size, FontStyle.Normal, TextAnchor.MiddleLeft, NewUISkin.Text);
             _labelStyle = TextStyle(font, size, FontStyle.Normal, TextAnchor.MiddleLeft, NewUISkin.TextDim);
             _valueStyle = TextStyle(font, size, FontStyle.Normal, TextAnchor.MiddleRight, NewUISkin.Text);
         }

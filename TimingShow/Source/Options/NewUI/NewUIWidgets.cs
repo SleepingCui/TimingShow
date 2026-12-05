@@ -472,10 +472,10 @@ namespace TimingShow.Options
             bool hover = close.Contains(Event.current.mousePosition);
             if (hover) NewUISkin.DrawRounded(close, 5f, NewUISkin.ElementHover);
 
-            Color previous = GUI.contentColor;
-            GUI.contentColor = hover ? Color.white : NewUISkin.TextDim;
-            GUI.Label(close, "\u00D7", NewUISkin.CloseGlyphStyle);
-            GUI.contentColor = previous;
+            Color previous = GUI.color;
+            GUI.color = hover ? Color.white : NewUISkin.TextDim;
+            GUI.DrawTexture(new Rect(close.x + 4f, close.y + 4f, CloseSize - 8f, CloseSize - 8f), NewUISkin.CloseIcon, ScaleMode.ScaleToFit, true);
+            GUI.color = previous;
 
             if (GUI.Button(close, GUIContent.none, GUIStyle.none)) onDismiss();
         }

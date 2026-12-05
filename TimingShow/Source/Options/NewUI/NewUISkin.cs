@@ -56,13 +56,14 @@ namespace TimingShow.Options
         internal static GUIStyle WarningStyle;
         internal static GUIStyle WarningBoxStyle;
         internal static GUIStyle WarningDismissibleBoxStyle;
-        internal static GUIStyle CloseGlyphStyle;
+        internal static Texture2D CloseIcon;
         internal static Texture2D WarningIcon;
         internal static Texture2D StatusInfoIcon;
         internal static Texture2D StatusErrorIcon;
 
         private const int WarningIconResolution = 64;
         private const int StatusIconResolution = 64;
+        private const int CloseIconResolution = 64;
         private static int _warningIconKey;
         private static Texture2D FoldChevronOpen;
         private static Texture2D FoldChevronClosed;
@@ -205,7 +206,7 @@ namespace TimingShow.Options
             {
                 padding = new RectOffset(40, 40, 9, 9)
             };
-            CloseGlyphStyle = TextStyle(_fontSize + 4, Color.white, TextAnchor.MiddleCenter);
+            CloseIcon = BuildCloseIcon(CloseIconResolution);
 
             FieldStyle = new GUIStyle
             {
@@ -667,6 +668,36 @@ namespace TimingShow.Options
                 {
                     Vector2 point = new Vector2(x + 0.5f, y + 0.5f);
                     float distance = Mathf.Min(SegmentDistance(point, start, vertex), SegmentDistance(point, vertex, end));
+                    float coverage = Mathf.Clamp01(halfStroke + 0.5f - distance);
+                    if (coverage <= 0f) continue;
+                    pixels[(size - 1 - y) * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(coverage * 255f));
+                }
+            }
+
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.hideFlags = HideFlags.DontSave;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private static Texture2D BuildCloseIcon(int size)
+        {
+            Vector2 start = new Vector2(size * 0.3f, size * 0.3f);
+            Vector2 end = new Vector2(size * 0.7f, size * 0.7f);
+            Vector2 otherStart = new Vector2(size * 0.7f, size * 0.3f);
+            Vector2 otherEnd = new Vector2(size * 0.3f, size * 0.7f);
+            float halfStroke = size * 0.055f;
+
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 point = new Vector2(x + 0.5f, y + 0.5f);
+                    float distance = Mathf.Min(SegmentDistance(point, start, end), SegmentDistance(point, otherStart, otherEnd));
                     float coverage = Mathf.Clamp01(halfStroke + 0.5f - distance);
                     if (coverage <= 0f) continue;
                     pixels[(size - 1 - y) * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(coverage * 255f));
