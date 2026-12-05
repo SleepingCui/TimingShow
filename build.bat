@@ -10,7 +10,7 @@ echo [1/3] Building TimingShow solution
 msbuild TimingShow.slnx /m /p:Configuration=Release /p:Platform="Any CPU"
 if errorlevel 1 goto :fail
 
-echo [2/3] Packaging UMM, Melon and Components
+echo [2/3] Packaging UMM and Melon
 powershell -NoProfile -ExecutionPolicy Bypass -File "tools\Pack-Packages.ps1"
 if errorlevel 1 goto :fail
 

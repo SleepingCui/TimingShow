@@ -1,6 +1,5 @@
 <Solution>
   <Project Path="TimingShow/TimingShow.csproj" />
-  <Project Path="TimingShow.Calc/TimingShow.Calc.csproj" />
   <Project Path="TimingShow.UI/TimingShow.UI.csproj" />
   <Project Path="TimingShow.Updater/TimingShow.Updater.csproj" />
   <Project Path="TimingShow.Loader.Melon/TimingShow.Loader.Melon.csproj" />

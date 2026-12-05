@@ -34,8 +34,6 @@ namespace TimingShow
         public static IModLogger Logger;
         public static string ModPath;
         public static string DataPath;
-        public static string ComponentsPath;
-        public static string ComponentsFallbackPath;
         public static Harmony HarmonyInstance;
         public static bool IsEnabled;
         public static bool IsMelon;

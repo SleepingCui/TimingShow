@@ -49,7 +49,6 @@ namespace TimingShow.Options
             NewUISkin.Ensure();
             NewUIWidgets.BeginFrame();
             NewUIUpdateBanner.Draw();
-            NewUIComponentBanner.Draw();
             DrawCiVersionBanner();
             DrawInsecureUpdateWarning();
             DrawTabs();
@@ -691,10 +690,6 @@ namespace TimingShow.Options
                 EndCard();
                 
                 BeginCard();
-                if (NewUIWidgets.Section("Btn_Components", "newui_components")) DrawComponentsSection();
-                EndCard();
-                
-                BeginCard();
                 if (NewUIWidgets.Section("Btn_Debug", "newui_debug", false))
                 {
                     NewUIWidgets.Hint(i18n.T("Desc_DebugWarning"));
@@ -712,10 +707,6 @@ namespace TimingShow.Options
                         s.Debug_SkipUpdateChecksum = NewUIWidgets.Toggle("Toggle_DebugSkipChecksum", s.Debug_SkipUpdateChecksum, null, 0f, UpdateBridge.Supported);
                         s.Debug_SkipTlsValidation = NewUIWidgets.Toggle("Toggle_DebugSkipTls", s.Debug_SkipTlsValidation, null, 0f, UpdateBridge.Supported);
                     }
-
-                    s.Debug_ComponentVerbose = NewUIWidgets.Toggle("Toggle_DebugComponentVerbose", s.Debug_ComponentVerbose);
-                    s.Debug_ComponentIgnoreApiVersion = NewUIWidgets.Toggle("Toggle_DebugComponentIgnoreApiVersion", s.Debug_ComponentIgnoreApiVersion);
-                    s.Debug_ComponentNoAutoDisable = NewUIWidgets.Toggle("Toggle_DebugComponentNoAutoDisable", s.Debug_ComponentNoAutoDisable);
 
                     s.Diag_BoundsIntervalSec = NewUIWidgets.FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, s.Diag_BoundsIntervalSec, 0.1f, 5f);
                     s.Diag_BoundsTolerancePx = NewUIWidgets.FloatField("Label_DiagBoundsTolerance", ref _diagBoundsToleranceText, s.Diag_BoundsTolerancePx, 0f, 4f);

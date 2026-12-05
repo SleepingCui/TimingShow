@@ -4,15 +4,15 @@ namespace TimingShow.Bootstrap
 {
     internal static class UiNoticeText
     {
-        public const string Title = "A required TimingShow component is missing";
+        public const string Title = "The TimingShow UI component is missing";
 
-        public const string Body = "TimingShow cannot start without this component. Download it to repair the installation, or continue with the mod disabled.";
+        public const string Body = "The new settings page needs this file. Download it to repair the installation, or keep using the legacy settings page.";
 
-        public const string ProblemPrefix = "Missing or broken component: ";
+        public const string ProblemPrefix = "Missing or broken UI component: ";
 
-        public const string Download = "Download component";
+        public const string Download = "Download UI component";
 
-        public const string Skip = "Continue with the mod disabled";
+        public const string Skip = "Keep using the legacy settings page";
 
         public const string Cancel = "Cancel";
 
@@ -22,15 +22,15 @@ namespace TimingShow.Bootstrap
 
         public const string Verifying = "Verifying the download...";
 
-        public const string Installing = "Installing the component...";
+        public const string Installing = "Installing the UI component...";
 
-        public const string Enabling = "Loading the component...";
+        public const string Enabling = "Loading the UI component...";
 
         public const string Cancelled = "The download was cancelled.";
 
         public static string Downloading(float progress)
         {
-            return "Downloading the component " + (progress * 100f).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+            return "Downloading the UI component " + (progress * 100f).ToString("0.0", CultureInfo.InvariantCulture) + "%";
         }
 
         public static string Failed(string error)
@@ -40,7 +40,7 @@ namespace TimingShow.Bootstrap
 
         public static string LoadFailed(string error)
         {
-            return "The component was installed but failed to load: " + error;
+            return "The UI component was installed but failed to load: " + error;
         }
     }
 }

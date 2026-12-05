@@ -1,17 +1,14 @@
 using System;
 using System.IO;
 using System.Reflection;
-using TimingShow.Components;
 using TimingShow.Logging;
 
 namespace TimingShow.Ui
 {
     internal static class UiBridge
     {
-        private const string UiComponentId = "ui";
-        private const string UiAssemblyFileName = "TS.Component.UI.dll";
-        private const string LegacyUiFileName = "TimingShow.UI.dll";
-        private const string UiModuleTypeName = "TimingShow.Ui.TimingShowUiModule";
+        private const string AssemblyFileName = "TimingShow.UI.dll";
+        private const string ModuleTypeName = "TimingShow.Ui.TimingShowUiModule";
 
         private static ITimingShowUiModule _module;
         private static bool _loadAttempted;
@@ -27,27 +24,6 @@ namespace TimingShow.Ui
             get { return _lastError; }
         }
 
-        internal static void MigrateLegacy()
-        {
-            string directory = ComponentsDirectory();
-            string target = Path.Combine(directory, UiAssemblyFileName);
-            if (File.Exists(target)) return;
-
-            string legacy = Path.Combine(ModDirectory(), LegacyUiFileName);
-            if (!File.Exists(legacy)) return;
-
-            try
-            {
-                Directory.CreateDirectory(directory);
-                File.Move(legacy, target);
-                ModContext.Logger?.Log("Migrated " + LegacyUiFileName + " to " + target);
-            }
-            catch (Exception e)
-            {
-                LogError("failed to migrate " + LegacyUiFileName + ": " + e.GetType().Name + ": " + e.Message);
-            }
-        }
-
         internal static bool EnsureLoaded()
         {
             if (_module != null) return true;
@@ -56,22 +32,19 @@ namespace TimingShow.Ui
 
             try
             {
-                ComponentHost.Initialize(ComponentsDirectory());
-
-                Assembly assembly = ComponentHost.GetAssembly(UiComponentId);
-                if (assembly == null)
+                string path = FindAssembly();
+                if (path == null)
                 {
-                    string error = ComponentHost.GetError(UiComponentId);
-                    _lastError = string.IsNullOrEmpty(error) ? UiAssemblyFileName + " not found" : error;
+                    _lastError = AssemblyFileName + " not found in " + ModContext.ModPath;
                     LogError(_lastError);
                     return false;
                 }
 
-                Type type = assembly.GetType(UiModuleTypeName, false);
+                Assembly assembly = Assembly.Load(File.ReadAllBytes(path));
+                Type type = assembly.GetType(ModuleTypeName, false);
                 if (type == null)
                 {
-                    _lastError = UiModuleTypeName + " not found in " + UiAssemblyFileName;
-                    ComponentHost.MarkFaulted(UiComponentId, _lastError);
+                    _lastError = ModuleTypeName + " not found in " + AssemblyFileName;
                     LogError(_lastError);
                     return false;
                 }
@@ -79,14 +52,14 @@ namespace TimingShow.Ui
                 ITimingShowUiModule module = Activator.CreateInstance(type) as ITimingShowUiModule;
                 if (module == null)
                 {
-                    _lastError = UiAssemblyFileName + " does not expose a compatible UI module";
-                    ComponentHost.MarkFaulted(UiComponentId, _lastError);
+                    _lastError = AssemblyFileName + " does not expose a compatible UI module";
                     LogError(_lastError);
                     return false;
                 }
 
                 _module = module;
-                ModContext.Logger?.Log("UI module loaded from " + UiAssemblyFileName);
+                _lastError = null;
+                ModContext.Logger?.Log("UI module loaded from " + path);
                 return true;
             }
             catch (Exception e)
@@ -146,7 +119,9 @@ namespace TimingShow.Ui
             _module = null;
             _loadAttempted = false;
             _lastError = null;
-            return EnsureLoaded();
+            if (!EnsureLoaded()) return false;
+            Initialize();
+            return _module != null;
         }
 
         internal static bool SuppressReportHotkey
@@ -259,10 +234,16 @@ namespace TimingShow.Ui
             }
         }
 
-        private static string ComponentsDirectory()
+        private static string FindAssembly()
         {
-            if (!string.IsNullOrEmpty(ModContext.ComponentsPath)) return ModContext.ComponentsPath;
-            return Path.Combine(ModDirectory(), "Components");
+            string[] roots = { ModContext.ModPath, ModDirectory() };
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (string.IsNullOrEmpty(roots[i])) continue;
+                string path = Path.Combine(roots[i], AssemblyFileName);
+                if (File.Exists(path)) return path;
+            }
+            return null;
         }
 
         private static string ModDirectory()
@@ -282,7 +263,6 @@ namespace TimingShow.Ui
         {
             _lastError = operation + " failed: " + e.GetType().Name + ": " + e.Message;
             _module = null;
-            ComponentHost.MarkFaulted(UiComponentId, _lastError);
             LogError("UI module " + _lastError);
         }
 

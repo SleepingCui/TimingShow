@@ -317,9 +317,6 @@ namespace TimingShow
         public string Debug_UpdateUrl = string.Empty;
         public bool Debug_SkipUpdateChecksum;
         public bool Debug_SkipTlsValidation;
-        public bool Debug_ComponentVerbose;
-        public bool Debug_ComponentIgnoreApiVersion;
-        public bool Debug_ComponentNoAutoDisable;
 
         [JsonIgnore]
         public bool InsecureUpdateDebugEnabled

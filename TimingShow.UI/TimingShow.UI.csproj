@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -8,7 +8,7 @@
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>TimingShow</RootNamespace>
-    <AssemblyName>TS.Component.UI</AssemblyName>
+    <AssemblyName>TimingShow.UI</AssemblyName>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
@@ -147,22 +147,14 @@
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayRenderer.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySearch.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySkin.cs" />
-    <Compile Include="Source\Options\NewUI\NewUIOptions.Components.cs" />
     <Compile Include="Source\Options\NewUI\NewUIOptions.cs" />
     <Compile Include="Source\Options\NewUI\NewUIUpdateBanner.cs" />
-    <Compile Include="Source\Options\NewUI\NewUIComponentBanner.cs" />
     <Compile Include="Source\Ui\TimingShowUiModule.cs" />
-    <Compile Include="Source\Ui\UiComponentInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TimingShow\TimingShow.csproj">
       <Project>{BD86317D-26B5-43F4-9CFA-3761BD6863E0}</Project>
       <Name>TimingShow</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\TimingShow.Calc\TimingShow.Calc.csproj">
-      <Project>{3E5B7A14-6C2D-4F8E-9A31-7B4D2C8E5F02}</Project>
-      <Name>TS.Component.Calc</Name>
       <Private>False</Private>
     </ProjectReference>
   </ItemGroup>

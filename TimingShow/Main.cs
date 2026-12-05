@@ -8,41 +8,16 @@ namespace TimingShow
     {
         public static void Initialize(string modPath, IModLogger logger)
         {
-            Initialize(modPath, System.IO.Path.Combine(modPath, "Components"), logger);
-        }
-
-        public static void Initialize(string modPath, string componentsPath, IModLogger logger)
-        {
-            Initialize(modPath, componentsPath, null, logger);
-        }
-
-        public static void Initialize(string modPath, string componentsPath, string fallbackComponentsPath, IModLogger logger)
-        {
             ModContext.ModPath = modPath;
             ModContext.DataPath = modPath;
-            ModContext.ComponentsPath = componentsPath;
-            ModContext.ComponentsFallbackPath = fallbackComponentsPath;
             ModContext.Logger = logger;
-            Ui.UiBridge.MigrateLegacy();
-            Components.ComponentHost.Initialize(componentsPath);
-            UpdateComponents();
             Patches.PlayStatePatches.RegisterSceneHook();
-            if (ComponentsReady) Ui.UiBridge.Initialize();
-        }
-
-        public static void Initialize(string modPath, string componentsPath, Action<string> log, Action<string> error)
-        {
-            Initialize(modPath, componentsPath, new DelegateLogger(log, error));
-        }
-
-        public static void Initialize(string modPath, string componentsPath, string fallbackComponentsPath, Action<string> log, Action<string> error)
-        {
-            Initialize(modPath, componentsPath, fallbackComponentsPath, new DelegateLogger(log, error));
+            Ui.UiBridge.Initialize();
         }
 
         public static void Initialize(string modPath, Action<string> log, Action<string> error)
         {
-            Initialize(modPath, System.IO.Path.Combine(modPath, "Components"), null, new DelegateLogger(log, error));
+            Initialize(modPath, new DelegateLogger(log, error));
         }
 
         public static void InitializeJudgeCompat()
@@ -56,11 +31,6 @@ namespace TimingShow
         public static void Enable()
         {
             if (ModContext.IsEnabled) return;
-            if (!ComponentsReady)
-            {
-                ModContext.Logger.Error($"Cannot enable TimingShow: required component is missing ({MissingComponentFile}).");
-                return;
-            }
             ModContext.IsEnabled = true;
             try
             {
@@ -103,49 +73,6 @@ namespace TimingShow
         public static string UiLastError
         {
             get { return Ui.UiBridge.LastError; }
-        }
-
-        public static bool ComponentsReady { get; private set; }
-
-        public static string MissingComponentFile { get; private set; }
-
-        public static string MissingComponentDetail { get; private set; }
-
-        public static bool ReloadComponents()
-        {
-            Components.ComponentHost.Reset();
-            Components.ComponentHost.Initialize(ModContext.ComponentsPath);
-            UpdateComponents();
-            if (!ComponentsReady) return false;
-            Ui.UiBridge.Initialize();
-            if (ModContext.IsEnabled) ModContext.IsEnabled = false;
-            if (ModContext.Settings != null) Enable();
-            return true;
-        }
-
-        private static void UpdateComponents()
-        {
-            string missing = Components.ComponentHost.MissingRequired();
-            ComponentsReady = string.IsNullOrEmpty(missing);
-            MissingComponentFile = Components.ComponentHost.FirstMissingRequiredFile();
-            MissingComponentDetail = Components.ComponentHost.MissingRequiredDetail();
-            if (ComponentsReady) return;
-            MissingComponentFile = MissingComponentFile ?? RepairFileName(missing);
-            ModContext.Logger.Error($"Required component missing: {missing}. Expected in {ModContext.ComponentsPath}.");
-        }
-
-        private static string RepairFileName(string missing)
-        {
-            string id = missing == null ? string.Empty : missing.Split(',')[0].Trim();
-            return string.IsNullOrEmpty(id) ? null : Components.ComponentHost.FilePrefix + id + Components.ComponentHost.FileExtension;
-        }
-
-        internal static bool UpdateComponentState()
-        {
-            UpdateComponents();
-            if (!ComponentsReady) return false;
-            if (!ModContext.IsEnabled) Enable();
-            return true;
         }
 
         public static bool ReloadUi()

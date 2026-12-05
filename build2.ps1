@@ -110,28 +110,14 @@ try
             -Force `
             -ErrorAction SilentlyContinue
 
-        $componentDir = Join-Path $modDir "Components"
-        New-Item -ItemType Directory -Path $componentDir -Force | Out-Null
-
         Copy-Item `
-            -Path ".\TimingShow.Calc\bin\Release\TS.Component.Calc.dll" `
-            -Destination $componentDir `
+            -Path ".\TimingShow.UI\bin\Release\TimingShow.UI.dll" `
+            -Destination $modDir `
             -Force
 
         Copy-Item `
-            -Path ".\TimingShow.Calc\bin\Release\TS.Component.Calc.pdb" `
-            -Destination $componentDir `
-            -Force `
-            -ErrorAction SilentlyContinue
-
-        Copy-Item `
-            -Path ".\TimingShow.UI\bin\Release\TS.Component.UI.dll" `
-            -Destination $componentDir `
-            -Force
-
-        Copy-Item `
-            -Path ".\TimingShow.UI\bin\Release\TS.Component.UI.pdb" `
-            -Destination $componentDir `
+            -Path ".\TimingShow.UI\bin\Release\TimingShow.UI.pdb" `
+            -Destination $modDir `
             -Force `
             -ErrorAction SilentlyContinue
 

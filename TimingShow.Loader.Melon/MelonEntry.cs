@@ -70,7 +70,7 @@ namespace TimingShow.Melon
 
         private void StartUiNoticeIfMissing()
         {
-            if (TimingShow.ModEntry.ComponentsReady) return;
+            if (TimingShow.ModEntry.UiAvailable) return;
             _uiNotice = new UiNoticePage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, Info.Name);
         }
 
@@ -153,7 +153,7 @@ namespace TimingShow.Melon
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void InitializeCore(string modPath)
         {
-            ModEntry.Initialize(modPath, Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow", "Components"), Path.Combine(modPath, "Components"), MelonLogger.Msg, MelonLogger.Error);
+            ModEntry.Initialize(modPath, MelonLogger.Msg, MelonLogger.Error);
             ModContext.IsMelon = true;
 
             string dataPath = Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow");

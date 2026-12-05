@@ -29,7 +29,7 @@ namespace TimingShow.Bootstrap
     internal sealed class RepairInstaller
     {
         public const string CoreFileName = "TimingShow.dll";
-        public const string UiFileName = "TS.Component.UI.dll";
+        public const string UiFileName = "TimingShow.UI.dll";
         public const string LanguageFileName = "lang.json";
         public const string InfoFileName = "Info.json";
         public const string DefaultRepositoryUrl = "https://raw.githubusercontent.com/SleepingCui/TimingShow/refs/heads/master/Repository.json";

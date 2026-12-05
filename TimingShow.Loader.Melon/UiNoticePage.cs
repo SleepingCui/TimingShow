@@ -9,7 +9,7 @@ namespace TimingShow.Melon
 {
     internal sealed class UiNoticePage
     {
-        private const string ReleaseId = "TimingShow.Components";
+        private const string ReleaseId = "TimingShow.Melon";
         private const string LoaderFileName = "TimingShow.Loader.Melon.dll";
         private const string SettingsFileName = "Settings.json";
         private const int WindowId = 7331002;
@@ -17,12 +17,11 @@ namespace TimingShow.Melon
         private const float WindowHeight = 320f;
 
         private readonly string _baseDisplayName;
-        private readonly string _componentsDirectory;
+        private readonly string _modPath;
         private readonly string _pluginsDirectory;
         private readonly string _settingsPath;
         private readonly string _updateRoot;
         private RepairInstaller _installer;
-        private string _installerTarget;
         private bool _reloadTried;
         private string _loadMessage = string.Empty;
         private bool _finished;
@@ -32,11 +31,11 @@ namespace TimingShow.Melon
         public UiNoticePage(string modPath, string userDataDirectory, string pluginsDirectory, string displayName)
         {
             _baseDisplayName = string.IsNullOrEmpty(displayName) ? "TimingShow" : displayName;
-            _componentsDirectory = Path.Combine(userDataDirectory, "TimingShow", "Components");
+            _modPath = modPath;
             _pluginsDirectory = pluginsDirectory;
             _settingsPath = Path.Combine(userDataDirectory, "TimingShow", SettingsFileName);
             _updateRoot = Path.Combine(userDataDirectory, "TimingShow", "Update");
-            MelonLogger.Warning("[TimingShow] [components] " + TargetFile + " is missing or failed to load: " + (TimingShow.ModEntry.MissingComponentDetail ?? TimingShow.ModEntry.UiLastError));
+            MelonLogger.Warning("[TimingShow] [ui] " + TargetFile + " is missing or failed to load: " + ErrorText());
         }
 
         public bool Finished
@@ -46,18 +45,17 @@ namespace TimingShow.Melon
 
         private string TargetFile
         {
-            get { return TimingShow.ModEntry.MissingComponentFile ?? RepairInstaller.UiFileName; }
+            get { return RepairInstaller.UiFileName; }
         }
 
         private RepairInstaller Installer
         {
             get
             {
-                string target = TargetFile;
-                if (_installer != null && string.Equals(_installerTarget, target, StringComparison.OrdinalIgnoreCase)) return _installer;
+                if (_installer != null) return _installer;
 
                 _installer = new RepairInstaller(
-                    _componentsDirectory,
+                    _modPath,
                     _pluginsDirectory,
                     true,
                     ReleaseId,
@@ -65,10 +63,9 @@ namespace TimingShow.Melon
                     _settingsPath,
                     _updateRoot,
                     LoaderFileName,
-                    target,
-                    message => MelonLogger.Msg("[TimingShow] [components] " + message),
-                    message => MelonLogger.Error("[TimingShow] [components] " + message));
-                _installerTarget = target;
+                    TargetFile,
+                    message => MelonLogger.Msg("[TimingShow] [ui] " + message),
+                    message => MelonLogger.Error("[TimingShow] [ui] " + message));
                 return _installer;
             }
         }
@@ -78,14 +75,15 @@ namespace TimingShow.Melon
             Tick();
             _windowRect.x = Mathf.Clamp(_windowRect.x, 0f, Mathf.Max(0f, Screen.width - _windowRect.width));
             _windowRect.y = Mathf.Clamp(_windowRect.y, 0f, Mathf.Max(0f, Screen.height - _windowRect.height));
-            _windowRect = GUILayout.Window(WindowId, _windowRect, DrawWindow, _baseDisplayName + " - component missing", GUILayout.Width(WindowWidth), GUILayout.Height(WindowHeight));
+            _windowRect = GUILayout.Window(WindowId, _windowRect, DrawWindow, _baseDisplayName + " - UI missing", GUILayout.Width(WindowWidth), GUILayout.Height(WindowHeight));
         }
 
         private void DrawWindow(int id)
         {
             GUILayout.Label(UiNoticeText.Title, DetailStyle);
             GUILayout.Label(StatusText(), DetailStyle);
-            if (!string.IsNullOrEmpty(TimingShow.ModEntry.MissingComponentDetail)) GUILayout.Label(UiNoticeText.ProblemPrefix + TimingShow.ModEntry.MissingComponentDetail, DetailStyle);
+            string error = ErrorText();
+            if (!string.IsNullOrEmpty(error)) GUILayout.Label(UiNoticeText.ProblemPrefix + error, DetailStyle);
             if (!string.IsNullOrEmpty(_loadMessage)) GUILayout.Label(_loadMessage, DetailStyle);
             DrawButtons();
             GUI.DragWindow(new Rect(0f, 0f, _windowRect.width, 20f));
@@ -121,22 +119,21 @@ namespace TimingShow.Melon
             if (_reloadTried || Installer.State != RepairState.ReadyToLoad) return;
 
             _reloadTried = true;
-            if (!TimingShow.ModEntry.ReloadComponents())
+            if (!TimingShow.ModEntry.ReloadUi())
             {
-                _loadMessage = UiNoticeText.LoadFailed(TimingShow.ModEntry.MissingComponentFile ?? TimingShow.ModEntry.UiLastError);
+                _loadMessage = UiNoticeText.LoadFailed(ErrorText());
                 _reloadTried = false;
                 return;
             }
 
-            TimingShow.ModEntry.ReloadUi();
-            MelonLogger.Msg("[TimingShow] [components] " + TargetFile + " loaded.");
+            MelonLogger.Msg("[TimingShow] [ui] " + TargetFile + " loaded.");
             _finished = true;
         }
 
         private void Skip()
         {
             Installer.Cancel();
-            MelonLogger.Msg("[TimingShow] [components] Skipped for this session. TimingShow stays disabled.");
+            MelonLogger.Msg("[TimingShow] [ui] Skipped for this session. TimingShow runs without the new settings UI.");
             _finished = true;
         }
 
@@ -147,6 +144,11 @@ namespace TimingShow.Melon
             if (!string.IsNullOrEmpty(_loadMessage)) builder.AppendLine(_loadMessage);
             builder.AppendLine(TimingShow.ModEntry.UiLastError);
             GUIUtility.systemCopyBuffer = builder.ToString().Trim();
+        }
+
+        private static string ErrorText()
+        {
+            return TimingShow.ModEntry.UiLastError ?? (RepairInstaller.UiFileName + " not found");
         }
 
         private string StatusText()

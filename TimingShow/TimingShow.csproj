@@ -53,6 +53,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -101,13 +102,6 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\TimingShow.Calc\TimingShow.Calc.csproj">
-      <Project>{3E5B7A14-6C2D-4F8E-9A31-7B4D2C8E5F02}</Project>
-      <Name>TS.Component.Calc</Name>
-      <Private>False</Private>
-    </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
     <Compile Include="IModLogger.cs" />
     <Compile Include="DelegateLogger.cs" />
     <Compile Include="Main.cs" />
@@ -115,10 +109,7 @@
     <Compile Include="Source\ModContext.cs" />
     <Compile Include="Source\Ui\ITimingShowUiModule.cs" />
     <Compile Include="Source\Ui\UiBridge.cs" />
-    <Compile Include="Source\Components\ComponentInfo.cs" />
-    <Compile Include="Source\Components\ComponentHost.cs" />
-    <Compile Include="Source\Components\ComponentActions.cs" />
-    <Compile Include="Source\Components\ComponentNotice.cs" />
+    <Compile Include="Source\Ui\UiComponentInstaller.cs" />
     <Compile Include="Source\Game\GameDifficulty.cs" />
     <Compile Include="Source\Game\HitWindowScale.cs" />
     <Compile Include="Source\Game\Coop.cs" />
@@ -178,6 +169,18 @@
     <Compile Include="Source\Patches\UIPatches.cs" />
     <Compile Include="Source\SessionReport\LastSessionReport.cs" />
     <Compile Include="Source\SessionReport\SessionReportHotkey.cs" />
+    <Compile Include="..\TimingShow.Loader.Shared\JsonText.cs">
+      <Link>Source\Bootstrap\JsonText.cs</Link>
+    </Compile>
+    <Compile Include="..\TimingShow.Loader.Shared\PendingUpdateFile.cs">
+      <Link>Source\Bootstrap\PendingUpdateFile.cs</Link>
+    </Compile>
+    <Compile Include="..\TimingShow.Loader.Shared\PendingUpdateApplier.cs">
+      <Link>Source\Bootstrap\PendingUpdateApplier.cs</Link>
+    </Compile>
+    <Compile Include="..\TimingShow.Loader.Shared\RepairInstaller.cs">
+      <Link>Source\Bootstrap\RepairInstaller.cs</Link>
+    </Compile>
     <Compile Include="Source\Updater\IUpdateService.cs" />
     <Compile Include="Source\Updater\UpdateBridge.cs" />
     <Compile Include="Source\Updater\UpdateTarget.cs" />
