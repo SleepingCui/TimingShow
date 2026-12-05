@@ -757,6 +757,15 @@ namespace TimingShow.Options
                         IndentedLabel($"<color=#888888>{i18n.T("Desc_UpdateSourceUrl")}</color>", 0f);
                     }
                     if (previousChannel != ModContext.Settings.Update_Channel && ModContext.Settings.UpdateCheckEnabled) UpdateBridge.CheckNow();
+                    Toggle(ref ModContext.Settings.Update_UseProxy, "Toggle_UpdateProxy");
+                    IndentedLabel($"<color=#888888>{i18n.T("Desc_UpdateProxy")}</color>", 0f);
+                    if (ModContext.Settings.Update_UseProxy)
+                    {
+                        GUILayout.BeginHorizontal();
+                        GUILayout.Label(i18n.T("Label_UpdateProxy"), GUILayout.Width(190));
+                        ModContext.Settings.Update_ProxyUrl = GUILayout.TextField(ModContext.Settings.Update_ProxyUrl ?? string.Empty);
+                        GUILayout.EndHorizontal();
+                    }
                     if (!string.IsNullOrEmpty(ModContext.Settings.Update_SkippedVersion))
                     {
                         GUILayout.BeginHorizontal();

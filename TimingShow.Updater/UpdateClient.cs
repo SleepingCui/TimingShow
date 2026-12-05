@@ -282,6 +282,27 @@ namespace TimingShow.Update
                 throw new InvalidDataException("Request was redirected to an untrusted host: " + response.ResponseUri.Host);
         }
 
+        private static IWebProxy ResolveProxy()
+        {
+            Settings settings = ModContext.Settings;
+            if (settings == null || !settings.Update_UseProxy) return null;
+            string url = settings.Update_ProxyUrl;
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            url = url.Trim();
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || string.IsNullOrEmpty(uri.Host))
+                throw new InvalidDataException("The proxy address is not a valid HTTP proxy: " + url + ".");
+            int port = uri.IsDefaultPort ? 80 : uri.Port;
+            WebProxy proxy = new WebProxy(uri.Host, port);
+            if (!string.IsNullOrEmpty(uri.UserInfo))
+            {
+                string[] parts = uri.UserInfo.Split(new[] { ':' }, 2);
+                proxy.Credentials = new NetworkCredential(Uri.UnescapeDataString(parts[0]), parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty);
+            }
+            TraceLine("Using HTTP proxy " + uri.Host + ":" + port + ".");
+            return proxy;
+        }
+
         private static string AppendCacheBuster(string url)
         {
             string separator = url.IndexOf('?') >= 0 ? "&" : "?";
@@ -302,6 +323,8 @@ namespace TimingShow.Update
             request.ReadWriteTimeout = timeoutMs;
             request.UserAgent = UserAgent;
             request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            IWebProxy proxy = ResolveProxy();
+            if (proxy != null) request.Proxy = proxy;
             if (SkipTlsValidationEnabled)
             {
                 request.ServerCertificateValidationCallback = (sender, certificate, chain, errors) => true;

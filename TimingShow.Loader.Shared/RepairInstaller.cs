@@ -61,6 +61,8 @@ namespace TimingShow.Bootstrap
         private readonly bool _previewRepository;
         private readonly bool _skipChecksum;
         private readonly bool _skipTlsValidation;
+        private readonly bool _useProxy;
+        private readonly string _proxyUrl;
         private readonly string _loaderFileName;
         private readonly string _runningLoaderPath;
         private readonly string _runningLoaderHash;
@@ -104,6 +106,8 @@ namespace TimingShow.Bootstrap
             _previewRepository = overrides.PreviewRepository;
             _skipChecksum = overrides.SkipChecksum;
             _skipTlsValidation = overrides.SkipTlsValidation;
+            _useProxy = overrides.UseProxy;
+            _proxyUrl = overrides.ProxyUrl;
             _updateRoot = PendingUpdateApplier.NormalizeDirectory(updateRoot);
             _loaderFileName = loaderFileName;
             _runningLoaderPath = ResolveRunningLoaderPath();
@@ -112,6 +116,7 @@ namespace TimingShow.Bootstrap
             else if (_customRepository) _log("Using the custom update source from Settings.json: " + _repositoryUrl);
             if (_skipChecksum) _log("Checksum verification skipped (Debug_SkipUpdateChecksum).");
             if (_skipTlsValidation) _log("TLS certificate validation skipped (Debug_SkipTlsValidation).");
+            if (_useProxy && !string.IsNullOrEmpty(_proxyUrl)) _log("Using the proxy from Settings.json: " + _proxyUrl);
         }
 
         private sealed class UpdateOverrides
@@ -121,6 +126,8 @@ namespace TimingShow.Bootstrap
             public string RepositoryUrl = string.Empty;
             public bool SkipChecksum;
             public bool SkipTlsValidation;
+            public bool UseProxy;
+            public string ProxyUrl = string.Empty;
         }
 
         private UpdateOverrides LoadUpdateOverrides(string settingsPath)
@@ -153,6 +160,8 @@ namespace TimingShow.Bootstrap
                 }
                 settings.SkipChecksum = GetNestedBool(values, debug, "SkipUpdateChecksum", "Debug_SkipUpdateChecksum");
                 settings.SkipTlsValidation = GetNestedBool(values, debug, "SkipTlsValidation", "Debug_SkipTlsValidation");
+                settings.UseProxy = GetNestedBool(values, update, "UseProxy", "Update_UseProxy");
+                settings.ProxyUrl = GetNestedString(values, update, "ProxyUrl", "Update_ProxyUrl").Trim();
             }
             catch (Exception e)
             {
@@ -803,6 +812,23 @@ namespace TimingShow.Bootstrap
             request.KeepAlive = false;
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             if (_skipTlsValidation) ServicePointManager.ServerCertificateValidationCallback = (sender, certificate, chain, errors) => true;
+            if (_useProxy && !string.IsNullOrEmpty(_proxyUrl)) request.Proxy = CreateProxy(_proxyUrl);
+        }
+
+        // 加载器不能引用核心程序集，代理构造在这里单独实现一份。
+        private static IWebProxy CreateProxy(string url)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || string.IsNullOrEmpty(uri.Host))
+                throw new InvalidDataException("The proxy address is not a valid HTTP proxy: " + url + ".");
+            int port = uri.IsDefaultPort ? 80 : uri.Port;
+            WebProxy proxy = new WebProxy(uri.Host, port);
+            if (!string.IsNullOrEmpty(uri.UserInfo))
+            {
+                string[] parts = uri.UserInfo.Split(new[] { ':' }, 2);
+                proxy.Credentials = new NetworkCredential(Uri.UnescapeDataString(parts[0]), parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty);
+            }
+            return proxy;
         }
 
         private void ValidateResponse(WebResponse response)

@@ -679,6 +679,11 @@ namespace TimingShow.Options
                             NewUIWidgets.Hint(i18n.T("Desc_UpdateSourceUrl"));
                         }
                         if (previousChannel != s.Update_Channel && s.UpdateCheckEnabled) UpdateBridge.CheckNow();
+                        s.Update_UseProxy = NewUIWidgets.Toggle("Toggle_UpdateProxy", s.Update_UseProxy, "Desc_UpdateProxy");
+                        if (s.Update_UseProxy)
+                        {
+                            s.Update_ProxyUrl = NewUIWidgets.TextRow("Label_UpdateProxy", s.Update_ProxyUrl ?? string.Empty, 320f, Defaults.Update_ProxyUrl);
+                        }
                         if (!string.IsNullOrEmpty(s.Update_SkippedVersion))
                         {
                             Rect skippedRow = NewUIWidgets.Row(30f);

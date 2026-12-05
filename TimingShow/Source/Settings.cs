@@ -45,6 +45,8 @@ namespace TimingShow
         public int Update_CheckDelaySec;
         public string Update_Channel = UpdateChannelStable;
         public string Update_SourceUrl = string.Empty;
+        public bool Update_UseProxy;
+        public string Update_ProxyUrl = string.Empty;
         public string Update_SkippedVersion = string.Empty;
         public bool Startup_VerifyFiles = true;
         public bool Startup_RuntimeGuard = true;
@@ -586,6 +588,7 @@ namespace TimingShow
             Update_CheckDelaySec = Mathf.Clamp(Update_CheckDelaySec, 0, 300);
             Update_Channel = ChannelName(ChannelIndex(Update_Channel));
             Update_SourceUrl = (Update_SourceUrl ?? string.Empty).Trim();
+            Update_ProxyUrl = (Update_ProxyUrl ?? string.Empty).Trim();
             Update_SkippedVersion = (Update_SkippedVersion ?? string.Empty).Trim();
         }
 
