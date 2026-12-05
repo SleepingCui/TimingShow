@@ -7,8 +7,9 @@ $core = 'TimingShow\bin\Release'
 $ui = 'TimingShow.UI\bin\Release\TimingShow.UI.dll'
 
 function New-Package([string]$path, [array]$files) {
-    if (Test-Path $path) { Remove-Item -LiteralPath $path -Force }
-    $archive = [System.IO.Compression.ZipFile]::Open($path, 'Create')
+    $temp = "$path.new"
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+    $archive = [System.IO.Compression.ZipFile]::Open($temp, 'Create')
     try {
         foreach ($file in $files) {
             if (-not (Test-Path $file.Source -PathType Leaf)) { throw "Build output not found: $($file.Source)" }
@@ -18,6 +19,18 @@ function New-Package([string]$path, [array]$files) {
     finally {
         $archive.Dispose()
     }
+
+    if (Test-Path -LiteralPath $path) {
+        try {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        }
+        catch {
+            Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+            throw "Cannot replace $path because another program is using it. Close the program that has the file open and run the packaging again."
+        }
+    }
+
+    Move-Item -LiteralPath $temp -Destination $path
 }
 
 New-Package 'TimingShow.UMM.zip' @(
