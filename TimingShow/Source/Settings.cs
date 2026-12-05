@@ -284,7 +284,7 @@ namespace TimingShow
         public bool DisableInputHooks;
         public bool UseJsonWriter;
 
-        public bool AnalyzerBridgeEnabled;
+        public bool AnalyzerBridgeEnabled = true;
         public int AnalyzerBridgePort;
         public int AnalyzerBridgeTimeoutSec = LogAnalyzerBridge.DefaultTimeoutSeconds;
 
@@ -351,7 +351,7 @@ namespace TimingShow
         
         
         
-        public const int CurrentSettingsVersion = 12;
+        public const int CurrentSettingsVersion = 13;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";
@@ -463,6 +463,12 @@ namespace TimingShow
             if (SettingsVersion < 12 && Update_Channel != UpdateChannelCustom && !string.IsNullOrWhiteSpace(Update_SourceUrl))
             {
                 Update_Channel = UpdateChannelCustom;
+                migrated = true;
+            }
+
+            if (SettingsVersion < 13 && !AnalyzerBridgeEnabled)
+            {
+                AnalyzerBridgeEnabled = true;
                 migrated = true;
             }
 
