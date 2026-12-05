@@ -9,6 +9,8 @@ namespace TimingShow.GeometryTests
     internal static class Program
     {
         private const double Eps = 0.01;
+        private const bool StatsVisible = true;
+        private const bool LogListVisible = false;
 
         private static int _checks;
         private static int _hardFailures;
@@ -27,16 +29,24 @@ namespace TimingShow.GeometryTests
             string root = FindRepoRoot();
             string libs = Path.Combine(root, "libs");
             string dll = Path.Combine(root, "TimingShow", "bin", "Release", "TimingShow.dll");
+            string uiDll = Path.Combine(root, "TimingShow.UI", "bin", "Release", "TimingShow.UI.dll");
 
             bool dump = args.Length >= 4 && args[0] == "--dump";
 
             Console.WriteLine("repo   : " + root);
             Console.WriteLine("libs   : " + libs);
-            Console.WriteLine("target : " + dll);
+            Console.WriteLine("core   : " + dll);
+            Console.WriteLine("ui     : " + uiDll);
 
             if (!File.Exists(dll))
             {
                 Console.Error.WriteLine("Cannot find " + dll + "; build TimingShow (Release) first.");
+                Environment.Exit(2);
+            }
+
+            if (!File.Exists(uiDll))
+            {
+                Console.Error.WriteLine("Cannot find " + uiDll + "; build TimingShow.UI (Release) first.");
                 Environment.Exit(2);
             }
 
@@ -47,8 +57,9 @@ namespace TimingShow.GeometryTests
                 return File.Exists(candidate) ? Assembly.LoadFrom(candidate) : null;
             };
 
-            Assembly asm = Assembly.LoadFrom(dll);
-            Type window = asm.GetType("TimingShow.HUD.LogGraphWindow.LogGraphWindow", throwOnError: true);
+            _core = Assembly.LoadFrom(dll);
+            _ui = Assembly.LoadFrom(uiDll);
+            Type window = FindType("TimingShow.HUD.LogGraphWindow.LogGraphWindow");
 
             MethodInfo contentCore = Require(window, "ContentRectCore");
             MethodInfo containerCore = Require(window, "GraphContainerRectCore");
@@ -97,9 +108,9 @@ namespace TimingShow.GeometryTests
                 }
             }
 
-            RunGridChecks(asm);
-            RunColorPanelChecks(asm);
-            RunChromeChecks(asm);
+            RunGridChecks();
+            RunColorPanelChecks();
+            RunChromeChecks();
 
             Console.WriteLine();
             Console.WriteLine("cases             : " + cases);
@@ -130,9 +141,9 @@ namespace TimingShow.GeometryTests
             Environment.Exit(_hardFailures == 0 ? 0 : 1);
         }
 
-        private static void RunGridChecks(Assembly asm)
+        private static void RunGridChecks()
         {
-            Type drawer = asm.GetType("TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase", throwOnError: true);
+            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase");
             MethodInfo fractions = Require(drawer, "GridLineFractions");
 
             foreach (int divisions in new[] { -5, 0, 1, 2, 3, 4, 5, 10, 20, 50, 100 })
@@ -152,9 +163,9 @@ namespace TimingShow.GeometryTests
             }
         }
 
-        private static void RunColorPanelChecks(Assembly asm)
+        private static void RunColorPanelChecks()
         {
-            Type ui = asm.GetType("TimingShow.HUD.LogGraphSettingsUI.LogGraphSettingsUI", throwOnError: true);
+            Type ui = FindType("TimingShow.HUD.LogGraphSettingsUI.LogGraphSettingsUI");
             MethodInfo resetRect = Require(ui, "ColorResetRect");
             MethodInfo labelWidth = Require(ui, "ColorChipLabelWidth");
             MethodInfo swatchSize = Require(ui, "ColorSwatchSize");
@@ -194,11 +205,11 @@ namespace TimingShow.GeometryTests
             }
         }
 
-        private static void RunChromeChecks(Assembly asm)
+        private static void RunChromeChecks()
         {
-            Type window = asm.GetType("TimingShow.HUD.LogGraphWindow.LogGraphWindow", throwOnError: true);
-            Type settingsType = asm.GetType("TimingShow.Settings", throwOnError: true);
-            Type modContext = asm.GetType("TimingShow.ModContext", throwOnError: true);
+            Type window = FindType("TimingShow.HUD.LogGraphWindow.LogGraphWindow");
+            Type settingsType = FindType("TimingShow.Settings");
+            Type modContext = FindType("TimingShow.ModContext");
 
             FieldInfo settingsField = modContext.GetField("Settings", BindingFlags.Static | BindingFlags.Public);
             FieldInfo scaleField = settingsType.GetField("LogGraph_UIScale", BindingFlags.Instance | BindingFlags.Public);
@@ -232,8 +243,7 @@ namespace TimingShow.GeometryTests
 
                 double contentInset = PropF(window, "ContentInset");
                 double headerHeight = PropF(window, "HeaderHeight");
-                double statsMinWidth = PropF(window, "StatsMinWidth");
-                double statsPanelWidth = PropF(window, "StatsPanelWidth");
+                double statsMinWidth = PropC(window, "BaseStatsMinWidth") * clampedScale;
                 double titleLeft = PropF(window, "TitleLeftPadding");
                 double titleRight = PropF(window, "TitleRightPadding");
                 double headerPadding = PropF(window, "HeaderPadding");
@@ -252,6 +262,7 @@ namespace TimingShow.GeometryTests
 
                     BoxF windowBox = new BoxF(0, 0, w, h);
                     BoxF content = Box(contentCore.Invoke(null, new object[] { (float)w, (float)h, (float)clampedScale }));
+                    double statsPanelWidth = Math.Max(statsMinWidth, content.Width * 0.28);
 
                     double cw = CallF(contentWidth, (float)w);
                     double ch = CallF(contentHeight, (float)h);
@@ -267,14 +278,14 @@ namespace TimingShow.GeometryTests
                     Check(Math.Abs(header.Height - headerHeight) < Eps, id + " : headerRect height != HeaderHeight " + header);
                     Check(header.Y0 >= content.Y1 - Eps, id + " : headerRect overlaps content " + header + " / " + content);
 
-                    double statsWidth = CallF(statsColumnWidth, (float)w);
+                    double statsWidth = CallF(statsColumnWidth, (float)w, true);
                     Check(statsWidth >= statsMinWidth - Eps, id + " : StatsColumnWidth below StatsMinWidth " + statsWidth);
                     Check(statsWidth <= statsPanelWidth + Eps, id + " : StatsColumnWidth above StatsPanelWidth " + statsWidth);
                     double quarter = Math.Max(statsMinWidth, cw * 0.25);
                     Check(statsWidth <= quarter + Eps, id + " : StatsColumnWidth above max(content*0.25, min) " + statsWidth);
 
-                    BoxF sidebar = Box(sidebarRect.Invoke(null, new object[] { (float)w, (float)h }));
-                    BoxF settingsBox = Box(settingsRect.Invoke(null, new object[] { (float)w, (float)h }));
+                    BoxF sidebar = Box(sidebarRect.Invoke(null, new object[] { (float)w, (float)h, true }));
+                    BoxF settingsBox = Box(settingsRect.Invoke(null, new object[] { (float)w, (float)h, StatsVisible, LogListVisible }));
                     Check(Math.Abs(sidebar.Width - statsWidth) < Eps, id + " : SidebarRect width != StatsColumnWidth " + sidebar);
                     Check(Math.Abs(sidebar.Height - ch) < Eps, id + " : SidebarRect height != ContentHeight " + sidebar);
                     Check(content.Contains(sidebar, Eps), id + " : SidebarRect escapes content " + sidebar + " / " + content);
@@ -371,6 +382,13 @@ namespace TimingShow.GeometryTests
             }
         }
 
+        private static double PropC(Type type, string name)
+        {
+            FieldInfo f = type.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (f == null) throw new InvalidOperationException("missing static field " + name);
+            return Convert.ToDouble(f.GetValue(null));
+        }
+
         private static double PropF(Type type, string name)
         {
             PropertyInfo p = type.GetProperty(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
@@ -411,9 +429,19 @@ namespace TimingShow.GeometryTests
 
         private static BoxF[] CallRects(MethodInfo m, double w, double h, double labelWidth, double footer, double scale)
         {
-            object[] args = { (float)w, (float)h, (float)labelWidth, (float)footer, (float)scale, null, null, null, null, null, null };
+            object[] args = { (float)w, (float)h, (float)labelWidth, (float)footer, (float)scale, StatsVisible, LogListVisible, null, null, null, null, null, null };
             m.Invoke(null, args);
-            return new[] { Box(args[5]), Box(args[6]), Box(args[7]), Box(args[8]), Box(args[9]), Box(args[10]) };
+            return new[] { Box(args[7]), Box(args[8]), Box(args[9]), Box(args[10]), Box(args[11]), Box(args[12]) };
+        }
+
+        private static Assembly _core;
+        private static Assembly _ui;
+
+        private static Type FindType(string name)
+        {
+            Type type = _core.GetType(name) ?? _ui.GetType(name);
+            if (type == null) throw new InvalidOperationException("missing type " + name + " (not in TimingShow.dll or TimingShow.UI.dll)");
+            return type;
         }
 
         private static MethodInfo Require(Type type, string name)
@@ -430,16 +458,16 @@ namespace TimingShow.GeometryTests
 
             BoxF window = new BoxF(0, 0, w, h);
             BoxF content = Box(contentCore.Invoke(null, new object[] { (float)w, (float)h, (float)scale }));
-            BoxF container = Box(containerCore.Invoke(null, new object[] { (float)w, (float)h, (float)scale }));
+            BoxF container = Box(containerCore.Invoke(null, new object[] { (float)w, (float)h, (float)scale, StatsVisible, LogListVisible }));
 
-            object[] args = { (float)w, (float)h, (float)labelWidth, (float)footer, (float)scale, null, null, null, null, null, null };
+            object[] args = { (float)w, (float)h, (float)labelWidth, (float)footer, (float)scale, StatsVisible, LogListVisible, null, null, null, null, null, null };
             rectsCore.Invoke(null, args);
-            BoxF outContainer = Box(args[5]);
-            BoxF yAxis = Box(args[6]);
-            BoxF plot = Box(args[7]);
-            BoxF xAxis = Box(args[8]);
-            BoxF topGutter = Box(args[9]);
-            BoxF rightBand = Box(args[10]);
+            BoxF outContainer = Box(args[7]);
+            BoxF yAxis = Box(args[8]);
+            BoxF plot = Box(args[9]);
+            BoxF xAxis = Box(args[10]);
+            BoxF topGutter = Box(args[11]);
+            BoxF rightBand = Box(args[12]);
 
             Check(window.Contains(content, Eps), id + " : content is not contained by window " + content + " / " + window);
             Check(window.Contains(container, Eps), id + " : container is not contained by window " + container + " / " + window);
@@ -469,7 +497,7 @@ namespace TimingShow.GeometryTests
             Check(topGutter.Y0 >= plot.Y1 - plot.Height * 0.5 - Eps, id + " : topGutter crosses the plot mid-line");
             Check(rightBand.X0 >= plot.X1 - plot.Width * 0.5 - Eps, id + " : rightBand crosses the plot mid-line");
             Check(plot.Width >= 1 - Eps && plot.Height >= 1 - Eps, id + " : plot size is invalid " + plot);
-            Check(!plot.Equals(container), id + " : plot == container");
+            Check(container.Contains(plot, Eps), id + " : plot escapes container " + plot + " / " + container);
             Check(!plot.Equals(window), id + " : plot == window");
 
 
