@@ -11,7 +11,7 @@ namespace TimingShow.UMM
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
             PendingUpdate.Apply(modEntry);
-            StartupIntegrityReport integrity = StartupIntegrity.Check(modEntry.Path, null, false, StartupIntegrity.ResolveLoaderFileName(modEntry.Path, "TimingShow.Loader.UMM.dll"), Path.Combine(modEntry.Path, "Settings.json"));
+            StartupIntegrityReport integrity = StartupIntegrity.Check(modEntry.Path, modEntry.Path, null, false, StartupIntegrity.ResolveLoaderFileName(modEntry.Path, "TimingShow.Loader.UMM.dll"), Path.Combine(modEntry.Path, "Settings.json"));
             if (integrity.NeedsRepair)
             {
                 modEntry.Logger.Warning("[Integrity] TimingShow needs a repair: " + integrity.Summary);

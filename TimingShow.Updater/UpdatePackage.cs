@@ -18,17 +18,16 @@ namespace TimingShow.Update
         private const string InfoFileName = "Info.json";
         private const string LanguageFileName = "lang.json";
         private const string MelonPackageDirectory = "Mods/";
+        private const string MelonCoreDirectory = "UserLibs/TimingShow/";
+        private const string MelonUserLibsDirectory = "UserLibs/";
+        private const string StagingModDirectory = "mod";
+        private const string StagingCoreDirectory = "core";
 
         private static readonly string[] UmmRequiredFiles = { CoreAssemblyName, UmmLoaderAssemblyName, InfoFileName, LanguageFileName };
-        private static readonly string[] MelonRequiredFiles = { CoreAssemblyName, MelonLoaderAssemblyName, LanguageFileName };
+        private static readonly string[] MelonCoreRequiredFiles = { CoreAssemblyName, LanguageFileName };
 
         private static readonly string[] UmmExcludedFiles = { MelonLoaderAssemblyName, BootstrapAssemblyName };
         private static readonly string[] MelonExcludedFiles = { UmmLoaderAssemblyName, BootstrapAssemblyName, InfoFileName };
-
-        public static string[] GetRequiredFiles(UpdateTarget target)
-        {
-            return target == UpdateTarget.Melon ? MelonRequiredFiles : UmmRequiredFiles;
-        }
 
         public static bool IsApplicableFile(string relative, UpdateTarget target)
         {
@@ -46,9 +45,12 @@ namespace TimingShow.Update
         public static void Extract(string packagePath, string stagingDirectory, UpdateTarget target)
         {
             string root = PendingUpdateApplier.NormalizeDirectory(stagingDirectory);
-            string prefix = root + Path.DirectorySeparatorChar;
             if (Directory.Exists(root)) Directory.Delete(root, true);
             Directory.CreateDirectory(root);
+
+            string modStaging = Path.Combine(root, StagingModDirectory);
+            string coreStaging = Path.Combine(root, StagingCoreDirectory);
+            Directory.CreateDirectory(modStaging);
 
             using (FileStream stream = File.OpenRead(packagePath))
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -58,48 +60,53 @@ namespace TimingShow.Update
                     string relative = entry.FullName.Replace('\\', '/');
                     if (relative.Length == 0 || relative.EndsWith("/", StringComparison.Ordinal)) continue;
 
-                    if (target == UpdateTarget.Melon)
+                    if (target != UpdateTarget.Melon)
                     {
-                        if (!relative.StartsWith(MelonPackageDirectory, StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        relative = relative.Substring(MelonPackageDirectory.Length);
+                        WriteEntry(entry, modStaging, relative);
+                        continue;
                     }
 
-                    string destination = Path.GetFullPath(Path.Combine(root, relative));
-                    if (!destination.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Package entry escapes the staging directory: " + relative);
-
-                    string parent = Path.GetDirectoryName(destination);
-                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-                    using (Stream input = entry.Open())
-                    using (FileStream output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+                    if (relative.StartsWith(MelonPackageDirectory, StringComparison.OrdinalIgnoreCase))
                     {
-                        input.CopyTo(output);
+                        WriteEntry(entry, modStaging, relative.Substring(MelonPackageDirectory.Length));
+                        continue;
                     }
+
+                    if (relative.StartsWith(MelonCoreDirectory, StringComparison.OrdinalIgnoreCase))
+                    {
+                        WriteEntry(entry, coreStaging, relative.Substring(MelonCoreDirectory.Length));
+                        continue;
+                    }
+
+                    if (relative.StartsWith(MelonUserLibsDirectory, StringComparison.OrdinalIgnoreCase))
+                        WriteEntry(entry, coreStaging, relative.Substring(MelonUserLibsDirectory.Length));
                 }
             }
         }
 
-        public static void Verify(string stagingDirectory, string modPath, UpdateRelease release, UpdateTarget target)
+        public static void Verify(string stagingDirectory, string loaderPath, string corePath, UpdateRelease release, UpdateTarget target)
         {
-            foreach (string required in GetRequiredFiles(target))
-            {
-                string path = Path.Combine(stagingDirectory, required);
-                if (!File.Exists(path) || new FileInfo(path).Length == 0)
-                    throw new InvalidDataException("Update package is missing " + required + ".");
-            }
-
-            AssertAssembly(Path.Combine(stagingDirectory, CoreAssemblyName), null);
-            JObject.Parse(File.ReadAllText(Path.Combine(stagingDirectory, LanguageFileName), Encoding.UTF8));
+            string modStaging = Path.Combine(stagingDirectory, StagingModDirectory);
+            string coreStaging = string.IsNullOrEmpty(corePath) ? modStaging : Path.Combine(stagingDirectory, StagingCoreDirectory);
 
             if (target == UpdateTarget.Melon)
             {
-                AssertAssembly(Path.Combine(stagingDirectory, MelonLoaderAssemblyName), null);
+                foreach (string required in MelonCoreRequiredFiles) RequireStagedFile(coreStaging, required);
+                RequireStagedFile(modStaging, MelonLoaderAssemblyName);
+
+                AssertAssembly(Path.Combine(coreStaging, CoreAssemblyName), null);
+                JObject.Parse(File.ReadAllText(Path.Combine(coreStaging, LanguageFileName), Encoding.UTF8));
+                AssertAssembly(Path.Combine(modStaging, MelonLoaderAssemblyName), null);
                 return;
             }
 
-            JObject packaged = JObject.Parse(File.ReadAllText(Path.Combine(stagingDirectory, InfoFileName), Encoding.UTF8));
-            JObject installed = JObject.Parse(File.ReadAllText(Path.Combine(modPath, InfoFileName), Encoding.UTF8));
+            foreach (string required in UmmRequiredFiles) RequireStagedFile(modStaging, required);
+
+            AssertAssembly(Path.Combine(modStaging, CoreAssemblyName), null);
+            JObject.Parse(File.ReadAllText(Path.Combine(modStaging, LanguageFileName), Encoding.UTF8));
+
+            JObject packaged = JObject.Parse(File.ReadAllText(Path.Combine(modStaging, InfoFileName), Encoding.UTF8));
+            JObject installed = JObject.Parse(File.ReadAllText(Path.Combine(loaderPath, InfoFileName), Encoding.UTF8));
 
             if (!VersionsMatch((string)packaged["Version"], release.Version))
                 throw new InvalidDataException("Package version " + (string)packaged["Version"] + " does not match release " + release.Version + ".");
@@ -110,27 +117,18 @@ namespace TimingShow.Update
             if ((string)packaged["AssemblyName"] != (string)installed["AssemblyName"])
                 throw new InvalidDataException("Package loader assembly does not match the installed mod.");
 
-            AssertAssembly(Path.Combine(stagingDirectory, UmmLoaderAssemblyName), (string)packaged["AssemblyName"]);
+            AssertAssembly(Path.Combine(modStaging, UmmLoaderAssemblyName), (string)packaged["AssemblyName"]);
         }
 
-        public static void WritePending(string updateRoot, string stagingDirectory, string modPath, UpdateRelease release, string fromVersion, UpdateTarget target)
+        public static void WritePending(string updateRoot, string stagingDirectory, string loaderPath, string corePath, UpdateRelease release, string fromVersion, UpdateTarget target)
         {
             string root = PendingUpdateApplier.NormalizeDirectory(stagingDirectory);
             List<PendingFileEntry> files = new List<PendingFileEntry>();
-            foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
-            {
-                string relative = file.Substring(root.Length).TrimStart('\\', '/').Replace('\\', '/');
-                if (!IsApplicableFile(relative, target)) continue;
-                files.Add(new PendingFileEntry
-                {
-                    RelativePath = relative,
-                    Size = new FileInfo(file).Length,
-                    Sha256 = PendingUpdateFile.ComputeHash(file)
-                });
-            }
+            CollectFiles(Path.Combine(root, StagingModDirectory), "mod", files, target);
+            if (target == UpdateTarget.Melon) CollectFiles(Path.Combine(root, StagingCoreDirectory), "core", files, target);
 
             if (files.Count == 0) throw new InvalidDataException("The update package contains no files to install.");
-            files.Sort((left, right) => string.CompareOrdinal(left.RelativePath, right.RelativePath));
+            files.Sort((left, right) => string.CompareOrdinal(left.Root + "/" + left.RelativePath, right.Root + "/" + right.RelativePath));
 
             PendingUpdatePlan plan = new PendingUpdatePlan
             {
@@ -139,7 +137,8 @@ namespace TimingShow.Update
                 Version = release.Version,
                 FromVersion = fromVersion ?? string.Empty,
                 Target = target == UpdateTarget.Melon ? "Melon" : "Umm",
-                ModPath = PendingUpdateApplier.NormalizeDirectory(modPath),
+                ModPath = PendingUpdateApplier.NormalizeDirectory(loaderPath),
+                CorePath = target == UpdateTarget.Melon ? PendingUpdateApplier.NormalizeDirectory(corePath) : null,
                 Created = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
                 Files = files
             };
@@ -187,6 +186,50 @@ namespace TimingShow.Update
             {
                 return false;
             }
+        }
+
+        private static void CollectFiles(string rootDirectory, string root, List<PendingFileEntry> files, UpdateTarget target)
+        {
+            if (!Directory.Exists(rootDirectory)) return;
+
+            string prefix = Path.GetFullPath(rootDirectory);
+            if (!prefix.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)) prefix += Path.DirectorySeparatorChar;
+            foreach (string file in Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(prefix.Length).Replace('\\', '/');
+                if (!IsApplicableFile(relative, target)) continue;
+                files.Add(new PendingFileEntry
+                {
+                    Root = root,
+                    RelativePath = relative,
+                    Size = new FileInfo(file).Length,
+                    Sha256 = PendingUpdateFile.ComputeHash(file)
+                });
+            }
+        }
+
+        private static void WriteEntry(ZipArchiveEntry entry, string rootDirectory, string relative)
+        {
+            string root = Path.GetFullPath(rootDirectory);
+            if (!root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)) root += Path.DirectorySeparatorChar;
+            string destination = Path.GetFullPath(Path.Combine(root, relative));
+            if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Package entry escapes the staging directory: " + relative);
+
+            string parent = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            using (Stream input = entry.Open())
+            using (FileStream output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                input.CopyTo(output);
+            }
+        }
+
+        private static void RequireStagedFile(string directory, string fileName)
+        {
+            string path = Path.Combine(directory, fileName);
+            if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                throw new InvalidDataException("Update package is missing " + fileName + ".");
         }
 
         private static void Log(string message)

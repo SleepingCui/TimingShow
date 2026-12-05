@@ -37,6 +37,7 @@ namespace TimingShow.UMM
             string repository = string.IsNullOrEmpty(modEntry.Info.Repository) ? RepairInstaller.DefaultRepositoryUrl : modEntry.Info.Repository;
             _installer = new RepairInstaller(
                 modEntry.Path,
+                modEntry.Path,
                 null,
                 false,
                 "TimingShow",

@@ -9,6 +9,8 @@ namespace TimingShow.Update
 {
     internal sealed class PendingFileEntry
     {
+        public string Root { get; set; }
+
         public string RelativePath { get; set; }
 
         public long Size { get; set; }
@@ -30,6 +32,8 @@ namespace TimingShow.Update
 
         public string ModPath { get; set; }
 
+        public string CorePath { get; set; }
+
         public string Created { get; set; }
 
         public List<PendingFileEntry> Files { get; set; }
@@ -37,12 +41,14 @@ namespace TimingShow.Update
 
     internal static class PendingUpdateFile
     {
-        public const int SchemaVersion = 2;
+        public const int SchemaVersion = 3;
         public const string FileName = "pending.json";
 
         private const string TemporarySuffix = ".tmp";
         private const string UmmTargetValue = "Umm";
         private const string MelonTargetValue = "Melon";
+        private const string ModRootValue = "mod";
+        private const string CoreRootValue = "core";
 
         public static string GetPath(string updateRoot)
         {
@@ -138,6 +144,11 @@ namespace TimingShow.Update
                 error = "The pending update has no usable install path: " + (plan.ModPath ?? "(none)") + ".";
                 return false;
             }
+            if (!string.IsNullOrEmpty(plan.CorePath) && !Path.IsPathRooted(plan.CorePath))
+            {
+                error = "The pending update has no usable core path: " + plan.CorePath + ".";
+                return false;
+            }
             if (plan.Files == null || plan.Files.Count == 0)
             {
                 error = "The pending update lists no files.";
@@ -159,17 +170,29 @@ namespace TimingShow.Update
                     error = "The pending update lists an unsafe path: " + (entry.RelativePath ?? "(none)") + ".";
                     return false;
                 }
+                string root = NormalizeRoot(entry.Root);
+                if (root == null)
+                {
+                    error = "The pending update targets an unknown install root: " + (entry.Root ?? "(none)") + ".";
+                    return false;
+                }
+                if (root == CoreRootValue && string.IsNullOrEmpty(plan.CorePath))
+                {
+                    error = "The pending update installs " + relative + " into the core directory without a core path.";
+                    return false;
+                }
                 if (entry.Size < 0 || !IsSha256(entry.Sha256))
                 {
                     error = "The pending update has no valid size or hash for " + relative + ".";
                     return false;
                 }
-                if (!seen.Add(relative))
+                if (!seen.Add(root + "/" + relative))
                 {
                     error = "The pending update lists " + relative + " twice.";
                     return false;
                 }
 
+                entry.Root = root;
                 entry.RelativePath = relative;
             }
 
@@ -207,12 +230,13 @@ namespace TimingShow.Update
             builder.Append("  \"from\": \"").Append(Escape(plan.FromVersion)).Append("\",\n");
             builder.Append("  \"target\": \"").Append(Escape(plan.Target)).Append("\",\n");
             builder.Append("  \"mod\": \"").Append(Escape(plan.ModPath)).Append("\",\n");
+            if (!string.IsNullOrEmpty(plan.CorePath)) builder.Append("  \"core\": \"").Append(Escape(plan.CorePath)).Append("\",\n");
             builder.Append("  \"created\": \"").Append(Escape(plan.Created)).Append("\",\n");
             builder.Append("  \"files\": [\n");
             for (int i = 0; i < plan.Files.Count; i++)
             {
                 PendingFileEntry entry = plan.Files[i];
-                builder.Append("    { \"path\": \"").Append(Escape(entry.RelativePath)).Append("\", \"size\": ")
+                builder.Append("    { \"root\": \"").Append(Escape(entry.Root)).Append("\", \"path\": \"").Append(Escape(entry.RelativePath)).Append("\", \"size\": ")
                     .Append(entry.Size.ToString(CultureInfo.InvariantCulture))
                     .Append(", \"sha256\": \"").Append(Escape(entry.Sha256)).Append("\" }");
                 if (i < plan.Files.Count - 1) builder.Append(',');
@@ -231,6 +255,7 @@ namespace TimingShow.Update
             plan.FromVersion = ReadString(root, "from");
             plan.Target = ReadString(root, "target");
             plan.ModPath = ReadString(root, "mod");
+            plan.CorePath = ReadString(root, "core");
             plan.Created = ReadString(root, "created");
             plan.Files = ParseFiles(root);
             return plan;
@@ -256,6 +281,7 @@ namespace TimingShow.Update
         private static PendingFileEntry ParseFile(Dictionary<string, object> values)
         {
             PendingFileEntry entry = new PendingFileEntry();
+            entry.Root = ReadString(values, "root");
             entry.RelativePath = ReadString(values, "path");
             entry.Size = ReadLong(values, "size");
             entry.Sha256 = ReadString(values, "sha256");
@@ -335,6 +361,14 @@ namespace TimingShow.Update
                 builder.Append(segment);
             }
             return builder.Length == 0 ? null : builder.ToString();
+        }
+
+        private static string NormalizeRoot(string root)
+        {
+            if (string.IsNullOrEmpty(root)) return ModRootValue;
+            if (string.Equals(root, ModRootValue, StringComparison.OrdinalIgnoreCase)) return ModRootValue;
+            if (string.Equals(root, CoreRootValue, StringComparison.OrdinalIgnoreCase)) return CoreRootValue;
+            return null;
         }
 
         private static bool IsKnownTarget(string target)

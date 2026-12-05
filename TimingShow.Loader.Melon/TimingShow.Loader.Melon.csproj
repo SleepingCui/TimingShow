@@ -87,6 +87,7 @@
     <Compile Include="MelonEntry.SettingsWindow.cs" />
     <Compile Include="MelonCoreSetup.cs" />
     <Compile Include="MelonHotkeys.cs" />
+    <Compile Include="MelonPaths.cs" />
     <Compile Include="RepairPage.cs" />
     <Compile Include="UiNoticePage.cs" />
     <Compile Include="..\TimingShow.Loader.Shared\RepairInstaller.cs">

@@ -9,6 +9,7 @@ namespace TimingShow
         public static void Initialize(string modPath, IModLogger logger)
         {
             ModContext.ModPath = modPath;
+            ModContext.LoaderPath = modPath;
             ModContext.DataPath = modPath;
             ModContext.Logger = logger;
             Patches.PlayStatePatches.RegisterSceneHook();

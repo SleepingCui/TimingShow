@@ -34,6 +34,7 @@ namespace TimingShow.Ui
 
             _lastError = string.Empty;
             _installer = new RepairInstaller(
+                string.IsNullOrEmpty(ModContext.LoaderPath) ? ModContext.ModPath : ModContext.LoaderPath,
                 ModContext.ModPath,
                 null,
                 ModContext.IsMelon,

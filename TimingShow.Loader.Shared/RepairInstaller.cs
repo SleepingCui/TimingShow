@@ -40,12 +40,19 @@ namespace TimingShow.Bootstrap
         private const int DownloadTimeoutMs = 60000;
         private const string MelonModsPrefix = "Mods/";
         private const string MelonPluginsPrefix = "Plugins/";
+        private const string MelonCorePrefix = "UserLibs/TimingShow/";
+        private const string MelonUserLibsPrefix = "UserLibs/";
         private const string PluginStagingDirectoryName = "plugins-emergency";
+        private const string StagingModDirectoryName = "mod";
+        private const string StagingCoreDirectoryName = "core";
+
+        private static readonly string[] CoreFileNames = { CoreFileName, UiFileName, "TimingShow.Updater.dll", LanguageFileName };
 
         private static readonly string[] TrustedHosts = { "github.com", "githubusercontent.com" };
 
         private readonly object _sync = new object();
         private readonly string _modPath;
+        private readonly string _corePath;
         private readonly string _pluginsPath;
         private readonly string _updateRoot;
         private readonly string _releaseId;
@@ -71,14 +78,20 @@ namespace TimingShow.Bootstrap
         private bool _loaderChanged;
 
         public RepairInstaller(string modPath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, Action<string> log, Action<string> error)
-            : this(modPath, pluginsPath, melonLayout, releaseId, repositoryUrl, settingsPath, updateRoot, loaderFileName, null, log, error)
+            : this(modPath, null, pluginsPath, melonLayout, releaseId, repositoryUrl, settingsPath, updateRoot, loaderFileName, null, log, error)
         {
         }
 
-        public RepairInstaller(string modPath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, string onlyFile, Action<string> log, Action<string> error)
+        public RepairInstaller(string modPath, string corePath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, Action<string> log, Action<string> error)
+            : this(modPath, corePath, pluginsPath, melonLayout, releaseId, repositoryUrl, settingsPath, updateRoot, loaderFileName, null, log, error)
+        {
+        }
+
+        public RepairInstaller(string modPath, string corePath, string pluginsPath, bool melonLayout, string releaseId, string repositoryUrl, string settingsPath, string updateRoot, string loaderFileName, string onlyFile, Action<string> log, Action<string> error)
         {
             _onlyFile = string.IsNullOrEmpty(onlyFile) ? null : onlyFile.Trim();
             _modPath = PendingUpdateApplier.NormalizeDirectory(modPath);
+            _corePath = string.IsNullOrEmpty(corePath) ? _modPath : PendingUpdateApplier.NormalizeDirectory(corePath);
             _pluginsPath = string.IsNullOrEmpty(pluginsPath) ? null : PendingUpdateApplier.NormalizeDirectory(pluginsPath);
             _melonLayout = melonLayout;
             _releaseId = releaseId;
@@ -387,7 +400,9 @@ namespace TimingShow.Bootstrap
         {
             DeleteDirectory(stagingDirectory);
             DeleteDirectory(pluginStagingDirectory);
-            Directory.CreateDirectory(stagingDirectory);
+            string modStaging = Path.Combine(stagingDirectory, StagingModDirectoryName);
+            string coreStaging = Path.Combine(stagingDirectory, StagingCoreDirectoryName);
+            Directory.CreateDirectory(modStaging);
 
             using (FileStream stream = File.OpenRead(zipPath))
             using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -406,33 +421,77 @@ namespace TimingShow.Bootstrap
                     if (string.IsNullOrEmpty(entry.Name)) continue;
                     entries.Add(entry);
                     string relative = entry.FullName.Replace('\\', '/');
-                    if (relative.StartsWith(MelonModsPrefix, StringComparison.OrdinalIgnoreCase) || relative.StartsWith(MelonPluginsPrefix, StringComparison.OrdinalIgnoreCase)) hasLoaderLayout = true;
+                    if (IsModsEntry(relative) || IsPluginsEntry(relative) || IsMelonCoreEntry(relative)) hasLoaderLayout = true;
                     else hasRootFiles = true;
                 }
 
                 foreach (ZipArchiveEntry entry in entries)
                 {
                     string relative = entry.FullName.Replace('\\', '/');
-                    bool inMods = relative.StartsWith(MelonModsPrefix, StringComparison.OrdinalIgnoreCase);
-                    bool inPlugins = relative.StartsWith(MelonPluginsPrefix, StringComparison.OrdinalIgnoreCase);
-                    if (_melonLayout && !hasLoaderLayout)
+                    if (!_melonLayout)
                     {
-                        if (!inMods && !inPlugins) ExtractEntry(entry, SafeCombine(stagingDirectory, relative));
+                        if (!hasRootFiles)
+                        {
+                            if (IsModsEntry(relative)) ExtractEntry(entry, SafeCombine(modStaging, relative.Substring(MelonModsPrefix.Length)));
+                        }
+                        else if (!IsModsEntry(relative) && !IsPluginsEntry(relative) && !IsMelonCoreEntry(relative))
+                        {
+                            ExtractEntry(entry, SafeCombine(modStaging, relative));
+                        }
+                        continue;
                     }
-                    else if (_melonLayout)
+
+                    if (!hasLoaderLayout)
                     {
-                        if (inMods) ExtractEntry(entry, SafeCombine(stagingDirectory, relative.Substring(MelonModsPrefix.Length)));
-                        else if (inPlugins) ExtractEntry(entry, SafeCombine(pluginStagingDirectory, relative.Substring(MelonPluginsPrefix.Length)));
+                        bool loader = string.Equals(Path.GetFileName(relative), _loaderFileName, StringComparison.OrdinalIgnoreCase);
+                        ExtractEntry(entry, SafeCombine(loader ? modStaging : coreStaging, relative));
+                        continue;
                     }
-                    else if (!hasRootFiles)
-                    {
-                        if (inMods) ExtractEntry(entry, SafeCombine(stagingDirectory, relative.Substring(MelonModsPrefix.Length)));
-                    }
-                    else if (!inMods && !inPlugins)
-                    {
-                        ExtractEntry(entry, SafeCombine(stagingDirectory, relative));
-                    }
+
+                    if (IsPluginsEntry(relative)) ExtractEntry(entry, SafeCombine(pluginStagingDirectory, relative.Substring(MelonPluginsPrefix.Length)));
+                    else if (IsMelonCoreEntry(relative)) ExtractEntry(entry, SafeCombine(coreStaging, StripMelonCorePrefix(relative)));
+                    else if (IsModsEntry(relative)) ExtractEntry(entry, SafeCombine(modStaging, relative.Substring(MelonModsPrefix.Length)));
                 }
+            }
+
+            if (_melonLayout) RelocateLegacyCoreFiles(modStaging, coreStaging);
+        }
+
+        private static bool IsModsEntry(string relative)
+        {
+            return relative.StartsWith(MelonModsPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsPluginsEntry(string relative)
+        {
+            return relative.StartsWith(MelonPluginsPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsMelonCoreEntry(string relative)
+        {
+            return relative.StartsWith(MelonCorePrefix, StringComparison.OrdinalIgnoreCase)
+                || relative.StartsWith(MelonUserLibsPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string StripMelonCorePrefix(string relative)
+        {
+            if (relative.StartsWith(MelonCorePrefix, StringComparison.OrdinalIgnoreCase)) return relative.Substring(MelonCorePrefix.Length);
+            return relative.Substring(MelonUserLibsPrefix.Length);
+        }
+
+        private static void RelocateLegacyCoreFiles(string modStaging, string coreStaging)
+        {
+            if (File.Exists(Path.Combine(coreStaging, CoreFileName)) || !File.Exists(Path.Combine(modStaging, CoreFileName))) return;
+
+            foreach (string fileName in CoreFileNames)
+            {
+                string source = Path.Combine(modStaging, fileName);
+                if (!File.Exists(source)) continue;
+
+                Directory.CreateDirectory(coreStaging);
+                string target = Path.Combine(coreStaging, fileName);
+                if (File.Exists(target)) File.Delete(target);
+                File.Move(source, target);
             }
         }
 
@@ -457,15 +516,17 @@ namespace TimingShow.Bootstrap
                 return;
             }
 
-            string core = Path.Combine(staging, CoreFileName);
+            string coreDirectory = Path.Combine(staging, _melonLayout ? StagingCoreDirectoryName : StagingModDirectoryName);
+            string core = Path.Combine(coreDirectory, CoreFileName);
             if (!File.Exists(core)) throw new InvalidDataException("The package does not contain " + CoreFileName + ".");
             AssemblyName coreName = AssemblyName.GetAssemblyName(core);
             if (!string.Equals(coreName.Name, "TimingShow", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The package contains an unexpected core assembly.");
 
-            string language = Path.Combine(staging, LanguageFileName);
+            string language = Path.Combine(coreDirectory, LanguageFileName);
             if (!File.Exists(language) || new FileInfo(language).Length == 0) throw new InvalidDataException("The package does not contain " + LanguageFileName + ".");
 
-            string loader = Path.Combine(staging, _loaderFileName);
+            string modDirectory = Path.Combine(staging, StagingModDirectoryName);
+            string loader = Path.Combine(modDirectory, _loaderFileName);
             if (!File.Exists(loader)) throw new InvalidDataException("The package does not contain " + _loaderFileName + ".");
             AssemblyName loaderName = AssemblyName.GetAssemblyName(loader);
             if (!string.Equals(loaderName.Name, Path.GetFileNameWithoutExtension(_loaderFileName), StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The package contains an unexpected loader assembly.");
@@ -486,19 +547,21 @@ namespace TimingShow.Bootstrap
         {
             if (_onlyFile != null)
             {
-                string target = Path.Combine(_modPath, _onlyFile);
-        Directory.CreateDirectory(Path.GetDirectoryName(target));
-        ReplaceLoadedFile(Path.Combine(staging, _onlyFile), target);
-                _log(_onlyFile + " installed into " + _modPath + ".");
+                string target = Path.Combine(_corePath, _onlyFile);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                ReplaceLoadedFile(Path.Combine(staging, _onlyFile), target);
+                _log(_onlyFile + " installed into " + _corePath + ".");
                 return;
             }
 
-            string stagedLoader = Path.Combine(staging, _loaderFileName);
+            string modStaging = Path.Combine(staging, StagingModDirectoryName);
+            string coreStaging = Path.Combine(staging, StagingCoreDirectoryName);
+            string stagedLoader = Path.Combine(modStaging, _loaderFileName);
             string stagedHash = PendingUpdateFile.ComputeHash(stagedLoader);
             bool canLoadNow = _runningLoaderHash.Length > 0
                 ? string.Equals(stagedHash, _runningLoaderHash, StringComparison.OrdinalIgnoreCase)
                 : FilesEqual(stagedLoader, _runningLoaderPath);
-            
+
             if (!canLoadNow)
             {
                 _log("Loader changed. Restart required.");
@@ -508,20 +571,9 @@ namespace TimingShow.Bootstrap
             lock (_sync) _loaderChanged = !canLoadNow;
             if (canLoadNow) _log("Loader unchanged. No restart required.");
 
-            string stagingRoot = Path.GetFullPath(staging);
-            if (!stagingRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)) stagingRoot += Path.DirectorySeparatorChar;
-
             List<PendingFileEntry> files = new List<PendingFileEntry>();
-            foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
-            {
-                string relative = file.Substring(stagingRoot.Length).Replace('\\', '/');
-                if (string.Equals(relative, _loaderFileName, StringComparison.OrdinalIgnoreCase)) continue;
-                PendingFileEntry entry = new PendingFileEntry();
-                entry.RelativePath = relative;
-                entry.Size = new FileInfo(file).Length;
-                entry.Sha256 = PendingUpdateFile.ComputeHash(file);
-                files.Add(entry);
-            }
+            CollectStagingFiles(modStaging, StagingModDirectoryName, files, _loaderFileName);
+            CollectStagingFiles(coreStaging, StagingCoreDirectoryName, files, null);
 
             if (files.Count == 0) throw new InvalidDataException("The downloaded package contains no installable files.");
 
@@ -532,6 +584,7 @@ namespace TimingShow.Bootstrap
             plan.FromVersion = string.Empty;
             plan.Target = _melonLayout ? "Melon" : "Umm";
             plan.ModPath = _modPath;
+            plan.CorePath = string.Equals(_corePath, _modPath, StringComparison.OrdinalIgnoreCase) ? null : _corePath;
             plan.Created = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             plan.Files = files;
             PendingUpdateFile.Write(_updateRoot, plan);
@@ -548,6 +601,26 @@ namespace TimingShow.Bootstrap
             }
 
             InstallPlugins(pluginStaging);
+        }
+
+        private static void CollectStagingFiles(string rootDirectory, string root, List<PendingFileEntry> files, string skipFileName)
+        {
+            if (!Directory.Exists(rootDirectory)) return;
+
+            string prefix = Path.GetFullPath(rootDirectory);
+            if (!prefix.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)) prefix += Path.DirectorySeparatorChar;
+            foreach (string file in Directory.GetFiles(rootDirectory, "*", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(prefix.Length).Replace('\\', '/');
+                if (skipFileName != null && string.Equals(relative, skipFileName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                PendingFileEntry entry = new PendingFileEntry();
+                entry.Root = root;
+                entry.RelativePath = relative;
+                entry.Size = new FileInfo(file).Length;
+                entry.Sha256 = PendingUpdateFile.ComputeHash(file);
+                files.Add(entry);
+            }
         }
 
         private void InstallPlugins(string pluginStaging)

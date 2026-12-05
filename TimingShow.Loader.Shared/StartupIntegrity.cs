@@ -35,25 +35,26 @@ namespace TimingShow.Bootstrap
         private const string UpdaterAssemblyName = "TimingShow.Updater";
         private const string BootstrapAssemblyName = "TimingShow.UpdateBootstrap";
 
-        public static StartupIntegrityReport Check(string modPath, string pluginsPath, bool melonLayout, string loaderFileName, string settingsPath)
+        public static StartupIntegrityReport Check(string modPath, string corePath, string pluginsPath, bool melonLayout, string loaderFileName, string settingsPath)
         {
+            string coreDirectory = string.IsNullOrEmpty(corePath) ? modPath : corePath;
             StartupIntegrityReport report = new StartupIntegrityReport();
             report.Enabled = IsEnabled(settingsPath);
             if (report.Enabled)
             {
-                string coreProblem = CheckAssembly(Path.Combine(modPath, RepairInstaller.CoreFileName), CoreAssemblyName);
+                string coreProblem = CheckAssembly(Path.Combine(coreDirectory, RepairInstaller.CoreFileName), CoreAssemblyName);
                 report.CoreUsable = coreProblem == null;
                 Add(report, coreProblem);
-                Add(report, CheckAssembly(Path.Combine(modPath, UpdaterFileName), UpdaterAssemblyName));
+                Add(report, CheckAssembly(Path.Combine(coreDirectory, UpdaterFileName), UpdaterAssemblyName));
                 Add(report, CheckAssembly(Path.Combine(modPath, loaderFileName), Path.GetFileNameWithoutExtension(loaderFileName)));
-                Add(report, CheckLanguage(modPath));
+                Add(report, CheckLanguage(coreDirectory));
                 if (melonLayout)
                 {
                     if (!string.IsNullOrEmpty(pluginsPath)) Add(report, CheckAssembly(Path.Combine(pluginsPath, BootstrapFileName), BootstrapAssemblyName));
                 }
                 else
                 {
-                    Add(report, CheckInfo(modPath));
+                    Add(report, CheckInfo(coreDirectory));
                 }
             }
 

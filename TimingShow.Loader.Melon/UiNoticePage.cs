@@ -18,6 +18,7 @@ namespace TimingShow.Melon
 
         private readonly string _baseDisplayName;
         private readonly string _modPath;
+        private readonly string _corePath;
         private readonly string _pluginsDirectory;
         private readonly string _settingsPath;
         private readonly string _updateRoot;
@@ -28,10 +29,11 @@ namespace TimingShow.Melon
         private Rect _windowRect = new Rect(120f, 100f, WindowWidth, WindowHeight);
         private GUIStyle _detailStyle;
 
-        public UiNoticePage(string modPath, string userDataDirectory, string pluginsDirectory, string displayName)
+        public UiNoticePage(string modPath, string corePath, string userDataDirectory, string pluginsDirectory, string displayName)
         {
             _baseDisplayName = string.IsNullOrEmpty(displayName) ? "TimingShow" : displayName;
             _modPath = modPath;
+            _corePath = corePath;
             _pluginsDirectory = pluginsDirectory;
             _settingsPath = Path.Combine(userDataDirectory, "TimingShow", SettingsFileName);
             _updateRoot = Path.Combine(userDataDirectory, "TimingShow", "Update");
@@ -56,6 +58,7 @@ namespace TimingShow.Melon
 
                 _installer = new RepairInstaller(
                     _modPath,
+                    _corePath,
                     _pluginsDirectory,
                     true,
                     ReleaseId,

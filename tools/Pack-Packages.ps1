@@ -30,10 +30,10 @@ New-Package 'TimingShow.UMM.zip' @(
 )
 
 New-Package 'TimingShow.Melon.zip' @(
-    @{ Name = 'Mods/TimingShow.dll'; Source = "$core\TimingShow.dll" },
-    @{ Name = 'Mods/TimingShow.UI.dll'; Source = $ui },
-    @{ Name = 'Mods/TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
     @{ Name = 'Mods/TimingShow.Loader.Melon.dll'; Source = 'TimingShow.Loader.Melon\bin\Release\TimingShow.Loader.Melon.dll' },
-    @{ Name = 'Mods/lang.json'; Source = "$core\lang.json" },
+    @{ Name = 'UserLibs/TimingShow/TimingShow.dll'; Source = "$core\TimingShow.dll" },
+    @{ Name = 'UserLibs/TimingShow/TimingShow.UI.dll'; Source = $ui },
+    @{ Name = 'UserLibs/TimingShow/TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
+    @{ Name = 'UserLibs/TimingShow/lang.json'; Source = "$core\lang.json" },
     @{ Name = 'Plugins/TimingShow.UpdateBootstrap.dll'; Source = 'TimingShow.UpdateBootstrap\bin\Release\TimingShow.UpdateBootstrap.dll' }
 )

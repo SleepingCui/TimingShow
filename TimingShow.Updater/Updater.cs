@@ -371,6 +371,7 @@ namespace TimingShow.Update
         {
             UpdateRelease release;
             string modPath;
+            string loaderPath;
             string updateRoot;
             UpdateTarget target;
             Version current;
@@ -378,6 +379,7 @@ namespace TimingShow.Update
             {
                 release = _release;
                 modPath = _modPath;
+                loaderPath = string.IsNullOrEmpty(ModContext.LoaderPath) ? modPath : ModContext.LoaderPath;
                 updateRoot = _updateRoot;
                 target = _target;
                 current = _currentVersion;
@@ -404,11 +406,11 @@ namespace TimingShow.Update
                 SetState(UpdateState.Verifying);
                 UpdatePackage.Extract(zipPath, stagingDirectory, target);
                 Trace("Package extracted.");
-                UpdatePackage.Verify(stagingDirectory, modPath, release, target);
+                UpdatePackage.Verify(stagingDirectory, loaderPath, modPath, release, target);
                 Trace("Package verified.");
-                UpdatePackage.WritePending(updateRoot, stagingDirectory, modPath, release, current.ToString(), target);
+                UpdatePackage.WritePending(updateRoot, stagingDirectory, loaderPath, modPath, release, current.ToString(), target);
 
-                bool applied = UpdatePackage.ApplyStaged(updateRoot, modPath);
+                bool applied = UpdatePackage.ApplyStaged(updateRoot, loaderPath);
                 if (applied)
                 {
                     Trace("Package applied.");

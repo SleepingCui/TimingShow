@@ -48,7 +48,7 @@ namespace TimingShow.Melon
         private Vector2 _detailsScroll;
         private GUIStyle _detailStyle;
 
-        public RepairPage(string modPath, string userDataDirectory, string pluginsDirectory, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure)
+        public RepairPage(string modPath, string corePath, string userDataDirectory, string pluginsDirectory, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure)
         {
             _integrity = integrity;
             _configKey = ReadConfigKey(modPath, userDataDirectory);
@@ -57,6 +57,7 @@ namespace TimingShow.Melon
             string updateRoot = Path.Combine(userDataDirectory, "TimingShow", "Update");
             _installer = new RepairInstaller(
                 modPath,
+                corePath,
                 pluginsDirectory,
                 true,
                 ReleaseId,

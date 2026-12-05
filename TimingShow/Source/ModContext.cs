@@ -33,6 +33,7 @@ namespace TimingShow
     {
         public static IModLogger Logger;
         public static string ModPath;
+        public static string LoaderPath;
         public static string DataPath;
         public static Harmony HarmonyInstance;
         public static bool IsEnabled;

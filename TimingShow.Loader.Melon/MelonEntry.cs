@@ -13,8 +13,11 @@ namespace TimingShow.Melon
     public partial class MelonEntry : MelonMod
     {
         private string _modPath;
+        private string _corePath;
         private bool _coreReady;
         private bool _coreLoadAttempted;
+        private Assembly _coreAssembly;
+        private ResolveEventHandler _coreResolver;
         private bool _crashWatcherInstalled;
         private string _crashDetails;
         private RepairPage _repair;
@@ -23,14 +26,16 @@ namespace TimingShow.Melon
         public override void OnInitializeMelon()
         {
             _modPath = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            StartupIntegrityReport integrity = StartupIntegrity.Check(_modPath, MelonEnvironment.PluginsDirectory, true, StartupIntegrity.ResolveLoaderFileName(_modPath, "TimingShow.Loader.Melon.dll"), Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow", "Settings.json"));
+            _corePath = MelonPaths.CoreDirectory;
+            MelonPaths.MigrateLegacyCore(_modPath);
+            StartupIntegrityReport integrity = StartupIntegrity.Check(_modPath, _corePath, MelonEnvironment.PluginsDirectory, true, StartupIntegrity.ResolveLoaderFileName(_modPath, "TimingShow.Loader.Melon.dll"), Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow", "Settings.json"));
             if (integrity.NeedsRepair)
             {
                 BeginRepair("TimingShow needs a repair (" + integrity.Summary + "); starting the repair downloader.", integrity);
                 return;
             }
 
-            if (!File.Exists(Path.Combine(_modPath, RepairInstaller.CoreFileName)))
+            if (!File.Exists(Path.Combine(_corePath, RepairInstaller.CoreFileName)))
             {
                 BeginRepair("TimingShow.dll is missing; starting the repair downloader.", null);
                 return;
@@ -38,7 +43,8 @@ namespace TimingShow.Melon
 
             try
             {
-                InitializeCore(_modPath);
+                LoadCoreAssembly();
+                InitializeCore(_corePath);
                 InstallCrashWatcher();
                 StartUiNoticeIfMissing();
             }
@@ -59,19 +65,19 @@ namespace TimingShow.Melon
         private void BeginRepair(string message, StartupIntegrityReport integrity)
         {
             MelonLogger.Warning("[TimingShow] " + message);
-            _repair = new RepairPage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, integrity, null, false);
+            _repair = new RepairPage(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, integrity, null, false);
         }
 
         private void BeginFailedRepair(string message, string details, bool runtimeFailure)
         {
             MelonLogger.Warning("[TimingShow] " + message);
-            _repair = new RepairPage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, null, details, runtimeFailure);
+            _repair = new RepairPage(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, null, details, runtimeFailure);
         }
 
         private void StartUiNoticeIfMissing()
         {
             if (TimingShow.ModEntry.UiAvailable) return;
-            _uiNotice = new UiNoticePage(_modPath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, Info.Name);
+            _uiNotice = new UiNoticePage(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, Info.Name);
         }
 
         private void InstallCrashWatcher()
@@ -151,22 +157,24 @@ namespace TimingShow.Melon
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void InitializeCore(string modPath)
+        private void InitializeCore(string corePath)
         {
-            ModEntry.Initialize(modPath, MelonLogger.Msg, MelonLogger.Error);
+            ModEntry.Initialize(corePath, MelonLogger.Msg, MelonLogger.Error);
             ModContext.IsMelon = true;
+            ModContext.LoaderPath = _modPath;
 
             string dataPath = Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow");
             Directory.CreateDirectory(dataPath);
             ModContext.DataPath = dataPath;
-            MelonCoreSetup.MigrateSettings(modPath, dataPath, message => ModContext.Logger.Log(message), message => ModContext.Logger.Error(message));
+            MelonCoreSetup.MigrateSettings(corePath, dataPath, message => ModContext.Logger.Log(message), message => ModContext.Logger.Error(message));
+            MelonCoreSetup.MigrateSettings(_modPath, dataPath, message => ModContext.Logger.Log(message), message => ModContext.Logger.Error(message));
 
             bool firstRun = !File.Exists(Path.Combine(dataPath, "Settings.json"));
             ModContext.Settings = Settings.Load(dataPath);
             if (ModContext.Settings != null && Settings.IsLegacyLogDirectory(ModContext.Settings.LogDirectory))
                 ModContext.Settings.LogDirectory = Settings.DefaultLogDirectory();
 
-            i18n.LoadLanguages(modPath);
+            i18n.LoadLanguages(corePath);
             MelonHotkeys.Initialize(ModContext.Settings);
             ModEntry.InitializeJudgeCompat();
             XPerfectBridge.TryInit();
@@ -175,7 +183,7 @@ namespace TimingShow.Melon
             ModEntry.Enable();
 
             MelonCoreSetup.ScheduleStartupHint(firstRun);
-            MelonCoreSetup.InitializeUpdater(modPath, Info.Version);
+            MelonCoreSetup.InitializeUpdater(corePath, Info.Version);
             _coreReady = true;
         }
 
@@ -210,31 +218,37 @@ namespace TimingShow.Melon
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private void LoadCoreAssembly()
+        {
+            if (_coreAssembly != null) return;
+            string corePath = Path.Combine(_corePath, RepairInstaller.CoreFileName);
+            Assembly core = Assembly.LoadFrom(corePath);
+            string name = core.GetName().Name;
+            if (!string.Equals(name, "TimingShow", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Unexpected core assembly " + name + ".");
+
+            _coreResolver = (sender, args) =>
+            {
+                try
+                {
+                    return string.Equals(new AssemblyName(args.Name).Name, name, StringComparison.OrdinalIgnoreCase) ? core : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            };
+            AppDomain.CurrentDomain.AssemblyResolve += _coreResolver;
+            _coreAssembly = core;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void TryLoadCore()
         {
-            string corePath = Path.Combine(_modPath, RepairInstaller.CoreFileName);
-            Assembly core = null;
-            ResolveEventHandler resolve = null;
             try
             {
-                core = Assembly.LoadFrom(corePath);
-                string name = core.GetName().Name;
-                if (!string.Equals(name, "TimingShow", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Unexpected core assembly " + name + ".");
+                LoadCoreAssembly();
 
-                resolve = (sender, args) =>
-                {
-                    try
-                    {
-                        return string.Equals(new AssemblyName(args.Name).Name, name, StringComparison.OrdinalIgnoreCase) ? core : null;
-                    }
-                    catch (Exception)
-                    {
-                        return null;
-                    }
-                };
-                AppDomain.CurrentDomain.AssemblyResolve += resolve;
-
-                InitializeCore(_modPath);
+                InitializeCore(_corePath);
                 InstallCrashWatcher();
                 _repair.Dispose();
                 _repair = null;
@@ -243,7 +257,11 @@ namespace TimingShow.Melon
             }
             catch (Exception e)
             {
-                if (resolve != null) AppDomain.CurrentDomain.AssemblyResolve -= resolve;
+                if (_coreResolver != null)
+                {
+                    AppDomain.CurrentDomain.AssemblyResolve -= _coreResolver;
+                    _coreResolver = null;
+                }
                 MelonLogger.Error("[TimingShow] Failed to load the downloaded core: " + e);
                 _repair?.MarkLoadFailed(e.ToString());
             }

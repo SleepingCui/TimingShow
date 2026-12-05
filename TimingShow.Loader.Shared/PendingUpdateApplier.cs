@@ -16,6 +16,8 @@ namespace TimingShow.Update
         private const string LegacyManifestFileName = "manifest.txt";
         private const string MelonTargetValue = "Melon";
         private const string MelonLoaderFileName = "TimingShow.Loader.Melon.dll";
+        private const string ModRootValue = "mod";
+        private const string CoreRootValue = "core";
 
         public static bool HasPending(string updateRoot)
         {
@@ -57,26 +59,34 @@ namespace TimingShow.Update
                 bool melonTarget = string.Equals(plan.Target, MelonTargetValue, StringComparison.OrdinalIgnoreCase);
 
                 string modPath = ResolveModPath(plan, fallbackModPath, log);
-                if (!IsValidModPath(modPath, melonTarget))
+                string corePath = ResolveCorePath(plan);
+                if (!IsValidModPath(modPath, melonTarget) || !IsValidCorePath(corePath))
                 {
-                    RestoreBackup(backupDirectory, modPath, error);
+                    RestoreBackup(backupDirectory, modPath, corePath, error);
                     DiscardPending(updateRoot, error, "Pending update to " + version + " points at an unusable install path " + (modPath ?? "(none)") + "; it was discarded.");
                     return false;
                 }
 
                 string stagingPrefix = stagingDirectory + Path.DirectorySeparatorChar;
-                string modPrefix = modPath + Path.DirectorySeparatorChar;
 
                 bool failed = false;
                 List<PendingFileEntry> verified = new List<PendingFileEntry>(plan.Files.Count);
                 foreach (PendingFileEntry entry in plan.Files)
                 {
-                    string source = Path.GetFullPath(Path.Combine(stagingDirectory, entry.RelativePath));
-                    string target = Path.GetFullPath(Path.Combine(modPath, entry.RelativePath));
-                    if (!source.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase)
-                        || !target.StartsWith(modPrefix, StringComparison.OrdinalIgnoreCase))
+                    string rootPath = IsCoreEntry(entry) ? corePath : modPath;
+                    if (string.IsNullOrEmpty(rootPath))
                     {
-                        error("Pending update entry escapes the install directory: " + entry.RelativePath + " (install " + modPath + ", staging " + stagingDirectory + ")");
+                        error("Pending update entry has no install directory: " + entry.RelativePath);
+                        failed = true;
+                        continue;
+                    }
+
+                    string source = Path.GetFullPath(Path.Combine(stagingDirectory, entry.Root, entry.RelativePath));
+                    string target = Path.GetFullPath(Path.Combine(rootPath, entry.RelativePath));
+                    if (!source.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase)
+                        || !target.StartsWith(rootPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error("Pending update entry escapes the install directory: " + entry.RelativePath + " (install " + rootPath + ", staging " + stagingDirectory + ")");
                         failed = true;
                         continue;
                     }
@@ -95,25 +105,26 @@ namespace TimingShow.Update
 
                 if (failed)
                 {
-                    RestoreBackup(backupDirectory, modPath, error);
+                    RestoreBackup(backupDirectory, modPath, corePath, error);
                     DiscardPending(updateRoot, error, "Pending update to " + version + " is corrupted; the previous files were restored.");
                     return false;
                 }
 
-                List<string> replaced = new List<string>();
+                List<PendingFileEntry> replaced = new List<PendingFileEntry>();
                 foreach (PendingFileEntry entry in verified)
                 {
+                    string rootPath = IsCoreEntry(entry) ? corePath : modPath;
                     try
                     {
-                        string target = Path.Combine(modPath, entry.RelativePath);
-                        BackupFile(target, backupDirectory, entry.RelativePath);
-                        InstallFile(Path.Combine(stagingDirectory, entry.RelativePath), target, entry);
-                        replaced.Add(entry.RelativePath);
+                        string target = Path.Combine(rootPath, entry.RelativePath);
+                        BackupFile(target, backupDirectory, entry.Root, entry.RelativePath);
+                        InstallFile(Path.Combine(stagingDirectory, entry.Root, entry.RelativePath), target, entry);
+                        replaced.Add(entry);
                     }
                     catch (Exception e)
                     {
                         error("Failed to replace " + entry.RelativePath + ": " + e.Message);
-                        RestoreFiles(replaced, backupDirectory, modPath, error);
+                        RestoreFiles(replaced, backupDirectory, modPath, corePath, error);
                         log("Pending update to " + version + " was rolled back; it will be retried on the next launch.");
                         return false;
                     }
@@ -183,6 +194,21 @@ namespace TimingShow.Update
             return !melonTarget || File.Exists(Path.Combine(modPath, MelonLoaderFileName));
         }
 
+        private static string ResolveCorePath(PendingUpdatePlan plan)
+        {
+            return string.IsNullOrEmpty(plan.CorePath) ? null : NormalizeDirectory(plan.CorePath);
+        }
+
+        private static bool IsValidCorePath(string corePath)
+        {
+            return string.IsNullOrEmpty(corePath) || Path.IsPathRooted(corePath);
+        }
+
+        private static bool IsCoreEntry(PendingFileEntry entry)
+        {
+            return string.Equals(entry.Root, CoreRootValue, StringComparison.OrdinalIgnoreCase);
+        }
+
         private static void InstallFile(string source, string target, PendingFileEntry entry)
         {
             string directory = Path.GetDirectoryName(target);
@@ -205,12 +231,15 @@ namespace TimingShow.Update
             }
         }
 
-        private static void RestoreFiles(List<string> relativePaths, string backupDirectory, string modPath, Action<string> error)
+        private static void RestoreFiles(List<PendingFileEntry> entries, string backupDirectory, string modPath, string corePath, Action<string> error)
         {
-            foreach (string relative in relativePaths)
+            foreach (PendingFileEntry entry in entries)
             {
-                string backup = Path.Combine(backupDirectory, relative);
-                string target = Path.Combine(modPath, relative);
+                string rootPath = IsCoreEntry(entry) ? corePath : modPath;
+                if (string.IsNullOrEmpty(rootPath)) continue;
+
+                string backup = Path.Combine(backupDirectory, entry.Root, entry.RelativePath);
+                string target = Path.Combine(rootPath, entry.RelativePath);
                 try
                 {
                     if (File.Exists(backup))
@@ -224,20 +253,28 @@ namespace TimingShow.Update
                 }
                 catch (Exception e)
                 {
-                    error("Failed to restore " + relative + ": " + e.Message);
+                    error("Failed to restore " + entry.RelativePath + ": " + e.Message);
                 }
             }
         }
 
-        private static void RestoreBackup(string backupDirectory, string modPath, Action<string> error)
+        private static void RestoreBackup(string backupDirectory, string modPath, string corePath, Action<string> error)
         {
-            if (string.IsNullOrEmpty(modPath) || !Directory.Exists(backupDirectory)) return;
+            if (!Directory.Exists(backupDirectory)) return;
 
             string prefix = Path.GetFullPath(backupDirectory) + Path.DirectorySeparatorChar;
             foreach (string file in Directory.GetFiles(backupDirectory, "*", SearchOption.AllDirectories))
             {
                 string relative = file.Substring(prefix.Length);
-                string target = Path.Combine(modPath, relative);
+                int separator = relative.IndexOf(Path.DirectorySeparatorChar);
+                if (separator <= 0) continue;
+
+                string rootKey = relative.Substring(0, separator);
+                string targetRelative = relative.Substring(separator + 1);
+                string rootPath = string.Equals(rootKey, CoreRootValue, StringComparison.OrdinalIgnoreCase) ? corePath : modPath;
+                if (string.IsNullOrEmpty(rootPath)) continue;
+
+                string target = Path.Combine(rootPath, targetRelative);
                 try
                 {
                     string directory = Path.GetDirectoryName(target);
@@ -246,16 +283,16 @@ namespace TimingShow.Update
                 }
                 catch (Exception e)
                 {
-                    error("Failed to restore " + relative + ": " + e.Message);
+                    error("Failed to restore " + targetRelative + ": " + e.Message);
                 }
             }
         }
 
-        private static void BackupFile(string target, string backupDirectory, string relative)
+        private static void BackupFile(string target, string backupDirectory, string root, string relative)
         {
             if (!File.Exists(target)) return;
 
-            string backup = Path.Combine(backupDirectory, relative);
+            string backup = Path.Combine(backupDirectory, root, relative);
             string directory = Path.GetDirectoryName(backup);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             if (!File.Exists(backup)) File.Copy(target, backup, true);
