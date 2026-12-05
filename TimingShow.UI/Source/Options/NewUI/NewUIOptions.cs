@@ -41,6 +41,7 @@ namespace TimingShow.Options
         private static string _cacheStatus;
         private static bool _ciBannerDismissed;
         private static bool _insecureWarningDismissed;
+        private static readonly Settings Defaults = new Settings();
 
         internal static void Draw()
         {
@@ -278,8 +279,8 @@ namespace TimingShow.Options
                 bool titleOpen = BeginFeatureCard("Toggle_Title", "card_display_title", ref s.ShowInSongTitle);
                 if (titleOpen && s.ShowInSongTitle)
                 {
-                    s.Perc1 = NewUIWidgets.IntSlider("Label_Precision", s.Perc1, 0, 5);
-                    s.Title_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.Title_FontSize, 20, 200);
+                    s.Perc1 = NewUIWidgets.IntSlider("Label_Precision", s.Perc1, 0, 5, Defaults.Perc1);
+                    s.Title_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.Title_FontSize, 20, 200, Defaults.Title_FontSize);
                     s.Title_UseJudgeColor = NewUIWidgets.Toggle("HUD_UseJudgeColor", s.Title_UseJudgeColor);
                     if (s.Title_UseJudgeColor && !HitMarginCompat.IsR150)
                         s.Title_EnableXPerfect = NewUIWidgets.Toggle("Enable_XP", s.Title_EnableXPerfect, null, 16f);
@@ -292,8 +293,8 @@ namespace TimingShow.Options
 
                 if (planetOpen && s.ShowOnPlanet)
                 {
-                    s.Perc2 = NewUIWidgets.IntSlider("Label_Precision", s.Perc2, 0, 5);
-                    s.Planet_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.Planet_FontSize, 20, 200);
+                    s.Perc2 = NewUIWidgets.IntSlider("Label_Precision", s.Perc2, 0, 5, Defaults.Perc2);
+                    s.Planet_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.Planet_FontSize, 20, 200, Defaults.Planet_FontSize);
                     s.Planet_ShowAngle = NewUIWidgets.Toggle("Toggle_ShowAngle", s.Planet_ShowAngle);
                     if (!HitMarginCompat.IsR150)
                         s.Planet_EnableXPerfect = NewUIWidgets.Toggle("Enable_XP", s.Planet_EnableXPerfect);
@@ -343,38 +344,38 @@ namespace TimingShow.Options
                 bool deathOpen = BeginFeatureCard("Toggle_Death", "card_judge_death", ref s.ShowOnDeath);
                 if (deathOpen && s.ShowOnDeath)
                 {
-                    s.Perc3 = NewUIWidgets.IntSlider("Label_Precision", s.Perc3, 0, 5);
+                    s.Perc3 = NewUIWidgets.IntSlider("Label_Precision", s.Perc3, 0, 5, Defaults.Perc3);
                     s.ShowOnDeath_ShowAvgTiming = NewUIWidgets.Toggle("Toggle_Death_AvgTiming", s.ShowOnDeath_ShowAvgTiming);
                     s.ShowOnDeath_ShowUR = NewUIWidgets.Toggle("Toggle_Death_UR", s.ShowOnDeath_ShowUR);
                     s.ShowOnDeath_ShowXACC = NewUIWidgets.Toggle("Toggle_Death_XACC", s.ShowOnDeath_ShowXACC);
                     s.ShowOnDeath_ShowRatio = NewUIWidgets.Toggle("Toggle_Death_Ratio", s.ShowOnDeath_ShowRatio);
-                    s.ShowOnDeath_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.ShowOnDeath_FontSize, 20, 200);
+                    s.ShowOnDeath_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.ShowOnDeath_FontSize, 20, 200, Defaults.ShowOnDeath_FontSize);
                 }
                 EndCard();
 
                 bool winOpen = BeginFeatureCard("Toggle_Win", "card_judge_win", ref s.ShowInWinPage);
                 if (winOpen && s.ShowInWinPage)
                 {
-                    s.Perc4 = NewUIWidgets.IntSlider("Label_Precision", s.Perc4, 0, 5);
+                    s.Perc4 = NewUIWidgets.IntSlider("Label_Precision", s.Perc4, 0, 5, Defaults.Perc4);
                     s.ShowInWinPage_ShowAvgTiming = NewUIWidgets.Toggle("Toggle_Death_AvgTiming", s.ShowInWinPage_ShowAvgTiming);
                     s.ShowInWinPage_ShowUR = NewUIWidgets.Toggle("Toggle_Death_UR", s.ShowInWinPage_ShowUR);
                     s.ShowInWinPage_ShowRatio = NewUIWidgets.Toggle("Toggle_Death_Ratio", s.ShowInWinPage_ShowRatio);
                     s.Coop_WinPageAllPlayers = NewUIWidgets.Toggle("Toggle_Coop_WinPageAllPlayers", s.Coop_WinPageAllPlayers);
-                    s.ShowInWinPage_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.ShowInWinPage_FontSize, 20, 200);
+                    s.ShowInWinPage_FontSize = NewUIWidgets.IntSlider("Label_FontSize", s.ShowInWinPage_FontSize, 20, 200, Defaults.ShowInWinPage_FontSize);
                 }
                 EndCard();
             }
         }
 
-        private static void DrawHudRows(ref float x, ref float y, ref float scale, ref bool bold, ref int align, ref string format, ref int precision)
+        private static void DrawHudRows(ref float x, ref float y, ref float scale, ref bool bold, ref int align, ref string format, ref int precision, float defaultX, float defaultY, float defaultScale, string defaultFormat, int defaultPrecision)
         {
-            x = NewUIWidgets.Slider("Label_XOffset", x, -0.5f, 0.5f);
-            y = NewUIWidgets.Slider("Label_YOffset", y, -0.5f, 0.5f);
-            scale = NewUIWidgets.Slider("Label_Scale", scale, 0.2f, 3f);
+            x = NewUIWidgets.Slider("Label_XOffset", x, -0.5f, 0.5f, defaultX);
+            y = NewUIWidgets.Slider("Label_YOffset", y, -0.5f, 0.5f, defaultY);
+            scale = NewUIWidgets.Slider("Label_Scale", scale, 0.2f, 3f, defaultScale);
             bold = NewUIWidgets.Toggle("Toggle_Bold", bold);
             align = NewUIWidgets.Choice("Label_Align", align, new[] { i18n.T("Btn_Left"), i18n.T("Btn_Center"), i18n.T("Btn_Right") });
-            format = NewUIWidgets.TextRow("Label_Format", format, 200f);
-            precision = NewUIWidgets.IntSlider("Label_Precision", precision, 0, 5);
+            format = NewUIWidgets.TextRow("Label_Format", format, 200f, defaultFormat);
+            precision = NewUIWidgets.IntSlider("Label_Precision", precision, 0, 5, defaultPrecision);
         }
 
         private static void DrawHudFontRow(ref bool useCustomFont, ref string fontPath)
@@ -412,7 +413,7 @@ namespace TimingShow.Options
                 bool timingHudOpen = BeginFeatureCard("Toggle_TimingHUD", "card_hud_timing", ref s.ShowTimingHUD);
                 if (timingHudOpen && s.ShowTimingHUD)
                 {
-                    DrawHudRows(ref s.HUD_x, ref s.HUD_y, ref s.HUD_scale, ref s.HUD_bold, ref s.HUD_align, ref s.HUD_Format, ref s.PercHUD);
+                    DrawHudRows(ref s.HUD_x, ref s.HUD_y, ref s.HUD_scale, ref s.HUD_bold, ref s.HUD_align, ref s.HUD_Format, ref s.PercHUD, Defaults.HUD_x, Defaults.HUD_y, Defaults.HUD_scale, Defaults.HUD_Format, Defaults.PercHUD);
                     DrawHudFontRow(ref s.HUD_UseCustomFont, ref s.HUD_FontPath);
                     s.HUD_UseJudgeColor = NewUIWidgets.Toggle("HUD_UseJudgeColor", s.HUD_UseJudgeColor);
                     if (s.HUD_UseJudgeColor)
@@ -431,7 +432,7 @@ namespace TimingShow.Options
                 bool avgHudOpen = BeginFeatureCard("Toggle_AvgHUD", "card_hud_avg", ref s.ShowAvgHUD);
                 if (avgHudOpen && s.ShowAvgHUD)
                 {
-                    DrawHudRows(ref s.AvgHUD_x, ref s.AvgHUD_y, ref s.AvgHUD_scale, ref s.AvgHUD_bold, ref s.AvgHUD_align, ref s.AvgHUD_Format, ref s.PercAvgHUD);
+                    DrawHudRows(ref s.AvgHUD_x, ref s.AvgHUD_y, ref s.AvgHUD_scale, ref s.AvgHUD_bold, ref s.AvgHUD_align, ref s.AvgHUD_Format, ref s.PercAvgHUD, Defaults.AvgHUD_x, Defaults.AvgHUD_y, Defaults.AvgHUD_scale, Defaults.AvgHUD_Format, Defaults.PercAvgHUD);
                     DrawHudFontRow(ref s.AvgHUD_UseCustomFont, ref s.AvgHUD_FontPath);
                     s.AvgHUD_Bump = NewUIWidgets.Toggle("Toggle_Bump", s.AvgHUD_Bump);
                     s.Coop_AvgHUD = NewUIWidgets.Toggle("Toggle_CoopPlayers", s.Coop_AvgHUD);
@@ -441,7 +442,7 @@ namespace TimingShow.Options
                 bool urHudOpen = BeginFeatureCard("Toggle_URHUD", "card_hud_ur", ref s.ShowURHUD);
                 if (urHudOpen && s.ShowURHUD)
                 {
-                    DrawHudRows(ref s.URHUD_x, ref s.URHUD_y, ref s.URHUD_scale, ref s.URHUD_bold, ref s.URHUD_align, ref s.URHUD_Format, ref s.PercURHUD);
+                    DrawHudRows(ref s.URHUD_x, ref s.URHUD_y, ref s.URHUD_scale, ref s.URHUD_bold, ref s.URHUD_align, ref s.URHUD_Format, ref s.PercURHUD, Defaults.URHUD_x, Defaults.URHUD_y, Defaults.URHUD_scale, Defaults.URHUD_Format, Defaults.PercURHUD);
                     DrawHudFontRow(ref s.URHUD_UseCustomFont, ref s.URHUD_FontPath);
                     s.URHUD_Bump = NewUIWidgets.Toggle("Toggle_Bump", s.URHUD_Bump);
                     s.Coop_URHUD = NewUIWidgets.Toggle("Toggle_CoopPlayers", s.Coop_URHUD);
@@ -451,7 +452,7 @@ namespace TimingShow.Options
                 bool ratioHudOpen = BeginFeatureCard("Toggle_RatioHUD", "card_hud_ratio", ref s.ShowRatioHUD);
                 if (ratioHudOpen && s.ShowRatioHUD)
                 {
-                    DrawHudRows(ref s.RatioHUD_x, ref s.RatioHUD_y, ref s.RatioHUD_scale, ref s.RatioHUD_bold, ref s.RatioHUD_align, ref s.RatioHUD_Format, ref s.PercRatioHUD);
+                    DrawHudRows(ref s.RatioHUD_x, ref s.RatioHUD_y, ref s.RatioHUD_scale, ref s.RatioHUD_bold, ref s.RatioHUD_align, ref s.RatioHUD_Format, ref s.PercRatioHUD, Defaults.RatioHUD_x, Defaults.RatioHUD_y, Defaults.RatioHUD_scale, Defaults.RatioHUD_Format, Defaults.PercRatioHUD);
                     DrawHudFontRow(ref s.RatioHUD_UseCustomFont, ref s.RatioHUD_FontPath);
                     s.RatioHUD_Bump = NewUIWidgets.Toggle("Toggle_Bump", s.RatioHUD_Bump);
                     s.Coop_RatioHUD = NewUIWidgets.Toggle("Toggle_CoopPlayers", s.Coop_RatioHUD);
@@ -472,12 +473,12 @@ namespace TimingShow.Options
                     s.XACCGraph_ShowEnd = NewUIWidgets.Toggle("Toggle_ShowEnd", s.XACCGraph_ShowEnd);
                     s.XACCGraph_ShowPerfInfo = NewUIWidgets.Toggle("Toggle_ShowPerfInfo", s.XACCGraph_ShowPerfInfo);
                     s.XACCGraph_ShowBorder = NewUIWidgets.Toggle("Toggle_ShowBorder", s.XACCGraph_ShowBorder);
-                    s.XACCGraph_X = NewUIWidgets.Slider("Label_XOffset", s.XACCGraph_X, 0f, 1f);
-                    s.XACCGraph_Y = NewUIWidgets.Slider("Label_YOffset", s.XACCGraph_Y, 0f, 1f);
-                    s.XACCGraph_Width = NewUIWidgets.Slider("Label_GraphWidth", s.XACCGraph_Width, 80f, 1200f, "0");
-                    s.XACCGraph_Height = NewUIWidgets.Slider("Label_GraphHeight", s.XACCGraph_Height, 40f, 600f, "0");
-                    s.XACCGraph_Scale = NewUIWidgets.Slider("Label_Scale", s.XACCGraph_Scale, 0.2f, 3f);
-                    s.XACCGraph_MaxPoints = NewUIWidgets.IntField("Label_MaxPoints", ref _maxPointsText, s.XACCGraph_MaxPoints, 20, 5000);
+                    s.XACCGraph_X = NewUIWidgets.Slider("Label_XOffset", s.XACCGraph_X, 0f, 1f, Defaults.XACCGraph_X);
+                    s.XACCGraph_Y = NewUIWidgets.Slider("Label_YOffset", s.XACCGraph_Y, 0f, 1f, Defaults.XACCGraph_Y);
+                    s.XACCGraph_Width = NewUIWidgets.Slider("Label_GraphWidth", s.XACCGraph_Width, 80f, 1200f, Defaults.XACCGraph_Width, "0");
+                    s.XACCGraph_Height = NewUIWidgets.Slider("Label_GraphHeight", s.XACCGraph_Height, 40f, 600f, Defaults.XACCGraph_Height, "0");
+                    s.XACCGraph_Scale = NewUIWidgets.Slider("Label_Scale", s.XACCGraph_Scale, 0.2f, 3f, Defaults.XACCGraph_Scale);
+                    s.XACCGraph_MaxPoints = NewUIWidgets.IntField("Label_MaxPoints", ref _maxPointsText, s.XACCGraph_MaxPoints, 20, 5000, Defaults.XACCGraph_MaxPoints);
 
                     s.XACCGraph_BgColor = NewUIWidgets.ColorRow("Label_BgColor", s.XACCGraph_BgColor, Settings.XACCGraph_DefaultBgColor);
                     s.XACCGraph_LineColor = NewUIWidgets.ColorRow("Label_LineColor", s.XACCGraph_LineColor, Settings.XACCGraph_DefaultLineColor);
@@ -497,14 +498,14 @@ namespace TimingShow.Options
                     s.TimingScatter_ShowEnd = NewUIWidgets.Toggle("Toggle_ShowEnd", s.TimingScatter_ShowEnd);
                     s.TimingScatter_IgnoreOutliers = NewUIWidgets.Toggle("Toggle_IgnoreOutliers", s.TimingScatter_IgnoreOutliers);
                     s.TimingScatter_ShowPerfInfo = NewUIWidgets.Toggle("Toggle_ShowPerfInfo", s.TimingScatter_ShowPerfInfo);
-                    s.TimingScatter_X = NewUIWidgets.Slider("Label_XOffset", s.TimingScatter_X, 0f, 1f);
-                    s.TimingScatter_Y = NewUIWidgets.Slider("Label_YOffset", s.TimingScatter_Y, 0f, 1f);
-                    s.TimingScatter_Width = NewUIWidgets.Slider("Label_GraphWidth", s.TimingScatter_Width, 80f, 1200f, "0");
-                    s.TimingScatter_Height = NewUIWidgets.Slider("Label_GraphHeight", s.TimingScatter_Height, 40f, 600f, "0");
-                    s.TimingScatter_Scale = NewUIWidgets.Slider("Label_Scale", s.TimingScatter_Scale, 0.2f, 3f);
-                    s.TimingScatter_PointSize = NewUIWidgets.Slider("Label_PointSize", s.TimingScatter_PointSize, 1f, 12f);
-                    s.TimingScatter_SampleCount = NewUIWidgets.IntField("Label_SampleCount", ref _scatterSampleCountText, s.TimingScatter_SampleCount, 10, 20000);
-                    s.TimingScatter_MaxRenderPoints = NewUIWidgets.IntField("Label_MaxRenderPoints", ref _scatterMaxPointsText, s.TimingScatter_MaxRenderPoints, 20, 8000);
+                    s.TimingScatter_X = NewUIWidgets.Slider("Label_XOffset", s.TimingScatter_X, 0f, 1f, Defaults.TimingScatter_X);
+                    s.TimingScatter_Y = NewUIWidgets.Slider("Label_YOffset", s.TimingScatter_Y, 0f, 1f, Defaults.TimingScatter_Y);
+                    s.TimingScatter_Width = NewUIWidgets.Slider("Label_GraphWidth", s.TimingScatter_Width, 80f, 1200f, Defaults.TimingScatter_Width, "0");
+                    s.TimingScatter_Height = NewUIWidgets.Slider("Label_GraphHeight", s.TimingScatter_Height, 40f, 600f, Defaults.TimingScatter_Height, "0");
+                    s.TimingScatter_Scale = NewUIWidgets.Slider("Label_Scale", s.TimingScatter_Scale, 0.2f, 3f, Defaults.TimingScatter_Scale);
+                    s.TimingScatter_PointSize = NewUIWidgets.Slider("Label_PointSize", s.TimingScatter_PointSize, 1f, 12f, Defaults.TimingScatter_PointSize);
+                    s.TimingScatter_SampleCount = NewUIWidgets.IntField("Label_SampleCount", ref _scatterSampleCountText, s.TimingScatter_SampleCount, 10, 20000, Defaults.TimingScatter_SampleCount);
+                    s.TimingScatter_MaxRenderPoints = NewUIWidgets.IntField("Label_MaxRenderPoints", ref _scatterMaxPointsText, s.TimingScatter_MaxRenderPoints, 20, 8000, Defaults.TimingScatter_MaxRenderPoints);
 
                     s.TimingScatter_UseHitAxis = NewUIWidgets.Toggle("Toggle_UseHitAxis", s.TimingScatter_UseHitAxis);
                     if (!s.TimingScatter_UseHitAxis)
@@ -520,7 +521,7 @@ namespace TimingShow.Options
                     {
                         s.TimingScatter_BandAutoWindow = NewUIWidgets.Toggle("Toggle_BandAutoWindow", s.TimingScatter_BandAutoWindow);
                         if (!s.TimingScatter_BandAutoWindow)
-                            s.TimingScatter_BandThresholdBpm = NewUIWidgets.Slider("Label_BandThresholdBpm", s.TimingScatter_BandThresholdBpm, 100f, 600f, "0");
+                            s.TimingScatter_BandThresholdBpm = NewUIWidgets.Slider("Label_BandThresholdBpm", s.TimingScatter_BandThresholdBpm, 100f, 600f, Defaults.TimingScatter_BandThresholdBpm, "0");
 
                         s.TimingScatter_BandPerfectColor = NewUIWidgets.ColorRow("Label_BandPerfectColor", s.TimingScatter_BandPerfectColor, Settings.TimingScatter_DefaultBandPerfectColor);
                         s.TimingScatter_BandElPerfectColor = NewUIWidgets.ColorRow("Label_BandElPerfectColor", s.TimingScatter_BandElPerfectColor, Settings.TimingScatter_DefaultBandElPerfectColor);
@@ -553,7 +554,7 @@ namespace TimingShow.Options
                 bool loggingOpen = BeginFeatureCard("Toggle_Logging", "card_log_logging", ref s.EnableLogging);
                 if (loggingOpen && s.EnableLogging)
                 {
-                    s.PercLog = NewUIWidgets.IntSlider("Label_Precision", s.PercLog, 0, 5);
+                    s.PercLog = NewUIWidgets.IntSlider("Label_Precision", s.PercLog, 0, 5, Defaults.PercLog);
                     if (!HitMarginCompat.IsR150)
                         s.Logger_EnableXPerfect = NewUIWidgets.Toggle("Enable_XP", s.Logger_EnableXPerfect);
                     s.Logger_ShowAngle = NewUIWidgets.Toggle("Toggle_ShowAngle", s.Logger_ShowAngle);
@@ -572,7 +573,7 @@ namespace TimingShow.Options
                         if (!string.IsNullOrEmpty(selectedFolder)) s.LogDirectory = Path.GetFullPath(selectedFolder);
                     }
 
-                    s.LogBufferSizeKB = NewUIWidgets.IntField("Label_BufferSize", ref _bufferSizeText, s.LogBufferSizeKB, 8, 102400);
+                    s.LogBufferSizeKB = NewUIWidgets.IntField("Label_BufferSize", ref _bufferSizeText, s.LogBufferSizeKB, 8, 102400, Defaults.LogBufferSizeKB);
                 }
                 EndCard();
 
@@ -589,7 +590,7 @@ namespace TimingShow.Options
                 bool editorHitsOpen = BeginFeatureCard("Toggle_EditorHits", "card_editor_hits", ref s.EditorHits_Enabled);
                 if (editorHitsOpen && s.EditorHits_Enabled)
                 {
-                    s.EditorHits_PanelWidth = NewUIWidgets.Slider("HitPanel_PanelWidth", s.EditorHits_PanelWidth, 240f, 460f, "0");
+                    s.EditorHits_PanelWidth = NewUIWidgets.Slider("HitPanel_PanelWidth", s.EditorHits_PanelWidth, 240f, 460f, Defaults.EditorHits_PanelWidth, "0");
                     s.EditorHits_PanelKey = NewUIWidgets.KeyRow("Label_HitPanelKey", s.EditorHits_PanelKey);
                     string toggleKey = s.EditorHits_PanelVisible ? "Btn_HideHitPanel" : "Btn_ShowHitPanel";
                     if (NewUIWidgets.Button(i18n.T(toggleKey), 200f))
@@ -632,8 +633,8 @@ namespace TimingShow.Options
 
                     if (s.AnalyzerBridgeEnabled)
                     {
-                        s.AnalyzerBridgePort = NewUIWidgets.IntField("Label_AnalyzerPort", ref _analyzerPortText, s.AnalyzerBridgePort, 0, 65535);
-                        s.AnalyzerBridgeTimeoutSec = NewUIWidgets.IntField("Label_AnalyzerTimeout", ref _analyzerTimeoutText, s.AnalyzerBridgeTimeoutSec, LogAnalyzerBridge.MinTimeoutSeconds, LogAnalyzerBridge.MaxTimeoutSeconds);
+                        s.AnalyzerBridgePort = NewUIWidgets.IntField("Label_AnalyzerPort", ref _analyzerPortText, s.AnalyzerBridgePort, 0, 65535, Defaults.AnalyzerBridgePort);
+                        s.AnalyzerBridgeTimeoutSec = NewUIWidgets.IntField("Label_AnalyzerTimeout", ref _analyzerTimeoutText, s.AnalyzerBridgeTimeoutSec, LogAnalyzerBridge.MinTimeoutSeconds, LogAnalyzerBridge.MaxTimeoutSeconds, Defaults.AnalyzerBridgeTimeoutSec);
                     }
 
                     NewUIWidgets.Divider();
@@ -655,7 +656,7 @@ namespace TimingShow.Options
 
                     NewUIWidgets.Divider();
                     NewUIWidgets.CardTitle("Btn_PerfStability");
-                    s.Graph_RedrawIntervalMs = NewUIWidgets.IntField("Label_GraphRedrawInterval", ref _graphRedrawIntervalText, s.Graph_RedrawIntervalMs, 0, 1000);
+                    s.Graph_RedrawIntervalMs = NewUIWidgets.IntField("Label_GraphRedrawInterval", ref _graphRedrawIntervalText, s.Graph_RedrawIntervalMs, 0, 1000, Defaults.Graph_RedrawIntervalMs);
                     s.PatchExceptionGuard = NewUIWidgets.Toggle("Toggle_PatchExceptionGuard", s.PatchExceptionGuard, "Desc_PatchExceptionGuard");
 
                     NewUIWidgets.Divider();
@@ -667,14 +668,14 @@ namespace TimingShow.Options
                     {
                         NewUIWidgets.Divider();
                         NewUIWidgets.CardTitle("Btn_UpdaterSettings");
-                        s.Update_CheckDelaySec = NewUIWidgets.IntField("Label_UpdateCheckDelay", ref _updateCheckDelayText, s.Update_CheckDelaySec, 0, 300);
+                        s.Update_CheckDelaySec = NewUIWidgets.IntField("Label_UpdateCheckDelay", ref _updateCheckDelayText, s.Update_CheckDelaySec, 0, 300, Defaults.Update_CheckDelaySec);
                         NewUIWidgets.Hint(i18n.T("Desc_UpdateCheckDelay"));
                         string previousChannel = s.Update_Channel;
                         int channel = NewUIWidgets.Choice("Label_UpdateChannel", Settings.ChannelIndex(s.Update_Channel), new[] { i18n.T("Channel_Master"), i18n.T("Channel_Ci"), i18n.T("Channel_Custom") });
                         s.Update_Channel = Settings.ChannelName(channel);
                         if (s.Update_Channel == Settings.UpdateChannelCustom)
                         {
-                            s.Update_SourceUrl = NewUIWidgets.TextRow("Label_UpdateSourceUrl", s.Update_SourceUrl ?? string.Empty, 320f);
+                            s.Update_SourceUrl = NewUIWidgets.TextRow("Label_UpdateSourceUrl", s.Update_SourceUrl ?? string.Empty, 320f, Defaults.Update_SourceUrl);
                             NewUIWidgets.Hint(i18n.T("Desc_UpdateSourceUrl"));
                         }
                         if (previousChannel != s.Update_Channel && s.UpdateCheckEnabled) UpdateBridge.CheckNow();
@@ -708,12 +709,12 @@ namespace TimingShow.Options
                         s.Debug_SkipTlsValidation = NewUIWidgets.Toggle("Toggle_DebugSkipTls", s.Debug_SkipTlsValidation, null, 0f, UpdateBridge.Supported);
                     }
 
-                    s.Diag_BoundsIntervalSec = NewUIWidgets.FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, s.Diag_BoundsIntervalSec, 0.1f, 5f);
-                    s.Diag_BoundsTolerancePx = NewUIWidgets.FloatField("Label_DiagBoundsTolerance", ref _diagBoundsToleranceText, s.Diag_BoundsTolerancePx, 0f, 4f);
-                    s.Diag_BoundsLogLimit = NewUIWidgets.IntField("Label_DiagBoundsLogLimit", ref _diagBoundsLogLimitText, s.Diag_BoundsLogLimit, 1, 200);
-                    s.Diag_BoundsLogRepeatSec = NewUIWidgets.FloatField("Label_DiagBoundsRepeat", ref _diagBoundsRepeatText, s.Diag_BoundsLogRepeatSec, 0f, 30f);
-                    s.Diag_ScatterWarningLimit = NewUIWidgets.IntField("Label_ScatterWarningLimit", ref _scatterWarningLimitText, s.Diag_ScatterWarningLimit, 0, 50);
-                    s.LogListDrawBudget = NewUIWidgets.IntField("Label_LogListDrawBudget", ref _logListDrawBudgetText, s.LogListDrawBudget, 4, 400);
+                    s.Diag_BoundsIntervalSec = NewUIWidgets.FloatField("Label_DiagBoundsInterval", ref _diagBoundsIntervalText, s.Diag_BoundsIntervalSec, 0.1f, 5f, Defaults.Diag_BoundsIntervalSec);
+                    s.Diag_BoundsTolerancePx = NewUIWidgets.FloatField("Label_DiagBoundsTolerance", ref _diagBoundsToleranceText, s.Diag_BoundsTolerancePx, 0f, 4f, Defaults.Diag_BoundsTolerancePx);
+                    s.Diag_BoundsLogLimit = NewUIWidgets.IntField("Label_DiagBoundsLogLimit", ref _diagBoundsLogLimitText, s.Diag_BoundsLogLimit, 1, 200, Defaults.Diag_BoundsLogLimit);
+                    s.Diag_BoundsLogRepeatSec = NewUIWidgets.FloatField("Label_DiagBoundsRepeat", ref _diagBoundsRepeatText, s.Diag_BoundsLogRepeatSec, 0f, 30f, Defaults.Diag_BoundsLogRepeatSec);
+                    s.Diag_ScatterWarningLimit = NewUIWidgets.IntField("Label_ScatterWarningLimit", ref _scatterWarningLimitText, s.Diag_ScatterWarningLimit, 0, 50, Defaults.Diag_ScatterWarningLimit);
+                    s.LogListDrawBudget = NewUIWidgets.IntField("Label_LogListDrawBudget", ref _logListDrawBudgetText, s.LogListDrawBudget, 4, 400, Defaults.LogListDrawBudget);
                 }
                 EndCard();
             }

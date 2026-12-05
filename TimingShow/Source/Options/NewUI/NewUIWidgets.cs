@@ -13,6 +13,7 @@ namespace TimingShow.Options
         internal const float SwitchWidth = 34f;
         internal const float SwitchHeight = 18f;
         internal const float LabelWidth = 150f;
+        internal const float ResetButtonSize = 20f;
 
         private static readonly Dictionary<string, bool> SectionStates = new Dictionary<string, bool>();
         private static readonly Dictionary<int, string> HexTexts = new Dictionary<int, string>();
@@ -210,18 +211,21 @@ namespace TimingShow.Options
             return value;
         }
 
-        internal static float Slider(string labelKey, float value, float min, float max, string format = "0.###")
+        internal static float Slider(string labelKey, float value, float min, float max, float defaultValue, string format = "0.###")
         {
             Rect row = Row(RowHeight);
             GUI.Label(new Rect(row.x + 8f, row.y, LabelWidth, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
 
+            bool reset = ResetButton(ResetRect(row), Differs(value, defaultValue));
+            if (reset) value = defaultValue;
+
             float trackX = row.x + LabelWidth + 16f;
-            float trackWidth = Mathf.Max(40f, row.xMax - 78f - trackX);
+            float trackWidth = Mathf.Max(40f, row.xMax - 96f - trackX);
             Rect track = new Rect(trackX, row.center.y - 8f, trackWidth, 16f);
             float dragged = SliderCore(track, value, min, max);
 
-            Rect fieldRect = new Rect(row.xMax - 72f, row.y + 2f, 64f, RowHeight - 4f);
-            return SliderValueField(fieldRect, labelKey, dragged, min, max, format, dragged != value);
+            Rect fieldRect = new Rect(row.xMax - 92f, row.y + 2f, 64f, RowHeight - 4f);
+            return SliderValueField(fieldRect, labelKey, dragged, min, max, format, dragged != value || reset);
         }
 
         private static float SliderValueField(Rect rect, string labelKey, float value, float min, float max, string format, bool forceText)
@@ -245,9 +249,9 @@ namespace TimingShow.Options
             return value;
         }
 
-        internal static int IntSlider(string labelKey, int value, int min, int max)
+        internal static int IntSlider(string labelKey, int value, int min, int max, int defaultValue)
         {
-            return Mathf.RoundToInt(Slider(labelKey, value, min, max, "0"));
+            return Mathf.RoundToInt(Slider(labelKey, value, min, max, defaultValue, "0"));
         }
 
         internal static float SliderCore(Rect track, float value, float min, float max)
@@ -302,13 +306,18 @@ namespace TimingShow.Options
             return Mathf.Lerp(min, max, ratio);
         }
 
-        internal static int IntField(string labelKey, ref string text, int value, int min, int max)
+        internal static int IntField(string labelKey, ref string text, int value, int min, int max, int defaultValue)
         {
             Rect row = Row(RowHeight);
             GUI.Label(new Rect(row.x + 8f, row.y, LabelWidth, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
 
+            if (ResetButton(ResetRect(row), value != defaultValue))
+            {
+                value = defaultValue;
+                text = null;
+            }
             if (text == null) text = value.ToString(CultureInfo.InvariantCulture);
-            Rect fieldRect = new Rect(row.xMax - 72f, row.y + 2f, 64f, RowHeight - 4f);
+            Rect fieldRect = new Rect(row.xMax - 92f, row.y + 2f, 64f, RowHeight - 4f);
             bool focused;
             string edited = TextField(fieldRect, text, out focused);
             if (edited != text && IsNumberDraft(edited, true))
@@ -325,13 +334,18 @@ namespace TimingShow.Options
             return value;
         }
 
-        internal static float FloatField(string labelKey, ref string text, float value, float min, float max)
+        internal static float FloatField(string labelKey, ref string text, float value, float min, float max, float defaultValue)
         {
             Rect row = Row(RowHeight);
             GUI.Label(new Rect(row.x + 8f, row.y, LabelWidth, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
 
+            if (ResetButton(ResetRect(row), Differs(value, defaultValue)))
+            {
+                value = defaultValue;
+                text = null;
+            }
             if (text == null) text = value.ToString("0.###", CultureInfo.InvariantCulture);
-            Rect fieldRect = new Rect(row.xMax - 72f, row.y + 2f, 64f, RowHeight - 4f);
+            Rect fieldRect = new Rect(row.xMax - 92f, row.y + 2f, 64f, RowHeight - 4f);
             bool focused;
             string edited = TextField(fieldRect, text, out focused);
             if (edited != text && IsNumberDraft(edited, false))
@@ -348,11 +362,12 @@ namespace TimingShow.Options
             return value;
         }
 
-        internal static string TextRow(string labelKey, string text, float fieldWidth = 160f)
+        internal static string TextRow(string labelKey, string text, float fieldWidth, string defaultValue)
         {
             Rect row = Row(RowHeight);
-            GUI.Label(new Rect(row.x + 8f, row.y, row.width - fieldWidth - 24f, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
-            Rect fieldRect = new Rect(row.xMax - fieldWidth - 8f, row.y + 3f, fieldWidth, RowHeight - 6f);
+            GUI.Label(new Rect(row.x + 8f, row.y, row.width - fieldWidth - 32f, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
+            if (ResetButton(ResetRect(row), !string.Equals(text, defaultValue ?? string.Empty, StringComparison.Ordinal))) text = defaultValue;
+            Rect fieldRect = new Rect(row.xMax - fieldWidth - 32f, row.y + 3f, fieldWidth, RowHeight - 6f);
             return TextField(fieldRect, text);
         }
 
@@ -421,6 +436,39 @@ namespace TimingShow.Options
         private static void DrawFieldFrame(Rect rect, bool focused)
         {
             NewUISkin.DrawBorder(rect, NewUISkin.ElementRadius, 1f, focused ? NewUISkin.Accent : NewUISkin.Border, NewUISkin.Field);
+        }
+
+        private static Rect ResetRect(Rect row)
+        {
+            return new Rect(row.xMax - ResetButtonSize - 4f, row.y + (row.height - ResetButtonSize) * 0.5f, ResetButtonSize, ResetButtonSize);
+        }
+
+        internal static bool ResetButton(Rect rect, bool active)
+        {
+            Event current = Event.current;
+            bool hover = active && rect.Contains(current.mousePosition);
+            if (hover) NewUISkin.DrawRounded(rect, 5f, NewUISkin.ElementHover);
+
+            if (NewUISkin.ResetIcon != null)
+            {
+                Color previous = GUI.color;
+                GUI.color = active ? (hover ? NewUISkin.Text : NewUISkin.TextMuted) : NewUISkin.Fade(NewUISkin.TextMuted, 0.35f);
+                GUI.DrawTexture(new Rect(rect.x + 3f, rect.y + 3f, rect.width - 6f, rect.height - 6f), NewUISkin.ResetIcon, ScaleMode.ScaleToFit, true);
+                GUI.color = previous;
+            }
+
+            return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
+        private static bool Differs(float a, float b)
+        {
+            return Mathf.Abs(a - b) > Mathf.Max(0.0001f, Mathf.Abs(b) * 0.0001f);
+        }
+
+        private static bool SameColor(Color a, Color b)
+        {
+            return Mathf.Abs(a.r - b.r) < 0.002f && Mathf.Abs(a.g - b.g) < 0.002f &&
+                   Mathf.Abs(a.b - b.b) < 0.002f && Mathf.Abs(a.a - b.a) < 0.002f;
         }
 
         internal static string SearchField(Rect rect, string text, string placeholder)
@@ -506,7 +554,7 @@ namespace TimingShow.Options
         {
             int index = _colorIndex++;
             Rect row = Row(RowHeight + 4f);
-            float controlsWidth = 34f + 6f + 90f + 6f + 62f;
+            float controlsWidth = 34f + 6f + 90f + 6f + ResetButtonSize + 8f;
             GUI.Label(new Rect(row.x + 8f, row.y, Mathf.Max(24f, row.width - controlsWidth - 24f), row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
 
             bool expanded = _expandedColor == index;
@@ -520,26 +568,31 @@ namespace TimingShow.Options
             Rect hexRect = new Rect(swatch.xMax + 6f, row.y + 4f, 90f, RowHeight - 4f);
             color = HexField(hexRect, index, color);
 
-            Rect resetRect = new Rect(hexRect.xMax + 6f, row.y + 4f, 62f, RowHeight - 4f);
-            if (ButtonAt(resetRect, i18n.T("Btn_ResetColor"))) color = defaultColor;
+            Rect resetRect = new Rect(hexRect.xMax + 8f, row.y + (row.height - ResetButtonSize) * 0.5f, ResetButtonSize, ResetButtonSize);
+            if (ResetButton(resetRect, !SameColor(color, defaultColor))) color = defaultColor;
 
             if (expanded)
             {
-                color.r = ChannelSlider(index, "R", color.r);
-                color.g = ChannelSlider(index, "G", color.g);
-                color.b = ChannelSlider(index, "B", color.b);
-                color.a = ChannelSlider(index, "A", color.a);
+                color.r = ChannelSlider(index, "R", color.r, defaultColor.r);
+                color.g = ChannelSlider(index, "G", color.g, defaultColor.g);
+                color.b = ChannelSlider(index, "B", color.b, defaultColor.b);
+                color.a = ChannelSlider(index, "A", color.a, defaultColor.a);
             }
             return color;
         }
 
-        private static float ChannelSlider(int index, string channel, float value)
+        private static float ChannelSlider(int index, string channel, float value, float defaultValue)
         {
             Rect row = Row(RowHeight - 4f);
             GUI.Label(new Rect(row.x + 24f, row.y, 20f, row.height), channel, NewUISkin.MutedLabelStyle);
 
             string key = "TimingShowNewUIChannel" + channel + index.ToString(CultureInfo.InvariantCulture);
             string storeKey = channel + index.ToString(CultureInfo.InvariantCulture);
+            if (ResetButton(ResetRect(row), Differs(value, defaultValue)))
+            {
+                value = defaultValue;
+                ChannelTexts[storeKey] = ChannelText(value);
+            }
             Rect fieldRect = new Rect(row.x + 48f, row.y + 2f, 46f, row.height - 4f);
             bool focused = FieldFocused(key, fieldRect);
             string text;
@@ -558,7 +611,7 @@ namespace TimingShow.Options
                     value = parsed / 255f;
             }
 
-            Rect track = new Rect(row.x + 102f, row.center.y - 8f, Mathf.Max(30f, row.width - 102f - 10f), 16f);
+            Rect track = new Rect(row.x + 102f, row.center.y - 8f, Mathf.Max(30f, row.width - 102f - 28f), 16f);
             float dragged = Mathf.Clamp01(SliderCore(track, value, 0f, 1f));
             if (dragged != value)
             {

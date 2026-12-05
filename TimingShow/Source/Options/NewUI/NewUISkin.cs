@@ -60,10 +60,12 @@ namespace TimingShow.Options
         internal static Texture2D WarningIcon;
         internal static Texture2D StatusInfoIcon;
         internal static Texture2D StatusErrorIcon;
+        internal static Texture2D ResetIcon;
 
         private const int WarningIconResolution = 64;
         private const int StatusIconResolution = 64;
         private const int CloseIconResolution = 64;
+        private const int ResetIconResolution = 64;
         private static int _warningIconKey;
         private static Texture2D FoldChevronOpen;
         private static Texture2D FoldChevronClosed;
@@ -207,6 +209,7 @@ namespace TimingShow.Options
                 padding = new RectOffset(40, 40, 9, 9)
             };
             CloseIcon = BuildCloseIcon(CloseIconResolution);
+            ResetIcon = BuildResetIcon(ResetIconResolution);
 
             FieldStyle = new GUIStyle
             {
@@ -711,6 +714,82 @@ namespace TimingShow.Options
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             return texture;
+        }
+
+        private static Texture2D BuildResetIcon(int size)
+        {
+            float center = size * 0.5f;
+            float radius = size * 0.30f;
+            float halfStroke = size * 0.05f;
+            const float GapStart = 60f;
+            const float GapEnd = 118f;
+
+            float headRadians = GapEnd * Mathf.Deg2Rad;
+            Vector2 headCenter = new Vector2(center + Mathf.Cos(headRadians) * radius, center + Mathf.Sin(headRadians) * radius);
+            Vector2 tangent = new Vector2(Mathf.Sin(headRadians), -Mathf.Cos(headRadians));
+            Vector2 normal = new Vector2(Mathf.Cos(headRadians), Mathf.Sin(headRadians));
+            Vector2 tip = headCenter + tangent * (size * 0.20f);
+            Vector2 baseCenter = headCenter - tangent * (size * 0.035f);
+            Vector2 cornerA = baseCenter + normal * (size * 0.115f);
+            Vector2 cornerB = baseCenter - normal * (size * 0.115f);
+            float gapStart = GapStart * Mathf.Deg2Rad;
+            float gapEnd = GapEnd * Mathf.Deg2Rad;
+
+            const int Samples = 4;
+            const int SampleCount = Samples * Samples;
+
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int hits = 0;
+                    for (int sy = 0; sy < Samples; sy++)
+                    {
+                        for (int sx = 0; sx < Samples; sx++)
+                        {
+                            Vector2 point = new Vector2(x + (sx + 0.5f) / Samples, y + (sy + 0.5f) / Samples);
+                            if (IsResetArc(point, center, radius, halfStroke, gapStart, gapEnd) || IsInsideTriangle(point, tip, cornerA, cornerB)) hits++;
+                        }
+                    }
+
+                    if (hits == 0) continue;
+                    pixels[(size - 1 - y) * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(hits * 255f / SampleCount));
+                }
+            }
+
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.hideFlags = HideFlags.DontSave;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private static bool IsResetArc(Vector2 point, float center, float radius, float halfStroke, float gapStart, float gapEnd)
+        {
+            float dx = point.x - center;
+            float dy = point.y - center;
+            float angle = Mathf.Atan2(dy, dx);
+            if (angle < 0f) angle += Mathf.PI * 2f;
+            if (angle > gapStart && angle < gapEnd) return false;
+            return Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - radius) <= halfStroke;
+        }
+
+        private static bool IsInsideTriangle(Vector2 point, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float d1 = Cross(point, a, b);
+            float d2 = Cross(point, b, c);
+            float d3 = Cross(point, c, a);
+            bool negative = d1 < 0f || d2 < 0f || d3 < 0f;
+            bool positive = d1 > 0f || d2 > 0f || d3 > 0f;
+            return !(negative && positive);
+        }
+
+        private static float Cross(Vector2 point, Vector2 a, Vector2 b)
+        {
+            return (a.x - point.x) * (b.y - point.y) - (a.y - point.y) * (b.x - point.x);
         }
 
         private static bool IsWarningStroke(Vector2 point, Vector2[] triangle, Vector2 barStart, Vector2 barEnd, Vector2 dotCenter, float dotRadius, float stroke)
