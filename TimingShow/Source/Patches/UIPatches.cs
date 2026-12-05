@@ -92,7 +92,7 @@ namespace TimingShow.Patches
                 label.ForceMeshUpdate();
                 state.Replaced = label.text;
 
-                if (judge == HitMan.XPerfect)
+                if (judge == HitMan.XPerfect && JColors.ShowsXPerfect)
                     SyncXPerfectBorder(__instance, label.text, targetColor);
             }
 

@@ -170,7 +170,7 @@ namespace TimingShow.HUD
 
             Settings s = ModContext.Settings;
             PlayerSession player = Players.Get(0);
-            bool show = s.HUD_UseJudgeColor && !(Coop.IsCoop && s.Coop_TimingHUD) && player.LastJudge == HitMan.XPerfect;
+            bool show = s.HUD_UseJudgeColor && !(Coop.IsCoop && s.Coop_TimingHUD) && player.LastJudge == HitMan.XPerfect && JColors.ShowsXPerfect;
             instance.SetXPerfectBorder(show, show ? ResolveJudgeColor(player, s) : Color.white, show ? BuildXPerfectBorderText(format, value) : null);
         }
 
