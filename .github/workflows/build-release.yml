@@ -46,7 +46,7 @@ jobs:
       - name: Verify packages
         shell: pwsh
         run: |
-          $packages = @("TimingShow.UMM.zip", "TimingShow.Melon.zip", "TimingShow.Components.zip")
+          $packages = @("TimingShow.UMM.zip", "TimingShow.Melon.zip")
           foreach ($package in $packages) {
             if (-not (Test-Path $package)) {
               Write-Error "$package was not generated."
@@ -95,7 +95,6 @@ jobs:
           gh release create "$env:TAG" `
             "TimingShow.UMM.zip" `
             "TimingShow.Melon.zip" `
-            "TimingShow.Components.zip" `
             --draft `
             --title "$env:TAG" `
             --notes "$env:RELEASE_BODY"
@@ -114,8 +113,7 @@ jobs:
 
           $packages = @(
             @{ Id = "TimingShow"; Zip = "TimingShow.UMM.zip" },
-            @{ Id = "TimingShow.Melon"; Zip = "TimingShow.Melon.zip" },
-            @{ Id = "TimingShow.Components"; Zip = "TimingShow.Components.zip" }
+            @{ Id = "TimingShow.Melon"; Zip = "TimingShow.Melon.zip" }
           )
 
           $json = Get-Content $repoPath -Raw | ConvertFrom-Json
