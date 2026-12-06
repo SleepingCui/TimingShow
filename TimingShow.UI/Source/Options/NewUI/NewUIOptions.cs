@@ -29,6 +29,7 @@ namespace TimingShow.Options
         private static string _scatterMaxPointsText;
         private static string _analyzerPortText;
         private static string _analyzerTimeoutText;
+        private static string _livePortText;
         private static string _diagBoundsIntervalText;
         private static string _diagBoundsToleranceText;
         private static string _diagBoundsLogLimitText;
@@ -637,6 +638,21 @@ namespace TimingShow.Options
                         s.AnalyzerBridgeTimeoutSec = NewUIWidgets.IntField("Label_AnalyzerTimeout", ref _analyzerTimeoutText, s.AnalyzerBridgeTimeoutSec, LogAnalyzerBridge.MinTimeoutSeconds, LogAnalyzerBridge.MaxTimeoutSeconds, Defaults.AnalyzerBridgeTimeoutSec);
                     }
 
+                    bool previousLiveEnabled = s.LiveServerEnabled;
+                    s.LiveServerEnabled = NewUIWidgets.Toggle("Toggle_LiveServer", s.LiveServerEnabled, "Desc_LiveServer");
+                    if (previousLiveEnabled != s.LiveServerEnabled) LiveHitServer.ApplySettings();
+
+                    DrawLiveStatus(LiveHitServer.GetStatus(), s.LiveServerEnabled);
+
+                    if (s.LiveServerEnabled)
+                    {
+                        int previousLivePort = s.LiveServerPort;
+                        s.LiveServerPort = NewUIWidgets.IntField("Label_LivePort", ref _livePortText, s.LiveServerPort, 1, 65535, Defaults.LiveServerPort);
+                        if (previousLivePort != s.LiveServerPort) LiveHitServer.ApplySettings();
+                        if (NewUIWidgets.Button(i18n.T("Btn_OpenLiveAnalyzer"), 220f))
+                            Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(s.LiveServerPort));
+                    }
+
                     NewUIWidgets.Divider();
                     NewUIWidgets.CardTitle("Btn_JudgeCompat");
                     NewUIWidgets.Hint(i18n.T("Label_DetectedVersion") + OptionsWidgets.JudgeVersionName(HitMarginCompat.DetectedVersion) + "  " + i18n.T("Label_ActiveVersion") + OptionsWidgets.JudgeVersionName(HitMarginCompat.Version));
@@ -723,6 +739,13 @@ namespace TimingShow.Options
                 }
                 EndCard();
             }
+        }
+
+        private static void DrawLiveStatus(LiveHitServer.Status status, bool enabled)
+        {
+            string text = LiveStatusText.Build(status, enabled);
+            if (text.Length == 0) return;
+            NewUIWidgets.Hint(i18n.T("Label_CurrentStatus") + ": " + text, LiveStatusText.StatusColor(status));
         }
 
         private static void DrawHookStatus(XPerfectBridge.HookState state)

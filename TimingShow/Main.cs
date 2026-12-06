@@ -45,11 +45,13 @@ namespace TimingShow
                 Patches.InputPatches.Install(ModContext.HarmonyInstance);
             SessionReport.SessionReportHotkey.EnsureHost();
             Ui.UiBridge.SetEnabled(true);
+            Bridge.LiveHitServer.ApplySettings();
         }
 
         public static void Disable()
         {
             ModContext.IsEnabled = false;
+            Bridge.LiveHitServer.Stop();
             Patches.InputPatches.Uninstall(ModContext.HarmonyInstance);
             ModContext.HarmonyInstance?.UnpatchAll(ModContext.HarmonyInstance.Id);
             Players.ResetAll();
@@ -91,6 +93,7 @@ namespace TimingShow
                 return;
             }
             ModContext.Settings.Save(ModContext.DataDirectory);
+            Bridge.LiveHitServer.ApplySettings();
         }
     }
 }

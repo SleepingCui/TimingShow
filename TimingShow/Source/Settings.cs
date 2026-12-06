@@ -290,6 +290,9 @@ namespace TimingShow
         public int AnalyzerBridgePort;
         public int AnalyzerBridgeTimeoutSec = LogAnalyzerBridge.DefaultTimeoutSeconds;
 
+        public bool LiveServerEnabled = true;
+        public int LiveServerPort = LiveHitServer.DefaultPort;
+
         public int Judge_Version;
         public bool Judge_AutoFallback = true;
 
@@ -353,7 +356,7 @@ namespace TimingShow
         
         
         
-        public const int CurrentSettingsVersion = 13;
+        public const int CurrentSettingsVersion = 14;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";
@@ -471,6 +474,12 @@ namespace TimingShow
             if (SettingsVersion < 13 && !AnalyzerBridgeEnabled)
             {
                 AnalyzerBridgeEnabled = true;
+                migrated = true;
+            }
+
+            if (SettingsVersion < 14)
+            {
+                if (LiveServerPort <= 0 || LiveServerPort > 65535) LiveServerPort = LiveHitServer.DefaultPort;
                 migrated = true;
             }
 

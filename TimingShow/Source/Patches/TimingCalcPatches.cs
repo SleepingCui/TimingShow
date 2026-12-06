@@ -329,7 +329,7 @@ namespace TimingShow.Patches
 
             if (isAuto)
             {
-                MarginTrackerAddHitPatch.ApplyAutoHit(timing, angle, ModContext.Settings.EnableLogging);
+                MarginTrackerAddHitPatch.ApplyAutoHit(timing, angle, ModContext.Settings.EnableLogging || Bridge.LiveHitServer.IsRunning);
             }
         }
 

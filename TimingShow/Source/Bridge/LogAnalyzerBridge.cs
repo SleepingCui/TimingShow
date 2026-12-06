@@ -9,7 +9,7 @@ namespace TimingShow.Bridge
 {
     public static class LogAnalyzerBridge
     {
-        private const string AnalyzerUrl = "https://sleepingcui.github.io/adofai_offset_analyzer/";
+        public const string AnalyzerUrl = "https://sleepingcui.github.io/adofai_offset_analyzer/";
         private static readonly object Sync = new object();
         private static TcpListener _listener;
 
@@ -50,6 +50,12 @@ namespace TimingShow.Bridge
             string analyzerUrl = AnalyzerUrl + "?source=" + Uri.EscapeDataString(source) + "&name=" + Uri.EscapeDataString(Path.GetFileName(filePath));
             ModContext.Logger.Log($"server started at 127.0.0.1:{port}");
             return analyzerUrl;
+        }
+
+        public static string CreateLiveUrl(int port)
+        {
+            if (port <= 0 || port > 65535) port = LiveHitServer.DefaultPort;
+            return AnalyzerUrl + "?live=" + port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static void Server(TcpListener listener, string filePath, string token)

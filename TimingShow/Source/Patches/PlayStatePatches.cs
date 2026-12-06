@@ -146,7 +146,9 @@ namespace TimingShow.Patches
                 bool shouldLogAuto = isAuto && ModContext.Settings.LogAutoplay;
                 bool shouldLogPlayer = !isAuto;
 
-                if (!ModContext.IsEnabled || scrController.instance == null || !ModContext.Settings.EnableLogging || (!shouldLogAuto && !shouldLogPlayer))
+                bool writeLog = ModContext.Settings.EnableLogging;
+                bool liveOnly = !writeLog && Bridge.LiveHitServer.IsRunning;
+                if (!ModContext.IsEnabled || scrController.instance == null || (!writeLog && !liveOnly) || (!shouldLogAuto && !shouldLogPlayer))
                 {
                     TimingLogger.CloseSession();
                     return;
@@ -163,7 +165,17 @@ namespace TimingShow.Patches
                     double pitch = conductor != null && conductor.song != null ? conductor.song.pitch : 1.0;
 
                     GameDifficulty.Invalidate();
-                    TimingLogger.StartNewSession(scnGame.instance.levelPath, scnGame.instance.levelData.songFilename, bpm, speed, pitch, GameDifficulty.Read(), ModContext.Settings.LogDirectory, ModContext.Settings.LogBufferSizeKB);
+                    int difficulty = GameDifficulty.Read();
+                    if (writeLog)
+                    {
+                        TimingLogger.StartNewSession(scnGame.instance.levelPath, scnGame.instance.levelData.songFilename, bpm, speed, pitch, difficulty, ModContext.Settings.LogDirectory, ModContext.Settings.LogBufferSizeKB);
+                    }
+                    else
+                    {
+                        int livePlayers = Players.Count;
+                        if (livePlayers < 1) livePlayers = 1;
+                        Bridge.LiveHitServer.BeginSession(scnGame.instance.levelPath, scnGame.instance.levelData.songFilename, bpm, speed, pitch, ModContext.Settings.Logger_ShowAngle, difficulty, livePlayers);
+                    }
                 }
                 catch (Exception e)
                 {

@@ -120,6 +120,7 @@
     <Compile Include="Source\Settings.cs" />
     <Compile Include="Source\HotkeyModifiers.cs" />
     <Compile Include="Source\Bridge\LogAnalyzerBridge.cs" />
+    <Compile Include="Source\Bridge\LiveHitServer.cs" />
     <Compile Include="Source\Diagnostics\PatchGuard.cs" />
     <Compile Include="Source\Diagnostics\PerfStatsRecorder.cs" />
     <Compile Include="Source\Diagnostics\PerfPhases.cs" />
@@ -157,6 +158,7 @@
     <Compile Include="Source\Options\CacheCleaner.cs" />
     <Compile Include="Source\Options\CiVersionBanner.cs" />
     <Compile Include="Source\Options\CiVersionFooter.cs" />
+    <Compile Include="Source\Options\LiveStatusText.cs" />
     <Compile Include="Source\Options\OptionLogList.cs" />
     <Compile Include="Source\Options\Options.cs" />
     <Compile Include="Source\Options\OptionsWidgets.cs" />

@@ -16,6 +16,7 @@ namespace TimingShow.Options
         private static string _maxPointsText;
         private static string _analyzerPortText;
         private static string _analyzerTimeoutText;
+        private static string _livePortText;
         private static string _scatterSampleCountText;
         private static string _scatterMaxPointsText;
         private static string _diagBoundsIntervalText;
@@ -699,6 +700,30 @@ namespace TimingShow.Options
                 IntField("Label_AnalyzerPort", ref _analyzerPortText, ref ModContext.Settings.AnalyzerBridgePort, 0, 65535, 0, 160, 0f);
                 IntField("Label_AnalyzerTimeout", ref _analyzerTimeoutText, ref ModContext.Settings.AnalyzerBridgeTimeoutSec,
                     LogAnalyzerBridge.MinTimeoutSeconds, LogAnalyzerBridge.MaxTimeoutSeconds, LogAnalyzerBridge.DefaultTimeoutSeconds, 160, 0f);
+                }
+
+                LiveHitServer.Status liveStatus = LiveHitServer.GetStatus();
+                bool liveEnabled = ToggleWithDescription(
+                ModContext.Settings.LiveServerEnabled,
+                "Toggle_LiveServer",
+                "Desc_LiveServer",
+                indent: 0f,
+                extraLabelHtml: LiveStatusText.Html(liveStatus, ModContext.Settings.LiveServerEnabled)
+                );
+                if (liveEnabled != ModContext.Settings.LiveServerEnabled)
+                {
+                ModContext.Settings.LiveServerEnabled = liveEnabled;
+                LiveHitServer.ApplySettings();
+                }
+
+                if (liveEnabled)
+                {
+                int previousLivePort = ModContext.Settings.LiveServerPort;
+                IntField("Label_LivePort", ref _livePortText, ref ModContext.Settings.LiveServerPort, 1, 65535, LiveHitServer.DefaultPort, 160, 0f);
+                if (previousLivePort != ModContext.Settings.LiveServerPort)
+                    LiveHitServer.ApplySettings();
+                if (GUILayout.Button(i18n.T("Btn_OpenLiveAnalyzer"), GUILayout.Width(220f)))
+                    Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(ModContext.Settings.LiveServerPort));
                 }
                 GUILayout.Space(8);
 

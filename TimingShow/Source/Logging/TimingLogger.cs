@@ -115,6 +115,9 @@ namespace TimingShow.Logging
             if (_isCurrentSessionBinary)
             {
                 TimingLoggerBinary.StartNewSession(levelPath, songName, bpm, speed, pitch, difficulty, customDir, bufferSize);
+                int livePlayers = Players.Count;
+                if (livePlayers < 1) livePlayers = 1;
+                Bridge.LiveHitServer.BeginSession(levelPath, songName, bpm, speed, pitch, ModContext.Settings.Logger_ShowAngle, difficulty, livePlayers);
                 return;
             }
 
@@ -168,6 +171,11 @@ namespace TimingShow.Logging
                 _writer = null;
                 _playerBuffers = null;
             }
+
+            if (_writer != null)
+            {
+                Bridge.LiveHitServer.BeginSession(levelPath, songName, bpm, speed, pitch, _isCurrentSessionAngle, difficulty, _playerCount);
+            }
         }
         
         public static void LogHit(double timing, double angle, int rawMarginCode, HitMan judge, bool isXP,
@@ -179,6 +187,8 @@ namespace TimingShow.Logging
 
             int playerId = Players.Current.PlayerId;
             if (playerId < 0) playerId = 0;
+
+            Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, logXP, floorId, bpm, speed, pitch, marginScale);
 
             if (_isCurrentSessionBinary)
             {
@@ -249,6 +259,8 @@ namespace TimingShow.Logging
 
         public static void CloseSession()
         {
+            Bridge.LiveHitServer.EndSession("close");
+
             if (_isCurrentSessionBinary)
             {
                 TimingLoggerBinary.CloseSession();
