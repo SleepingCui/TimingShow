@@ -80,9 +80,19 @@ namespace TimingShow.HUD
             if (_shownAt >= 0f) return;
 
             SceneManager.sceneLoaded -= OnSceneLoaded;
+
+            TMP_FontAsset font = TextUI.FindGameFont();
+            if (font == null)
+            {
+                ModLog.UnityLog("Startup hint skipped: no game/TMP font");
+                Destroy(gameObject);
+                _host = null;
+                return;
+            }
+
             try
             {
-                Build();
+                Build(font);
                 _shownAt = Time.unscaledTime;
             }
             catch (System.Exception e)
@@ -93,7 +103,7 @@ namespace TimingShow.HUD
             }
         }
 
-        private void Build()
+        private void Build(TMP_FontAsset font)
         {
             Canvas canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -127,13 +137,9 @@ namespace TimingShow.HUD
             text.fontSize = FontSize;
             text.color = new Color(1f, 1f, 1f, 0.94f);
 
-            TMP_FontAsset font = TextUI.FindGameFont();
-            if (font == null) font = LogGraphFont.Resolve();
-            if (font != null)
-            {
-                text.font = font;
-                LogGraphFont.EnsureGlyphs(font, _message);
-            }
+            text.font = font;
+            if (!font.TryAddCharacters(_message, out string missing) || !string.IsNullOrEmpty(missing))
+                ModLog.UnityLog("Startup hint missing glyphs: " + missing);
 
             Shadow shadow = textObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);

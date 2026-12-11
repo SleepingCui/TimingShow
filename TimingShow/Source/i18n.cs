@@ -64,9 +64,14 @@ namespace TimingShow
 
         public static string T(string key)
         {
-            string curLang = ModContext.Settings?.Language ?? "English";
+            return T(key, ModContext.Settings?.Language ?? "English");
+        }
 
-            if (_langData.TryGetValue(curLang, out var langDict) && langDict.TryGetValue(key, out string text))
+        public static string T(string key, string language)
+        {
+            if (!string.IsNullOrEmpty(language)
+                && _langData.TryGetValue(language, out var langDict)
+                && langDict.TryGetValue(key, out string text))
             {
                 return text;
             }
