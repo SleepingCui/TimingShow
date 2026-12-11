@@ -136,6 +136,8 @@ namespace TimingShow.UMM
         {
             if (_closed || _reloadTried) return;
             if (Installer.State != RepairState.ReadyToLoad) return;
+            // Load on Repaint so the new UI's first DrawSettingsPage starts on the next Layout.
+            if (Event.current.type != EventType.Repaint) return;
 
             _reloadTried = true;
             if (!TimingShow.ModEntry.ReloadUi())

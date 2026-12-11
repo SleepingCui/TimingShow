@@ -81,7 +81,9 @@ namespace TimingShow.Options
             OptionsWidgets.BeginFrame();
             ModContext.LastConfigGuiFrame = Time.frameCount;
             ModContext.UIDirty = true;
-            if (!ModEntry.UiAvailable) Ui.UiComponentInstaller.Poll();
+            // Poll only during Layout: loading the UI between Layout and Repaint would
+            // change the IMGUI layout and leave the previous frame's groups unbalanced.
+            if (!ModEntry.UiAvailable && Event.current.type == EventType.Layout) Ui.UiComponentInstaller.Poll();
 
             if (ModContext.Settings != null && ModContext.Settings.NewSettingsUI && Ui.UiBridge.DrawSettingsPage())
             {
