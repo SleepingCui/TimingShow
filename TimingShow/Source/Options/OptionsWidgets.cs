@@ -8,6 +8,7 @@ namespace TimingShow.Options
     {
         public const float ContentIndent = 40f;
 
+        private static int _fieldIndex;
         private static GUIStyle _activeButtonStyle;
         private static GUIStyle _richToggleStyle;
 
@@ -245,6 +246,24 @@ namespace TimingShow.Options
                 }
             }
             GUILayout.EndHorizontal();
+        }
+
+        public static void TextFieldRow(string labelKey, ref string text, float labelWidth = 160f, float fieldWidth = 200f, float indent = ContentIndent)
+        {
+            bool focused;
+            TextFieldRow(labelKey, ref text, out focused, labelWidth, fieldWidth, indent);
+        }
+
+        public static void TextFieldRow(string labelKey, ref string text, out bool focused, float labelWidth = 160f, float fieldWidth = 200f, float indent = ContentIndent)
+        {
+            string controlName = "TimingShowTextField" + (_fieldIndex++);
+            GUILayout.BeginHorizontal();
+            if (indent > 0) GUILayout.Space(indent);
+            GUILayout.Label(i18n.T(labelKey), GUILayout.Width(labelWidth));
+            GUI.SetNextControlName(controlName);
+            text = GUILayout.TextField(text ?? string.Empty, GUILayout.Width(fieldWidth));
+            GUILayout.EndHorizontal();
+            focused = GUI.GetNameOfFocusedControl() == controlName;
         }
 
         public static void FloatField(string labelKey, ref string text, ref float value, float min, float max, float labelWidth = 190f, float indent = ContentIndent)

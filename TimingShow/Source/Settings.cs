@@ -290,8 +290,15 @@ namespace TimingShow
         public int AnalyzerBridgePort;
         public int AnalyzerBridgeTimeoutSec = LogAnalyzerBridge.DefaultTimeoutSeconds;
 
-        public bool LiveServerEnabled = true;
+        public bool LiveServerEnabled;
+        public string LiveServerAddress = LiveHitServer.DefaultAddress;
         public int LiveServerPort = LiveHitServer.DefaultPort;
+        public int LiveServerHeartbeatSec = LiveHitServer.DefaultHeartbeatSec;
+        public int LiveServerRingCapacity = LiveHitServer.DefaultRingCapacity;
+        public int LiveServerQueueCapacity = LiveHitServer.DefaultQueueCapacity;
+        public bool LiveServerPushAngle = true;
+        public bool LiveServerPushMarginScale = true;
+        public bool LiveServerPushTempo = true;
 
         public int Judge_Version;
         public bool Judge_AutoFallback = true;
@@ -356,7 +363,7 @@ namespace TimingShow
         
         
         
-        public const int CurrentSettingsVersion = 14;
+        public const int CurrentSettingsVersion = 15;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";
@@ -483,6 +490,12 @@ namespace TimingShow
                 migrated = true;
             }
 
+            if (SettingsVersion < 15)
+            {
+                LiveServerEnabled = false;
+                migrated = true;
+            }
+
             if (SettingsVersion < CurrentSettingsVersion)
             {
                 SettingsVersion = CurrentSettingsVersion;
@@ -599,6 +612,11 @@ namespace TimingShow
             Update_SourceUrl = (Update_SourceUrl ?? string.Empty).Trim();
             Update_ProxyUrl = (Update_ProxyUrl ?? string.Empty).Trim();
             Update_SkippedVersion = (Update_SkippedVersion ?? string.Empty).Trim();
+            LiveServerAddress = string.IsNullOrWhiteSpace(LiveServerAddress) ? LiveHitServer.DefaultAddress : LiveServerAddress.Trim();
+            LiveServerPort = Mathf.Clamp(LiveServerPort, 0, 65535);
+            LiveServerHeartbeatSec = Mathf.Clamp(LiveServerHeartbeatSec, LiveHitServer.MinHeartbeatSec, LiveHitServer.MaxHeartbeatSec);
+            LiveServerRingCapacity = Mathf.Clamp(LiveServerRingCapacity, LiveHitServer.MinRingCapacity, LiveHitServer.MaxRingCapacity);
+            LiveServerQueueCapacity = Mathf.Clamp(LiveServerQueueCapacity, LiveHitServer.MinQueueCapacity, LiveHitServer.MaxQueueCapacity);
         }
 
         public static int ChannelIndex(string channel)

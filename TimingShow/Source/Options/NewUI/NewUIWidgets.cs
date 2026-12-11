@@ -364,11 +364,17 @@ namespace TimingShow.Options
 
         internal static string TextRow(string labelKey, string text, float fieldWidth, string defaultValue)
         {
+            bool focused;
+            return TextRow(labelKey, text, fieldWidth, defaultValue, out focused);
+        }
+
+        internal static string TextRow(string labelKey, string text, float fieldWidth, string defaultValue, out bool focused)
+        {
             Rect row = Row(RowHeight);
             GUI.Label(new Rect(row.x + 8f, row.y, row.width - fieldWidth - 32f, row.height), i18n.T(labelKey), NewUISkin.LabelStyle);
             if (ResetButton(ResetRect(row), !string.Equals(text, defaultValue ?? string.Empty, StringComparison.Ordinal))) text = defaultValue;
             Rect fieldRect = new Rect(row.xMax - fieldWidth - 32f, row.y + 3f, fieldWidth, RowHeight - 6f);
-            return TextField(fieldRect, text);
+            return TextField(fieldRect, text, out focused);
         }
 
         internal static string TextField(Rect rect, string text)

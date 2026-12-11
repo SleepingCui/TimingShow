@@ -30,6 +30,10 @@ namespace TimingShow.Options
         private static string _analyzerPortText;
         private static string _analyzerTimeoutText;
         private static string _livePortText;
+        private static string _liveAddressText;
+        private static string _liveHeartbeatText;
+        private static string _liveRingText;
+        private static string _liveQueueText;
         private static string _diagBoundsIntervalText;
         private static string _diagBoundsToleranceText;
         private static string _diagBoundsLogLimitText;
@@ -642,15 +646,47 @@ namespace TimingShow.Options
                     s.LiveServerEnabled = NewUIWidgets.Toggle("Toggle_LiveServer", s.LiveServerEnabled, "Desc_LiveServer");
                     if (previousLiveEnabled != s.LiveServerEnabled) LiveHitServer.ApplySettings();
 
-                    DrawLiveStatus(LiveHitServer.GetStatus(), s.LiveServerEnabled);
+                    LiveHitServer.Status liveStatus = LiveHitServer.GetStatus();
+                    DrawLiveStatus(liveStatus, s.LiveServerEnabled);
 
                     if (s.LiveServerEnabled)
                     {
+                        if (_liveAddressText == null) _liveAddressText = s.LiveServerAddress;
+                        _liveAddressText = NewUIWidgets.TextRow("Label_LiveAddress", _liveAddressText, 180f, Defaults.LiveServerAddress, out bool addressFocused);
+                        if (!addressFocused)
+                        {
+                            string address = (_liveAddressText ?? string.Empty).Trim();
+                            if (!LiveHitServer.IsValidAddress(address)) _liveAddressText = s.LiveServerAddress;
+                            else if (!string.Equals(address, s.LiveServerAddress, StringComparison.Ordinal))
+                            {
+                                s.LiveServerAddress = address;
+                                LiveHitServer.ApplySettings();
+                            }
+                        }
+                        if (!LiveHitServer.IsLoopbackAddress(s.LiveServerAddress)) NewUIWidgets.Hint(i18n.T("Hint_LiveLan"));
+
                         int previousLivePort = s.LiveServerPort;
-                        s.LiveServerPort = NewUIWidgets.IntField("Label_LivePort", ref _livePortText, s.LiveServerPort, 1, 65535, Defaults.LiveServerPort);
+                        s.LiveServerPort = NewUIWidgets.IntField("Label_LivePort", ref _livePortText, s.LiveServerPort, 0, 65535, Defaults.LiveServerPort);
                         if (previousLivePort != s.LiveServerPort) LiveHitServer.ApplySettings();
+
+                        int heartbeat = NewUIWidgets.IntField("Label_LiveHeartbeat", ref _liveHeartbeatText, s.LiveServerHeartbeatSec, LiveHitServer.MinHeartbeatSec, LiveHitServer.MaxHeartbeatSec, Defaults.LiveServerHeartbeatSec);
+                        int ring = NewUIWidgets.IntField("Label_LiveRing", ref _liveRingText, s.LiveServerRingCapacity, LiveHitServer.MinRingCapacity, LiveHitServer.MaxRingCapacity, Defaults.LiveServerRingCapacity);
+                        int queue = NewUIWidgets.IntField("Label_LiveQueue", ref _liveQueueText, s.LiveServerQueueCapacity, LiveHitServer.MinQueueCapacity, LiveHitServer.MaxQueueCapacity, Defaults.LiveServerQueueCapacity);
+                        if (heartbeat != s.LiveServerHeartbeatSec || ring != s.LiveServerRingCapacity || queue != s.LiveServerQueueCapacity)
+                        {
+                            s.LiveServerHeartbeatSec = heartbeat;
+                            s.LiveServerRingCapacity = ring;
+                            s.LiveServerQueueCapacity = queue;
+                            LiveHitServer.ApplySettings();
+                        }
+
+                        NewUIWidgets.Divider();
+                        s.LiveServerPushAngle = NewUIWidgets.Toggle("Toggle_LivePushAngle", s.LiveServerPushAngle);
+                        s.LiveServerPushMarginScale = NewUIWidgets.Toggle("Toggle_LivePushMarginScale", s.LiveServerPushMarginScale);
+                        s.LiveServerPushTempo = NewUIWidgets.Toggle("Toggle_LivePushTempo", s.LiveServerPushTempo, "Desc_LivePushTempo");
+
                         if (NewUIWidgets.Button(i18n.T("Btn_OpenLiveAnalyzer"), 220f))
-                            Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(s.LiveServerPort));
+                            Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(liveStatus.Running ? liveStatus.Port : s.LiveServerPort));
                     }
 
                     NewUIWidgets.Divider();

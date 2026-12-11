@@ -17,6 +17,10 @@ namespace TimingShow.Options
         private static string _analyzerPortText;
         private static string _analyzerTimeoutText;
         private static string _livePortText;
+        private static string _liveAddressText;
+        private static string _liveHeartbeatText;
+        private static string _liveRingText;
+        private static string _liveQueueText;
         private static string _scatterSampleCountText;
         private static string _scatterMaxPointsText;
         private static string _diagBoundsIntervalText;
@@ -718,12 +722,37 @@ namespace TimingShow.Options
 
                 if (liveEnabled)
                 {
+                if (_liveAddressText == null) _liveAddressText = ModContext.Settings.LiveServerAddress;
+                TextFieldRow("Label_LiveAddress", ref _liveAddressText, out bool addressFocused, 160f, 200f, 0f);
+                if (!addressFocused)
+                {
+                    string address = (_liveAddressText ?? string.Empty).Trim();
+                    if (!LiveHitServer.IsValidAddress(address)) _liveAddressText = ModContext.Settings.LiveServerAddress;
+                    else if (!string.Equals(address, ModContext.Settings.LiveServerAddress, StringComparison.Ordinal))
+                    {
+                        ModContext.Settings.LiveServerAddress = address;
+                        LiveHitServer.ApplySettings();
+                    }
+                }
+                if (!LiveHitServer.IsLoopbackAddress(ModContext.Settings.LiveServerAddress))
+                    IndentedLabel("<color=#888888>" + i18n.T("Hint_LiveLan") + "</color>", 0f);
                 int previousLivePort = ModContext.Settings.LiveServerPort;
-                IntField("Label_LivePort", ref _livePortText, ref ModContext.Settings.LiveServerPort, 1, 65535, LiveHitServer.DefaultPort, 160, 0f);
+                IntField("Label_LivePort", ref _livePortText, ref ModContext.Settings.LiveServerPort, 0, 65535, LiveHitServer.DefaultPort, 160, 0f);
                 if (previousLivePort != ModContext.Settings.LiveServerPort)
                     LiveHitServer.ApplySettings();
+                int previousHeartbeat = ModContext.Settings.LiveServerHeartbeatSec;
+                int previousRing = ModContext.Settings.LiveServerRingCapacity;
+                int previousQueue = ModContext.Settings.LiveServerQueueCapacity;
+                IntField("Label_LiveHeartbeat", ref _liveHeartbeatText, ref ModContext.Settings.LiveServerHeartbeatSec, LiveHitServer.MinHeartbeatSec, LiveHitServer.MaxHeartbeatSec, LiveHitServer.DefaultHeartbeatSec, 160, 0f);
+                IntField("Label_LiveRing", ref _liveRingText, ref ModContext.Settings.LiveServerRingCapacity, LiveHitServer.MinRingCapacity, LiveHitServer.MaxRingCapacity, LiveHitServer.DefaultRingCapacity, 160, 0f);
+                IntField("Label_LiveQueue", ref _liveQueueText, ref ModContext.Settings.LiveServerQueueCapacity, LiveHitServer.MinQueueCapacity, LiveHitServer.MaxQueueCapacity, LiveHitServer.DefaultQueueCapacity, 160, 0f);
+                if (previousHeartbeat != ModContext.Settings.LiveServerHeartbeatSec || previousRing != ModContext.Settings.LiveServerRingCapacity || previousQueue != ModContext.Settings.LiveServerQueueCapacity)
+                    LiveHitServer.ApplySettings();
+                Toggle(ref ModContext.Settings.LiveServerPushAngle, "Toggle_LivePushAngle", 0f);
+                Toggle(ref ModContext.Settings.LiveServerPushMarginScale, "Toggle_LivePushMarginScale", 0f);
+                Toggle(ref ModContext.Settings.LiveServerPushTempo, "Toggle_LivePushTempo", 0f);
                 if (GUILayout.Button(i18n.T("Btn_OpenLiveAnalyzer"), GUILayout.Width(220f)))
-                    Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(ModContext.Settings.LiveServerPort));
+                    Application.OpenURL(LogAnalyzerBridge.CreateLiveUrl(liveStatus.Running ? liveStatus.Port : ModContext.Settings.LiveServerPort));
                 }
                 GUILayout.Space(8);
 

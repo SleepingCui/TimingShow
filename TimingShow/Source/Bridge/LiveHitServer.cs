@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -13,11 +14,18 @@ namespace TimingShow.Bridge
     {
         public const int ProtocolVersion = 1;
         public const int DefaultPort = 17832;
+        public const string DefaultAddress = "127.0.0.1";
+        public const int DefaultHeartbeatSec = 5;
+        public const int MinHeartbeatSec = 1;
+        public const int MaxHeartbeatSec = 30;
+        public const int DefaultRingCapacity = 8192;
+        public const int MinRingCapacity = 256;
+        public const int MaxRingCapacity = 65536;
+        public const int DefaultQueueCapacity = 16384;
+        public const int MinQueueCapacity = 256;
+        public const int MaxQueueCapacity = 131072;
 
-        private const int RingCapacity = 8192;
-        private const int QueueCapacity = 16384;
         private const int MaxHeaderBytes = 16384;
-        private const int HeartbeatMs = 5000;
         private const int RequestTimeoutMs = 10000;
         private const string AnalyzerOrigin = "https://sleepingcui.github.io";
         private const string ContentType = "application/x-ndjson; charset=utf-8";
@@ -31,7 +39,7 @@ namespace TimingShow.Bridge
         private sealed class Client
         {
             public TcpClient Tcp;
-            public readonly BlockingCollection<byte[]> Queue = new BlockingCollection<byte[]>(QueueCapacity);
+            public BlockingCollection<byte[]> Queue;
             public volatile bool Closed;
         }
 
@@ -42,6 +50,12 @@ namespace TimingShow.Bridge
         private static TcpListener _listener;
         private static volatile bool _running;
         private static int _port;
+        private static int _requestedPort;
+        private static string _address = DefaultAddress;
+        private static string _host = DefaultAddress;
+        private static int _ringCapacity = DefaultRingCapacity;
+        private static int _queueCapacity = DefaultQueueCapacity;
+        private static int _heartbeatMs = DefaultHeartbeatSec * 1000;
         private static long _seq;
         private static long _session;
         private static long _headerSeq;
@@ -55,6 +69,7 @@ namespace TimingShow.Bridge
         public struct Status
         {
             public bool Running;
+            public string Host;
             public int Port;
             public int Clients;
             public bool HasSession;
@@ -81,6 +96,7 @@ namespace TimingShow.Bridge
             lock (Sync)
             {
                 status.Running = _running;
+                status.Host = _host;
                 status.Port = _port;
                 status.Clients = Clients.Count;
                 status.HasSession = _headerLine != null;
@@ -101,38 +117,79 @@ namespace TimingShow.Bridge
                 Stop();
                 return;
             }
-            Start(settings.LiveServerPort);
+            Start();
         }
 
-        public static void Start(int requestedPort)
+        public static void Start()
         {
-            int port = requestedPort > 0 && requestedPort <= 65535 ? requestedPort : DefaultPort;
+            Settings settings = ModContext.Settings;
+            string address = settings == null ? DefaultAddress : settings.LiveServerAddress;
+            if (string.IsNullOrWhiteSpace(address)) address = DefaultAddress;
+            address = address.Trim();
+            int requestedPort = settings == null ? DefaultPort : settings.LiveServerPort;
+            if (requestedPort < 0 || requestedPort > 65535) requestedPort = DefaultPort;
+            _heartbeatMs = ClampInt(settings == null ? DefaultHeartbeatSec : settings.LiveServerHeartbeatSec, MinHeartbeatSec, MaxHeartbeatSec) * 1000;
+            _ringCapacity = ClampInt(settings == null ? DefaultRingCapacity : settings.LiveServerRingCapacity, MinRingCapacity, MaxRingCapacity);
+            _queueCapacity = ClampInt(settings == null ? DefaultQueueCapacity : settings.LiveServerQueueCapacity, MinQueueCapacity, MaxQueueCapacity);
+
             lock (Sync)
             {
-                if (_running && _port == port) return;
+                if (_running && _requestedPort == requestedPort && string.Equals(_address, address, StringComparison.Ordinal)) return;
             }
             Stop();
 
-            TcpListener listener;
-            try
+            IPAddress ip;
+            if (!TryParseAddress(address, out ip))
             {
-                listener = new TcpListener(IPAddress.Loopback, port);
-                listener.Start();
-            }
-            catch (SocketException ex)
-            {
-                ModContext.Logger?.Error($"Live server: cannot listen on 127.0.0.1:{port} ({ex.SocketErrorCode})");
+                ModContext.Logger?.Error($"Live server: invalid listen address \"{address}\"");
                 lock (Sync)
                 {
-                    _lastError = ex.Message;
+                    _lastError = "invalid address: " + address;
                 }
                 return;
             }
 
+            // A busy port falls forward to the next few numbers so one stale
+            // listener (or a second game window) does not disable the feature.
+            TcpListener listener = null;
+            string lastError = null;
+            int attempts = requestedPort == 0 ? 1 : 10;
+            for (int attempt = 0; attempt < attempts; attempt++)
+            {
+                int candidate = requestedPort == 0 ? 0 : requestedPort + attempt;
+                if (candidate > 65535) break;
+                try
+                {
+                    listener = new TcpListener(ip, candidate);
+                    listener.Start();
+                    break;
+                }
+                catch (SocketException ex)
+                {
+                    listener = null;
+                    lastError = ex.Message;
+                }
+            }
+
+            if (listener == null)
+            {
+                ModContext.Logger?.Error($"Live server: cannot listen on {address}:{requestedPort} ({lastError})");
+                lock (Sync)
+                {
+                    _lastError = lastError;
+                }
+                return;
+            }
+
+            int boundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+            string host = DisplayHost(ip);
             lock (Sync)
             {
                 _listener = listener;
-                _port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                _address = address;
+                _host = host;
+                _requestedPort = requestedPort;
+                _port = boundPort;
                 _seq = 0;
                 _session = 0;
                 _headerSeq = 0;
@@ -152,7 +209,7 @@ namespace TimingShow.Bridge
                 Name = "TimingShow.LiveHitServer"
             };
             acceptThread.Start();
-            ModContext.Logger?.Log($"Live server listening on http://127.0.0.1:{_port}/live");
+            ModContext.Logger?.Log($"Live server listening on http://{host}:{boundPort}/live");
         }
 
         public static void Stop()
@@ -245,7 +302,7 @@ namespace TimingShow.Bridge
         private static void PublishLocked(long seq, byte[] line)
         {
             Ring.AddLast(new Entry { Seq = seq, Line = line });
-            while (Ring.Count > RingCapacity) Ring.RemoveFirst();
+            while (Ring.Count > _ringCapacity) Ring.RemoveFirst();
 
             for (int i = Clients.Count - 1; i >= 0; i--)
             {
@@ -364,7 +421,7 @@ namespace TimingShow.Bridge
 
         private static bool AttachClient(TcpClient tcp, long since)
         {
-            var client = new Client { Tcp = tcp };
+            var client = new Client { Tcp = tcp, Queue = new BlockingCollection<byte[]>(_queueCapacity) };
             lock (Sync)
             {
                 if (!_running)
@@ -408,7 +465,7 @@ namespace TimingShow.Bridge
                 while (!client.Closed && _running)
                 {
                     byte[] line;
-                    if (!client.Queue.TryTake(out line, HeartbeatMs))
+                    if (!client.Queue.TryTake(out line, _heartbeatMs))
                     {
                         line = Encode("{\"t\":\"ping\",\"ts\":" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "}");
                     }
@@ -579,6 +636,7 @@ namespace TimingShow.Bridge
                 builder.Append(",\"session\":").Append(_session);
                 builder.Append(",\"hits\":").Append(_sessionHits);
                 builder.Append(",\"live\":").Append(_headerLine != null && !_sessionEnded ? "true" : "false");
+                builder.Append(",\"host\":\"").Append(Escape(_host)).Append('"');
                 builder.Append(",\"clients\":").Append(Clients.Count);
                 builder.Append(",\"buffered\":").Append(Ring.Count);
                 builder.Append(",\"formatVersion\":").Append(Logging.TimingLogger.FormatVersion);
@@ -619,9 +677,15 @@ namespace TimingShow.Bridge
             builder.Append(',').Append(rawMarginCode);
             builder.Append(',').Append(judgeCode);
             builder.Append(',').Append(isXP ? 1 : 0);
+            // Disabled payload fields stay in place as nulls: the tuple is
+            // positional, so dropping a column would shift every later one.
+            Settings settings = ModContext.Settings;
+            bool pushAngle = settings == null || settings.LiveServerPushAngle;
+            bool pushScale = settings == null || settings.LiveServerPushMarginScale;
+            bool pushTempo = settings == null || settings.LiveServerPushTempo;
             bool hasParams = tbpm > 0 && speed > 0 && pitch > 0;
             builder.Append(',');
-            if (hasParams && !double.IsNaN(angle) && !double.IsInfinity(angle)) builder.Append(angle.ToString("F4", CultureInfo.InvariantCulture));
+            if (pushAngle && hasParams && !double.IsNaN(angle) && !double.IsInfinity(angle)) builder.Append(angle.ToString("F4", CultureInfo.InvariantCulture));
             else builder.Append("null");
             builder.Append(',');
             if (hasParams) builder.Append(Num(speed)); else builder.Append("null");
@@ -629,12 +693,13 @@ namespace TimingShow.Bridge
             if (hasParams) builder.Append(Num(pitch)); else builder.Append("null");
             builder.Append(',').Append(floorId >= 0 ? floorId : -1);
             builder.Append(',');
-            if (marginScale > 0 && !float.IsInfinity(marginScale)) builder.Append(marginScale.ToString("R", CultureInfo.InvariantCulture));
+            if (!pushScale) builder.Append("null");
+            else if (marginScale > 0 && !float.IsInfinity(marginScale)) builder.Append(marginScale.ToString("R", CultureInfo.InvariantCulture));
             else builder.Append('1');
             builder.Append(',');
-            if (hasParams) builder.Append(Num(tbpm)); else builder.Append("null");
+            if (pushTempo && hasParams) builder.Append(Num(tbpm)); else builder.Append("null");
             builder.Append(',');
-            if (cbpm > 0 && !double.IsInfinity(cbpm)) builder.Append(Num(cbpm)); else builder.Append("null");
+            if (pushTempo && cbpm > 0 && !double.IsInfinity(cbpm)) builder.Append(Num(cbpm)); else builder.Append("null");
             builder.Append("]}");
             return builder.ToString();
         }
@@ -643,6 +708,68 @@ namespace TimingShow.Bridge
         {
             if (double.IsNaN(value) || double.IsInfinity(value)) return "null";
             return value.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        public static bool IsValidAddress(string address)
+        {
+            IPAddress ip;
+            return TryParseAddress(address ?? string.Empty, out ip);
+        }
+
+        public static bool IsLoopbackAddress(string address)
+        {
+            IPAddress ip;
+            if (!TryParseAddress(address ?? string.Empty, out ip)) return false;
+            return IPAddress.IsLoopback(ip);
+        }
+
+        private static int ClampInt(int value, int min, int max)
+        {
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
+        }
+
+        private static bool TryParseAddress(string address, out IPAddress ip)
+        {
+            if (string.Equals(address, "localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                ip = IPAddress.Loopback;
+                return true;
+            }
+            return IPAddress.TryParse(address, out ip);
+        }
+
+        private static string DisplayHost(IPAddress bound)
+        {
+            if (bound.Equals(IPAddress.Any) || bound.Equals(IPAddress.IPv6Any)) return LanAddress();
+            return FormatHost(bound.ToString());
+        }
+
+        private static string FormatHost(string address)
+        {
+            return address.IndexOf(':') >= 0 ? "[" + address + "]" : address;
+        }
+
+        private static string LanAddress()
+        {
+            try
+            {
+                NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < interfaces.Length; i++)
+                {
+                    NetworkInterface nic = interfaces[i];
+                    if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    foreach (UnicastIPAddressInformation info in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (info.Address.AddressFamily == AddressFamily.InterNetwork) return info.Address.ToString();
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return IPAddress.Any.ToString();
         }
 
         private static byte[] Encode(string line)
