@@ -10,8 +10,8 @@ namespace TimingShow.Logging
 {
     public static class TimingLogger
     {
-        public const int FormatVersion = 10;
-        public const int BinaryFormatVersion = 11;
+        public const int FormatVersion = 11;
+        public const int BinaryFormatVersion = 12;
 
         private static StreamWriter _writer;
         private static string _currentFilePath;
@@ -179,7 +179,7 @@ namespace TimingShow.Logging
         }
         
         public static void LogHit(double timing, double angle, int rawMarginCode, HitMan judge, bool isXP,
-            int floorId, double bpm, double speed, double pitch, float marginScale)
+            int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale)
         {
             int judgeCode = (int)judge;
 
@@ -188,12 +188,12 @@ namespace TimingShow.Logging
             int playerId = Players.Current.PlayerId;
             if (playerId < 0) playerId = 0;
 
-            Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, logXP, floorId, bpm, speed, pitch, marginScale);
+            Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, logXP, floorId, tbpm, cbpm, speed, pitch, marginScale);
 
             if (_isCurrentSessionBinary)
             {
                 TimingLoggerBinary.LogHit(timing, angle, rawMarginCode, judgeCode, logXP, playerId,
-                    floorId, bpm, speed, pitch, marginScale);
+                    floorId, tbpm, cbpm, speed, pitch, marginScale);
                 return;
             }
 
@@ -225,13 +225,11 @@ namespace TimingShow.Logging
                 buffer.Append(',');
                 buffer.Append(logXP ? 1 : 0);
 
-                bool hasHitParams = bpm > 0.0 && speed > 0.0 && pitch > 0.0;
+                bool hasHitParams = tbpm > 0.0 && speed > 0.0 && pitch > 0.0;
                 bool hasAngle = hasHitParams && !double.IsNaN(angle) && !double.IsInfinity(angle);
 
                 buffer.Append(',');
                 buffer.Append(hasAngle ? angle.ToString("F4", CultureInfo.InvariantCulture) : "null");
-                buffer.Append(',');
-                buffer.Append(hasHitParams ? bpm.ToString("R", CultureInfo.InvariantCulture) : "null");
                 buffer.Append(',');
                 buffer.Append(hasHitParams ? speed.ToString("R", CultureInfo.InvariantCulture) : "null");
                 buffer.Append(',');
@@ -242,6 +240,10 @@ namespace TimingShow.Logging
                 buffer.Append(marginScale > 0f && !float.IsInfinity(marginScale)
                     ? marginScale.ToString("R", CultureInfo.InvariantCulture)
                     : "1");
+                buffer.Append(',');
+                buffer.Append(hasHitParams ? tbpm.ToString("R", CultureInfo.InvariantCulture) : "null");
+                buffer.Append(',');
+                buffer.Append(cbpm > 0.0 && !double.IsInfinity(cbpm) ? cbpm.ToString("R", CultureInfo.InvariantCulture) : "null");
                 buffer.Append(']');
             }
             catch (Exception ex)

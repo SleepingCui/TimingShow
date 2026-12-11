@@ -37,6 +37,7 @@ namespace TimingShow.Patches
             internal double Bpm;
             internal double Speed;
             internal double Pitch;
+            internal double Cbpm;
             internal float MarginScale;
         }
 
@@ -54,15 +55,21 @@ namespace TimingShow.Patches
         {
             int floorId = -1;
             bool estimated = false;
+            double cbpm = double.NaN;
 
             try
             {
                 if (planet != null && planet.currfloor != null && planet.currfloor.nextfloor != null)
-                    floorId = planet.currfloor.nextfloor.seqID;
+                {
+                    scrFloor hitFloor = planet.currfloor.nextfloor;
+                    floorId = hitFloor.seqID;
+                    cbpm = CalculateCbpm(hitFloor, bpm, speed, pitch);
+                }
             }
             catch (Exception)
             {
                 floorId = -1;
+                cbpm = double.NaN;
             }
 
             if (floorId < 0)
@@ -91,7 +98,20 @@ namespace TimingShow.Patches
             _pendingHit.Bpm = bpm;
             _pendingHit.Speed = speed;
             _pendingHit.Pitch = pitch;
+            _pendingHit.Cbpm = cbpm;
             _pendingHit.MarginScale = HitWindowScale.ReadFloorScale(planet);
+        }
+
+        private static double CalculateCbpm(scrFloor hitFloor, double bpm, double speed, double pitch)
+        {
+            if (hitFloor.nextfloor != null)
+            {
+                double dt = hitFloor.nextfloor.entryTimePitchAdj - hitFloor.entryTimePitchAdj;
+                return dt > 1e-6 ? 60.0 / dt : double.NaN;
+            }
+
+            double tbpm = bpm * speed * pitch;
+            return tbpm > 0.0 ? tbpm : double.NaN;
         }
 
         private static void AppendTimingScatterSample(double timing, double angle, int playerId)
@@ -202,6 +222,7 @@ namespace TimingShow.Patches
                 player.LastBpm = bpm;
                 player.LastSpeed = speed;
                 player.LastPitch = pitch;
+                player.LastCbpm = _pendingHit.Cbpm;
                 player.LastMarginScale = _pendingHit.MarginScale;
 
                 if (!hasParams) return;
@@ -409,7 +430,8 @@ namespace TimingShow.Patches
                 if (allowLog)
                 {
                     TimingLogger.LogHit(timingOverride ?? player.LastTiming, angleOverride ?? player.LastAngle, rawMargin, judge, player.LastIsXP,
-                        player.LastFloorId, player.LastBpm, player.LastSpeed, player.LastPitch, player.LastMarginScale);
+                        player.LastFloorId, player.LastBpm * player.LastSpeed * player.LastPitch, player.LastCbpm,
+                        player.LastSpeed, player.LastPitch, player.LastMarginScale);
                 }
             }
 

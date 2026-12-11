@@ -51,6 +51,7 @@ namespace TimingShow
         public double LastBpm;
         public double LastSpeed = 1.0;
         public double LastPitch = 1.0;
+        public double LastCbpm;
         public float LastMarginScale = 1f;
         public int LastFloorId = -1;
 
@@ -86,6 +87,7 @@ namespace TimingShow
             LastBpm = 0.0;
             LastSpeed = 1.0;
             LastPitch = 1.0;
+            LastCbpm = 0.0;
             LastMarginScale = 1f;
             LastFloorId = -1;
         }

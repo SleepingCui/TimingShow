@@ -214,7 +214,7 @@ namespace TimingShow.Bridge
             }
         }
 
-        public static void PublishHit(int playerId, double timing, double angle, int rawMarginCode, int judgeCode, bool isXP, int floorId, double bpm, double speed, double pitch, float marginScale)
+        public static void PublishHit(int playerId, double timing, double angle, int rawMarginCode, int judgeCode, bool isXP, int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale)
         {
             if (!_running) return;
             lock (Sync)
@@ -225,7 +225,7 @@ namespace TimingShow.Bridge
                 if (settings != null) precision = Math.Max(0, settings.PercLog);
                 long seq = ++_seq;
                 _sessionHits++;
-                PublishLocked(seq, Encode(BuildHitLine(seq, playerId, timing, angle, rawMarginCode, judgeCode, isXP, floorId, bpm, speed, pitch, marginScale, precision)));
+                PublishLocked(seq, Encode(BuildHitLine(seq, playerId, timing, angle, rawMarginCode, judgeCode, isXP, floorId, tbpm, cbpm, speed, pitch, marginScale, precision)));
             }
         }
 
@@ -608,7 +608,7 @@ namespace TimingShow.Bridge
             return builder.ToString();
         }
 
-        private static string BuildHitLine(long seq, int playerId, double timing, double angle, int rawMarginCode, int judgeCode, bool isXP, int floorId, double bpm, double speed, double pitch, float marginScale, int precision)
+        private static string BuildHitLine(long seq, int playerId, double timing, double angle, int rawMarginCode, int judgeCode, bool isXP, int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale, int precision)
         {
             var builder = new StringBuilder(192);
             builder.Append("{\"t\":\"hit\",\"seq\":").Append(seq).Append(",\"session\":").Append(_session).Append(",\"p\":").Append(playerId).Append(",\"d\":[");
@@ -619,12 +619,10 @@ namespace TimingShow.Bridge
             builder.Append(',').Append(rawMarginCode);
             builder.Append(',').Append(judgeCode);
             builder.Append(',').Append(isXP ? 1 : 0);
-            bool hasParams = bpm > 0 && speed > 0 && pitch > 0;
+            bool hasParams = tbpm > 0 && speed > 0 && pitch > 0;
             builder.Append(',');
             if (hasParams && !double.IsNaN(angle) && !double.IsInfinity(angle)) builder.Append(angle.ToString("F4", CultureInfo.InvariantCulture));
             else builder.Append("null");
-            builder.Append(',');
-            if (hasParams) builder.Append(Num(bpm)); else builder.Append("null");
             builder.Append(',');
             if (hasParams) builder.Append(Num(speed)); else builder.Append("null");
             builder.Append(',');
@@ -633,6 +631,10 @@ namespace TimingShow.Bridge
             builder.Append(',');
             if (marginScale > 0 && !float.IsInfinity(marginScale)) builder.Append(marginScale.ToString("R", CultureInfo.InvariantCulture));
             else builder.Append('1');
+            builder.Append(',');
+            if (hasParams) builder.Append(Num(tbpm)); else builder.Append("null");
+            builder.Append(',');
+            if (cbpm > 0 && !double.IsInfinity(cbpm)) builder.Append(Num(cbpm)); else builder.Append("null");
             builder.Append("]}");
             return builder.ToString();
         }

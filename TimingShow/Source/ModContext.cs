@@ -19,6 +19,7 @@ namespace TimingShow
         public float Bpm;
         public float Speed;
         public float Pitch;
+        public float Cbpm;
         public float MarginScale;
         public int RawMargin;
         public bool HasAngle;

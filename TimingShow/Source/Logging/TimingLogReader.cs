@@ -358,25 +358,8 @@ namespace TimingShow.Logging
                     continue;
                 }
 
-                TimingScatterSample sample = new TimingScatterSample();
-                sample.HasJudge = true;
-                sample.TimeMs = float.NaN;
-                sample.Judge = HitMan.Unknown;
-                sample.FloorId = -1;
-
-                double timeMs = double.NaN;
-                double value = 0.0;
-                double angleDeg = double.NaN;
-                double hitBpm = double.NaN;
-                double hitSpeed = double.NaN;
-                double hitPitch = double.NaN;
-                double hitMarginScale = 0.0;
-                int floorId = -1;
-                bool hasFloorField = false;
-                int judgeCode = -1;
-                bool isXp = false;
+                List<double?> cells = new List<double?>(16);
                 bool innerDone = false;
-                int index = 0;
 
                 while (true)
                 {
@@ -396,54 +379,11 @@ namespace TimingShow.Logging
                     if (inner == JsonToken.StartObject || inner == JsonToken.StartArray)
                     {
                         SkipContainer(reader);
-                        index++;
+                        cells.Add(null);
                         continue;
                     }
 
-                    switch (index)
-                    {
-                        case 0:
-                            if (inner != JsonToken.Null) timeMs = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 1:
-                            value = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 2:
-
-                            break;
-                        case 3:
-                            judgeCode = TokenValue(reader.Value, 0);
-                            break;
-                        case 4:
-                            isXp = TokenValue(reader.Value, 0) != 0;
-                            break;
-                        case 5:
-                            if (inner != JsonToken.Null) angleDeg = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 6:
-                            if (inner != JsonToken.Null) hitBpm = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 7:
-                            if (inner != JsonToken.Null) hitSpeed = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 8:
-                            if (inner != JsonToken.Null) hitPitch = TokenValue(reader.Value, 0.0);
-                            break;
-                        case 9:
-                            if (inner != JsonToken.Null)
-                            {
-                                floorId = TokenValue(reader.Value, 0);
-                                hasFloorField = true;
-                            }
-                            break;
-                        case 10:
-                            if (inner != JsonToken.Null) hitMarginScale = TokenValue(reader.Value, 0.0);
-                            break;
-                        default:
-                            break;
-                    }
-
-                    index++;
+                    cells.Add(inner == JsonToken.Null ? (double?)null : TokenValue(reader.Value, 0.0));
                 }
 
                 if (!innerDone)
@@ -452,11 +392,48 @@ namespace TimingShow.Logging
                     return false;
                 }
 
+                double timeMs = CellAt(cells, 0);
+                double value = CellAt(cells, 1);
+                double angleDeg = CellAt(cells, 5);
+                int judgeCode = (int)CellAt(cells, 3);
+                bool isXp = CellAt(cells, 4) != 0.0;
+
+                // v11 writes [time, value, raw, judge, xp, angle, speed, pitch, floor, margin, tbpm, cbpm].
+                // Older files keep bpm at index 6; v11 interim files kept a bpm placeholder there as well.
+                double hitBpm;
+                double hitSpeed;
+                double hitPitch;
+                double hitTbpm = double.NaN;
+                double hitCbpm = double.NaN;
+                double hitMarginScale = double.NaN;
+                double floorCell;
+                if (cells.Count >= 12)
+                {
+                    int offset = cells.Count >= 13 ? 1 : 0;
+                    hitBpm = result.Bpm;
+                    hitSpeed = CellAt(cells, 6 + offset);
+                    hitPitch = CellAt(cells, 7 + offset);
+                    floorCell = CellAt(cells, 8 + offset);
+                    hitMarginScale = CellAt(cells, 9 + offset);
+                    hitTbpm = CellAt(cells, 10 + offset);
+                    hitCbpm = CellAt(cells, 11 + offset);
+                }
+                else
+                {
+                    hitBpm = CellAt(cells, 6);
+                    hitSpeed = CellAt(cells, 7);
+                    hitPitch = CellAt(cells, 8);
+                    floorCell = CellAt(cells, 9);
+                    hitMarginScale = CellAt(cells, 10);
+                }
+
+                TimingScatterSample sample = new TimingScatterSample();
+                sample.HasJudge = true;
                 sample.TimeMs = (float)timeMs;
                 sample.Judge = (HitMan)judgeCode;
                 sample.IsXPerfect = isXp;
                 sample.PlayerId = playerId;
-                sample.FloorId = hasFloorField && floorId >= 0 ? floorId : -1;
+                sample.FloorId = IsFinite(floorCell) && floorCell >= 0.0 ? (int)floorCell : -1;
                 sample.HasFloorId = sample.FloorId >= 0;
 
                 bool hasHitParams = hitBpm > 0.0 && hitSpeed > 0.0 && hitPitch > 0.0;
@@ -477,9 +454,17 @@ namespace TimingShow.Logging
                 }
 
                 if (hitMarginScale > 0.0 && IsFinite(hitMarginScale)) sample.MarginScale = (float)hitMarginScale;
+                if (hitCbpm > 0.0 && IsFinite(hitCbpm)) sample.Cbpm = (float)hitCbpm;
 
                 samples.Add(sample);
             }
+        }
+
+        private static double CellAt(List<double?> cells, int index)
+        {
+            if (index < 0 || index >= cells.Count) return double.NaN;
+            double? cell = cells[index];
+            return cell.HasValue ? cell.Value : double.NaN;
         }
 
         private static bool TryReadBinary(string filePath, out TimingLogData data, out string error)
@@ -648,6 +633,8 @@ namespace TimingShow.Logging
                         float hitBpm = float.NaN;
                         float hitSpeed = float.NaN;
                         float hitPitch = float.NaN;
+                        float hitTbpm = float.NaN;
+                        float hitCbpm = float.NaN;
                         float hitMarginScale = 0f;
                         int floorId = -1;
 
@@ -656,19 +643,41 @@ namespace TimingShow.Logging
                             try
                             {
                                 angleDeg = reader.ReadSingle();
-                                hitBpm = reader.ReadSingle();
-                                hitSpeed = reader.ReadSingle();
-                                hitPitch = reader.ReadSingle();
-
-                                int decodedFloorId;
-                                if (!VarInt.TryRead(reader, out decodedFloorId))
+                                if (result.FormatVersion >= 12)
                                 {
-                                    result.Truncated = true;
-                                    break;
-                                }
-                                floorId = decodedFloorId;
+                                    // v12 drops the per-hit bpm; the header bpm applies to the whole session.
+                                    hitSpeed = reader.ReadSingle();
+                                    hitPitch = reader.ReadSingle();
 
-                                if (result.FormatVersion >= 11) hitMarginScale = reader.ReadSingle();
+                                    int decodedFloorId;
+                                    if (!VarInt.TryRead(reader, out decodedFloorId))
+                                    {
+                                        result.Truncated = true;
+                                        break;
+                                    }
+                                    floorId = decodedFloorId;
+
+                                    hitMarginScale = reader.ReadSingle();
+                                    hitTbpm = reader.ReadSingle();
+                                    hitCbpm = reader.ReadSingle();
+                                    hitBpm = (float)result.Bpm;
+                                }
+                                else
+                                {
+                                    hitBpm = reader.ReadSingle();
+                                    hitSpeed = reader.ReadSingle();
+                                    hitPitch = reader.ReadSingle();
+
+                                    int decodedFloorId;
+                                    if (!VarInt.TryRead(reader, out decodedFloorId))
+                                    {
+                                        result.Truncated = true;
+                                        break;
+                                    }
+                                    floorId = decodedFloorId;
+
+                                    if (result.FormatVersion >= 11) hitMarginScale = reader.ReadSingle();
+                                }
                             }
                             catch (EndOfStreamException)
                             {
@@ -687,7 +696,7 @@ namespace TimingShow.Logging
                         sample.FloorId = floorId >= 0 ? floorId : -1;
                         sample.HasFloorId = sample.FloorId >= 0;
 
-                        bool hasHitParams = hitBpm > 0f && hitSpeed > 0f && hitPitch > 0f;
+                        bool hasHitParams = hitBpm > 0f && hitSpeed > 0f && hitPitch > 0f && !(result.FormatVersion >= 12 && !(hitTbpm > 0f));
                         sample.HasHitParams = hasHitParams;
                         if (hasHitParams)
                         {
@@ -703,6 +712,7 @@ namespace TimingShow.Logging
                         }
 
                         if (hitMarginScale > 0f && IsFinite(hitMarginScale)) sample.MarginScale = hitMarginScale;
+                        if (hitCbpm > 0f && IsFinite(hitCbpm)) sample.Cbpm = hitCbpm;
 
                         samples.Add(sample);
                     }

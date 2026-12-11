@@ -100,7 +100,7 @@ namespace TimingShow.Logging
         
         
         public static void LogHit(double timing, double angle, int rawMarginCode, int judgeCode, bool isXP, int playerId,
-            int floorId, double bpm, double speed, double pitch, float marginScale)
+            int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale)
         {
             if (_writer == null) return;
 
@@ -119,13 +119,14 @@ namespace TimingShow.Logging
                 VarInt.Write(_writer, judgeCode);
                 _writer.Write((byte)(isXP ? 1 : 0));
 
-                bool hasHitParams = bpm > 0.0 && speed > 0.0 && pitch > 0.0;
+                bool hasHitParams = tbpm > 0.0 && speed > 0.0 && pitch > 0.0;
                 _writer.Write(hasHitParams ? SafeFloat(angle) : float.NaN);
-                _writer.Write(hasHitParams ? SafeFloat(bpm) : float.NaN);
                 _writer.Write(hasHitParams ? SafeFloat(speed) : float.NaN);
                 _writer.Write(hasHitParams ? SafeFloat(pitch) : float.NaN);
                 VarInt.Write(_writer, floorId >= 0 ? floorId : -1);
                 _writer.Write(marginScale > 0f && !float.IsInfinity(marginScale) ? marginScale : 1f);
+                _writer.Write(hasHitParams ? SafeFloat(tbpm) : float.NaN);
+                _writer.Write(cbpm > 0.0 && !double.IsInfinity(cbpm) ? SafeFloat(cbpm) : float.NaN);
             }
             catch (Exception ex)
             {
