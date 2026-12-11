@@ -99,6 +99,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Source\HUD\ILogGraphSettingsHost.cs" />
+    <Compile Include="Source\HUD\LogGraph\Font\LogGraphFont.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfData.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Acf\LogAcfDrawer.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Combo\LogComboData.cs" />
@@ -150,6 +151,21 @@
     <Compile Include="Source\Options\NewUI\NewUIOptions.cs" />
     <Compile Include="Source\Options\NewUI\NewUIUpdateBanner.cs" />
     <Compile Include="Source\Ui\TimingShowUiModule.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="embedded\SourceHanSansSC-Regular.otf.dfl" LogicalName="TimingShow.Assets.SourceHanSansSC-Regular.otf" />
+    <EmbeddedResource Include="embedded\GmarketSansMedium.otf.dfl" LogicalName="TimingShow.Assets.GmarketSansMedium.otf" />
+    <EmbeddedResource Include="embedded\OFL.txt.dfl" LogicalName="TimingShow.Assets.OFL.txt" />
+  </ItemGroup>
+  <Target Name="PackEmbeddedAssets" BeforeTargets="PrepareResources"
+          Inputs="$(MSBuildProjectDirectory)\Assets\SourceHanSansSC-Regular.otf;$(MSBuildProjectDirectory)\Assets\GmarketSansMedium.otf;$(MSBuildProjectDirectory)\Assets\OFL.txt"
+          Outputs="$(MSBuildProjectDirectory)\embedded\SourceHanSansSC-Regular.otf.dfl;$(MSBuildProjectDirectory)\embedded\GmarketSansMedium.otf.dfl;$(MSBuildProjectDirectory)\embedded\OFL.txt.dfl">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\tools\Pack-EmbeddedAssets.ps1&quot;" />
+  </Target>
+  <ItemGroup>
+    <None Include="Assets\SourceHanSansSC-Regular.otf" />
+    <None Include="Assets\GmarketSansMedium.otf" />
+    <None Include="Assets\OFL.txt" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TimingShow\TimingShow.csproj">

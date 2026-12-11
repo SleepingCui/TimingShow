@@ -200,7 +200,7 @@ namespace TimingShow.HUD
 
         private static string EnsureBundledAssets(string fontResource, string fontFileName)
         {
-            string assetsDir = CacheDirectory();
+            string assetsDir = ModContext.FontCacheDirectory();
             string fontPath = Path.Combine(assetsDir, fontFileName);
             string licensePath = Path.Combine(assetsDir, BundledLicenseFileName);
 
@@ -217,25 +217,6 @@ namespace TimingShow.HUD
             ExtractIfChanged(fontResource, fontPath);
             ExtractIfChanged(BundledLicenseResource, licensePath);
             return fontPath;
-        }
-
-        internal static string CacheDirectory()
-        {
-            if (ModContext.IsMelon && !string.IsNullOrEmpty(ModContext.DataDirectory))
-                return Path.Combine(ModContext.DataDirectory, "Cache");
-
-            string root = null;
-            try
-            {
-                root = Application.temporaryCachePath;
-            }
-            catch (Exception)
-            {
-                // Unity not fully initialized; fall through to the OS temp directory.
-            }
-
-            if (string.IsNullOrEmpty(root)) root = Path.GetTempPath();
-            return Path.Combine(root, "TimingShow");
         }
 
         // Unity's Font API needs a real file path, so the bundled font must live on

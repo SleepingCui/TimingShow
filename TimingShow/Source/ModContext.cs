@@ -1,5 +1,7 @@
 using HarmonyLib;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using TimingShow.HUD;
 
@@ -44,6 +46,24 @@ namespace TimingShow
         public static string DataDirectory
         {
             get { return string.IsNullOrEmpty(DataPath) ? ModPath : DataPath; }
+        }
+
+        internal static string FontCacheDirectory()
+        {
+            if (IsMelon && !string.IsNullOrEmpty(DataDirectory))
+                return Path.Combine(DataDirectory, "Cache");
+
+            string root = null;
+            try
+            {
+                root = Application.temporaryCachePath;
+            }
+            catch (Exception)
+            {
+            }
+
+            if (string.IsNullOrEmpty(root)) root = Path.GetTempPath();
+            return Path.Combine(root, "TimingShow");
         }
 
         public static double LastTiming

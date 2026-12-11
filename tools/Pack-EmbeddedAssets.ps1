@@ -1,12 +1,12 @@
 # Pack default assets into DEFLATE-compressed blobs for DLL embedding.
-# Regenerate after changing any file under TimingShow\Assets\ :
+# Regenerate after changing any file under TimingShow.UI\Assets\ :
 #   ./tools/Pack-EmbeddedAssets.ps1
 # The blobs are gitignored build inputs (the ORIGINALS in Assets\ are the tracked
 # source of truth) — CI and local builds regenerate them before msbuild.
 
 param(
-    [string]$SourceDir = (Join-Path $PSScriptRoot '..\TimingShow\Assets'),
-    [string]$OutDir = (Join-Path $PSScriptRoot '..\TimingShow\embedded')
+    [string]$SourceDir = (Join-Path $PSScriptRoot '..\TimingShow.UI\Assets'),
+    [string]$OutDir = (Join-Path $PSScriptRoot '..\TimingShow.UI\embedded')
 )
 
 $ErrorActionPreference = 'Stop'

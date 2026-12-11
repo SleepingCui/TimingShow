@@ -34,13 +34,13 @@ try
         if (-not $?) { throw "Embedded asset packing failed" }
 
         Write-Host "=== Building TimingShow ===" -ForegroundColor Cyan
-        # Rebuild the shared assembly: an incremental build can skip embedding a
-        # regenerated .dfl, leaving the old font inside TimingShow.dll.
-        msbuild TimingShow\TimingShow.csproj /t:Rebuild /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
+        msbuild TimingShow\TimingShow.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow build failed" }
 
         Write-Host "=== Building TimingShow.UI ===" -ForegroundColor Cyan
-        msbuild TimingShow.UI\TimingShow.UI.csproj /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
+        # Rebuild the UI assembly: an incremental build can skip re-embedding a
+        # regenerated .dfl, leaving the old font inside TimingShow.UI.dll.
+        msbuild TimingShow.UI\TimingShow.UI.csproj /t:Rebuild /p:Configuration=Release /p:Platform="AnyCPU" @buildProperties
         if ($LASTEXITCODE -ne 0) { throw "TimingShow.UI build failed" }
 
         Write-Host "=== Building TimingShow.Loader.UMM ===" -ForegroundColor Cyan
@@ -129,20 +129,6 @@ try
         Copy-Item `
             -Path ".\TimingShow\bin\Release\lang.json" `
             -Destination $modDir `
-            -Force
-
-        # The runtime only extracts bundled assets when the destination is missing.
-        # Copy the current fonts/license over the deployed copies so a rebuilt font is
-        # actually used instead of a stale file left from a previous run.
-        $assetsDir = Join-Path $modDir "assets"
-        New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
-        Copy-Item `
-            -Path ".\TimingShow\Assets\SourceHanSansSC-Regular.otf" `
-            -Destination $assetsDir `
-            -Force
-        Copy-Item `
-            -Path ".\TimingShow\Assets\OFL.txt" `
-            -Destination $assetsDir `
             -Force
 
         Start-Sleep -Seconds 1

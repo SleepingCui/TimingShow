@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using TimingShow.HUD;
 using TimingShow.Update;
 
 namespace TimingShow.Options
@@ -19,7 +18,7 @@ namespace TimingShow.Options
 
             DeleteFile(OptionLogList.MetaCachePath, ref files, ref bytes);
             DeleteCacheFolder(OptionLogList.GetCacheDirectory(), ref files, ref bytes);
-            DeleteCacheFolder(LogGraphFont.CacheDirectory(), ref files, ref bytes);
+            DeleteCacheFolder(ModContext.FontCacheDirectory(), ref files, ref bytes);
             DeleteUpdateLeftovers(ref files, ref bytes);
 
             OptionLogList.ResetCacheState();
