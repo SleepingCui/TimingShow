@@ -97,8 +97,7 @@ jobs:
             "TimingShow.Melon.zip" `
             --draft `
             --title "$env:TAG" `
-            --notes "$env:RELEASE_BODY" `
-            --generate-notes
+            --notes "$env:RELEASE_BODY"
 
       - name: Update Repository.json
         env:
