@@ -37,6 +37,9 @@ namespace TimingShow.HUD.LogGraphWindow
             private int _logListHover = -1;
             private int _logListSelected = -1;
             private float _logListScroll;
+            private bool _logSortHovered;
+            private bool _logImportHovered;
+            private bool _logSortOpen;
 
             protected override void Awake()
             {
@@ -147,6 +150,30 @@ namespace TimingShow.HUD.LogGraphWindow
                 _logListChipHovered = hovered;
                 SetVerticesDirty();
             }
+
+            internal void SetLogSortHover(bool hovered)
+            {
+                if (_logSortHovered == hovered) return;
+
+                _logSortHovered = hovered;
+                SetVerticesDirty();
+            }
+
+            internal void SetLogImportHover(bool hovered)
+            {
+                if (_logImportHovered == hovered) return;
+
+                _logImportHovered = hovered;
+                SetVerticesDirty();
+            }
+
+            internal void SetLogSortOpen(bool open)
+            {
+                if (_logSortOpen == open) return;
+
+                _logSortOpen = open;
+                SetVerticesDirty();
+            }
             
             internal void MarkDirty()
             {
@@ -195,6 +222,8 @@ namespace TimingShow.HUD.LogGraphWindow
                     SetSettingsHover(false);
                     SetStatsHover(false);
                     SetLogListChipHover(false);
+                    SetLogSortHover(false);
+                    SetLogImportHover(false);
                 }
             }
 
@@ -210,6 +239,8 @@ namespace TimingShow.HUD.LogGraphWindow
                     SetSettingsHover(false);
                     SetStatsHover(false);
                     SetLogListChipHover(false);
+                    SetLogSortHover(false);
+                    SetLogImportHover(false);
                     return;
                 }
 
@@ -244,6 +275,12 @@ namespace TimingShow.HUD.LogGraphWindow
                 SetLogListChipHover(!onClose && !onSettings
                     && local.x >= logMinX && local.x <= logMaxX
                     && local.y >= setMinY && local.y <= setMaxY);
+
+                Rect toolbar = LogListToolbarRect(rect.width, rect.height, _logListVisible);
+                Rect searchRect, sortRect, importRect;
+                LogListToolbarRectsCore(toolbar, UiScale, out searchRect, out sortRect, out importRect);
+                SetLogSortHover(toolbar.width > 0f && sortRect.Contains(local));
+                SetLogImportHover(toolbar.width > 0f && importRect.Contains(local));
             }
             
             protected override void OnRectTransformDimensionsChange()
@@ -441,6 +478,32 @@ namespace TimingShow.HUD.LogGraphWindow
                             new Vector2(logColumn.xMax, logTitleBottom), StatsDividerColor);
                     }
 
+                    Rect toolbar = LogListToolbarRect(w, h, _logListVisible);
+                    if (toolbar.width > 0f && toolbar.height > 0f)
+                    {
+                        Rect searchRect, sortRect, importRect;
+                        LogListToolbarRectsCore(toolbar, UiScale, out searchRect, out sortRect, out importRect);
+
+                        float chipCorner = ButtonCorner(sortRect.height);
+                        int chipSegments = LogRoundedRect.SegmentsFor(chipCorner);
+
+                        Color sortFill = _logSortOpen ? SettingsButtonActiveColor
+                            : (_logSortHovered ? SettingsButtonHoverColor : CloseNormalColor);
+                        Color sortEdge = _logSortOpen ? LogGraphTheme.Accent
+                            : (_logSortHovered ? LogGraphTheme.Border : LogGraphTheme.ChipBorder);
+                        LogRoundedRect.DrawFilled(vh, sortRect, chipCorner, sortFill, sortFill, chipSegments, 0f);
+                        LogRoundedRect.DrawBorder(vh, sortRect, chipCorner, pixel, sortEdge, chipSegments);
+                        DrawSortIcon(vh, sortRect.center, Mathf.Max(4f, sortRect.width - CloseGlyphInset * 2f),
+                            _logSortOpen || _logSortHovered ? LogGraphTheme.TextMain : IconColor);
+
+                        Color importFill = _logImportHovered ? SettingsButtonHoverColor : CloseNormalColor;
+                        Color importEdge = _logImportHovered ? LogGraphTheme.Border : LogGraphTheme.ChipBorder;
+                        LogRoundedRect.DrawFilled(vh, importRect, chipCorner, importFill, importFill, chipSegments, 0f);
+                        LogRoundedRect.DrawBorder(vh, importRect, chipCorner, pixel, importEdge, chipSegments);
+                        DrawImportIcon(vh, importRect.center, Mathf.Max(4f, importRect.width - CloseGlyphInset * 2f),
+                            _logImportHovered ? LogGraphTheme.TextMain : IconColor);
+                    }
+
                     Rect rows = LogListRowsRect(w, h, _logListVisible);
                     if (rows.height > 0f)
                     {
@@ -513,6 +576,47 @@ namespace TimingShow.HUD.LogGraphWindow
                 }
             }
             
+            private static void DrawSortIcon(VertexHelper vh, Vector2 center, float width, Color color)
+            {
+                float thickness = Mathf.Max(1f, Mathf.Round(width * 0.12f));
+                float spacing = Mathf.Max(thickness + 1f, width * 0.30f);
+                float left = center.x - width * 0.5f;
+                float length = width * 0.62f;
+                float[] ratios = { 1f, 0.68f, 0.36f };
+
+                for (int i = 0; i < ratios.Length; i++)
+                {
+                    float rowCenter = center.y + spacing - i * spacing;
+                    DrawQuad(vh, new Vector2(left, rowCenter - thickness * 0.5f),
+                        new Vector2(left + Mathf.Max(thickness, length * ratios[i]), rowCenter + thickness * 0.5f), color);
+                }
+
+                float arrowX = center.x + width * 0.33f;
+                DrawQuad(vh, new Vector2(arrowX - thickness * 0.5f, center.y - spacing * 0.95f),
+                    new Vector2(arrowX + thickness * 0.5f, center.y + spacing * 1.05f), color);
+                DrawThickLine(vh, new Vector2(arrowX - width * 0.13f, center.y - spacing * 0.30f),
+                    new Vector2(arrowX, center.y - spacing * 0.98f), thickness, color);
+                DrawThickLine(vh, new Vector2(arrowX + width * 0.13f, center.y - spacing * 0.30f),
+                    new Vector2(arrowX, center.y - spacing * 0.98f), thickness, color);
+            }
+
+            private static void DrawImportIcon(VertexHelper vh, Vector2 center, float width, Color color)
+            {
+                float thickness = Mathf.Max(1f, Mathf.Round(width * 0.12f));
+                float half = width * 0.5f;
+                float top = center.y + half * 0.62f;
+                float bottom = center.y - half * 0.10f;
+
+                DrawQuad(vh, new Vector2(center.x - thickness * 0.5f, bottom),
+                    new Vector2(center.x + thickness * 0.5f, top), color);
+                DrawThickLine(vh, new Vector2(center.x - half * 0.36f, bottom + half * 0.36f),
+                    new Vector2(center.x, bottom - half * 0.14f), thickness, color);
+                DrawThickLine(vh, new Vector2(center.x + half * 0.36f, bottom + half * 0.36f),
+                    new Vector2(center.x, bottom - half * 0.14f), thickness, color);
+                DrawQuad(vh, new Vector2(center.x - half * 0.74f, center.y - half * 0.64f),
+                    new Vector2(center.x + half * 0.74f, center.y - half * 0.64f + thickness), color);
+            }
+
             private static float ButtonCorner(float size)
             {
                 return Mathf.Min(LogRoundedRect.ControlRadius * UiScale, size * 0.25f);

@@ -75,6 +75,9 @@ namespace TimingShow.HUD.LogGraphWindow
         private const float BaseLogListRowHeight = 34f;
         private const float BaseLogListPadding = 4f;
         private const float BaseLogListGap = 8f;
+        private const float BaseLogListSearchHeight = 24f;
+        private const float BaseLogListActionSize = 20f;
+        private const float BaseLogListActionGap = 4f;
         private const int LogListMaxRows = 40;
         private const float BaseGraphPadding = 0f;
         private const float BaseChartPadding = 0f;
@@ -121,6 +124,9 @@ namespace TimingShow.HUD.LogGraphWindow
         private static float LogListRowHeight => BaseLogListRowHeight * UiScale;
         private static float LogListPadding => BaseLogListPadding * UiScale;
         private static float LogListGap => BaseLogListGap * UiScale;
+        private static float LogListSearchHeight => BaseLogListSearchHeight * UiScale;
+        private static float LogListActionSize => BaseLogListActionSize * UiScale;
+        private static float LogListActionGap => BaseLogListActionGap * UiScale;
         private static float ButtonGap => BaseButtonGap * UiScale;
         private static float GripSize => BaseGripSize * UiScale;
         private static float GripInset => BaseGripInset * UiScale;
@@ -209,8 +215,37 @@ namespace TimingShow.HUD.LogGraphWindow
 
             float pad = BaseLogListPadding * uiScale;
             float title = BaseLogListTitleHeight * uiScale;
+            float toolbar = BaseLogListSearchHeight * uiScale;
             return new Rect(column.x + pad, column.y + pad,
-                Mathf.Max(1f, column.width - pad * 2f), Mathf.Max(1f, column.height - title - pad * 2f));
+                Mathf.Max(1f, column.width - pad * 2f), Mathf.Max(1f, column.height - title - toolbar - pad * 3f));
+        }
+
+        private static Rect LogListToolbarRect(float windowWidth, float windowHeight, bool visible) =>
+            LogListToolbarRectCore(windowWidth, windowHeight, UiScale, visible);
+
+        internal static Rect LogListToolbarRectCore(float windowWidth, float windowHeight, float uiScale, bool visible)
+        {
+            Rect column = LogListRectCore(windowWidth, windowHeight, uiScale, visible);
+            if (column.width <= 0f || column.height <= 0f) return new Rect(0f, 0f, 0f, 0f);
+
+            float pad = BaseLogListPadding * uiScale;
+            float title = BaseLogListTitleHeight * uiScale;
+            float height = Mathf.Max(1f, BaseLogListSearchHeight * uiScale);
+            float top = column.yMax - pad - title;
+            return new Rect(column.xMin + pad, Mathf.Max(column.yMin, top - height),
+                Mathf.Max(1f, column.width - pad * 2f), height);
+        }
+
+        internal static void LogListToolbarRectsCore(Rect toolbar, float uiScale, out Rect search, out Rect sort,
+            out Rect import)
+        {
+            float size = Mathf.Max(1f, Mathf.Min(BaseLogListActionSize * uiScale, toolbar.height));
+            float gap = BaseLogListActionGap * uiScale;
+            float y = toolbar.yMin + (toolbar.height - size) * 0.5f;
+
+            import = new Rect(toolbar.xMax - size, y, size, size);
+            sort = new Rect(import.xMin - gap - size, y, size, size);
+            search = new Rect(toolbar.xMin, toolbar.yMin, Mathf.Max(1f, sort.xMin - gap - toolbar.xMin), toolbar.height);
         }
 
         private static Rect LogListRowRect(Rect rows, int rowIndex, int firstRow)
@@ -464,7 +499,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private RectTransform _distributionRect;
         private DistributionStats _distributionStats;
         private TMP_FontAsset _graphFont;
-        private enum PendingButton { None, Close, Settings, Stats, LogList }
+        private enum PendingButton { None, Close, Settings, Stats, LogList, LogSort, LogImport }
         private PendingButton _pendingButton = PendingButton.None;
         
         private static bool DiagnoseInput
@@ -792,7 +827,8 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_dialogOpen && Input.GetKeyDown(KeyCode.Escape))
                 HideDialog();
 
-            if ((_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen) && Input.GetKeyDown(KeyCode.Escape))
+            if ((_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen || _logSortMenuOpen)
+                && Input.GetKeyDown(KeyCode.Escape))
                 CloseMenus();
 
             SyncSettingsInteraction();
@@ -804,7 +840,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private bool WindowCapturesKeys()
         {
             if (_dialogOpen) return true;
-            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen) return true;
+            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen || _logSortMenuOpen) return true;
             if (_settingsUI != null && _settingsUI.IsOpen) return true;
             return LogRangeField.AnyEditing;
         }

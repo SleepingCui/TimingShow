@@ -354,6 +354,7 @@ namespace TimingShow.HUD.LogGraphWindow
             CloseChartMenu();
             ClosePlayerMenu();
             CloseLogContextMenu();
+            CloseLogSortMenu();
         }
 
         private void OnChartMenuItemSelected(int index)

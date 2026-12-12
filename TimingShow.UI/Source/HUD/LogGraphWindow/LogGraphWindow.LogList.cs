@@ -15,6 +15,19 @@ namespace TimingShow.HUD.LogGraphWindow
     {
         private const float LogListRefreshInterval = 4f;
         private const int LogListMaxEntries = 300;
+        private const float LogListTooltipDelay = 0.6f;
+        private const float LogListTooltipPadding = 7f;
+        private const float LogListTooltipMaxWidth = 380f;
+
+        private enum LogSortMode
+        {
+            ModifiedDescending,
+            ModifiedAscending,
+            NameAscending,
+            NameDescending,
+            SizeDescending,
+            SizeAscending
+        }
 
         private sealed class LogFileEntry
         {
@@ -22,9 +35,25 @@ namespace TimingShow.HUD.LogGraphWindow
             public string FileName;
             public string Meta;
             public DateTime Modified;
+            public long Size;
         }
 
+        private static readonly LogSortMode[] LogSortOrder =
+        {
+            LogSortMode.ModifiedDescending, LogSortMode.ModifiedAscending,
+            LogSortMode.NameAscending, LogSortMode.NameDescending,
+            LogSortMode.SizeDescending, LogSortMode.SizeAscending
+        };
+
+        private static readonly string[] LogSortKeys =
+        {
+            "LogGraph_LogSortNewest", "LogGraph_LogSortOldest",
+            "LogGraph_LogSortNameAsc", "LogGraph_LogSortNameDesc",
+            "LogGraph_LogSortSizeDesc", "LogGraph_LogSortSizeAsc"
+        };
+
         private readonly List<LogFileEntry> _logFiles = new List<LogFileEntry>();
+        private readonly List<LogFileEntry> _logScanEntries = new List<LogFileEntry>();
         private volatile List<LogFileEntry> _logScanResult;
         private volatile bool _logScanRunning;
         private volatile int _logScanGeneration;
@@ -38,6 +67,18 @@ namespace TimingShow.HUD.LogGraphWindow
         private TextMeshProUGUI _logListTitle;
         private TextMeshProUGUI[] _logListRowLabels;
         private TextMeshProUGUI[] _logListRowMetaLabels;
+        private LogRangeField _logSearchField;
+        private string _logSearch = "";
+        private float _logSearchFontSize = -1f;
+        private LogSortMode _logSort = LogSortMode.ModifiedDescending;
+        private LogChartMenu _logSortMenu;
+        private readonly string[] _logSortMenuItems = new string[6];
+        private bool _logSortMenuOpen;
+        private RectTransform _logTooltip;
+        private TextMeshProUGUI _logTooltipText;
+        private float _logTooltipTimer;
+        private int _logTooltipRow = -1;
+        private bool _logTooltipVisible;
         private LogChartMenu _logContextMenu;
         private readonly string[] _logContextMenuItems = new string[3];
         private bool _logContextMenuOpen;
@@ -50,6 +91,8 @@ namespace TimingShow.HUD.LogGraphWindow
         private bool _logLoading;
 
         private bool LogListVisible => _logListOpen && !(_settingsUI != null && _settingsUI.IsOpen);
+
+        private bool HasLogSearch => !string.IsNullOrWhiteSpace(_logSearch);
 
         private int SelectedLogIndex
         {
@@ -85,6 +128,7 @@ namespace TimingShow.HUD.LogGraphWindow
             _logListTitle = CreateLogListText(_logListColumn, "LogListTitle", font, TextAlignmentOptions.MidlineLeft);
             _logListTitle.color = LogGraphTheme.TextMain;
             _logListTitle.text = i18n.T("LogGraph_LogListTitle");
+            _logSearchField = CreateLogSearchField(font);
 
             _logListRowLabels = new TextMeshProUGUI[LogListMaxRows];
             _logListRowMetaLabels = new TextMeshProUGUI[LogListMaxRows];
@@ -106,6 +150,17 @@ namespace TimingShow.HUD.LogGraphWindow
             _logContextMenu = CreateMenu("LogContextMenu", font, OnLogContextMenuItemSelected);
             _logContextMenu.gameObject.SetActive(false);
 
+            for (int i = 0; i < _logSortMenuItems.Length; i++)
+            {
+                _logSortMenuItems[i] = i18n.T(LogSortKeys[i]);
+                LogGraphFont.EnsureGlyphs(font, _logSortMenuItems[i]);
+            }
+
+            _logSortMenu = CreateMenu("LogSortMenu", font, OnLogSortMenuItemSelected);
+            _logSortMenu.gameObject.SetActive(false);
+
+            CreateLogTooltip(font);
+
             columnGo.SetActive(false);
         }
 
@@ -126,6 +181,48 @@ namespace TimingShow.HUD.LogGraphWindow
             return text;
         }
 
+        private LogRangeField CreateLogSearchField(TMP_FontAsset font)
+        {
+            GameObject go = new GameObject("LogListSearch", typeof(RectTransform));
+            go.transform.SetParent(_logListColumn, false);
+
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+
+            LogRangeField field = go.AddComponent<LogRangeField>();
+            field.InitializeText(font, 11f, i18n.T("LogGraph_LogListSearchHint"), OnLogSearchChanged, null);
+            return field;
+        }
+
+        private void CreateLogTooltip(TMP_FontAsset font)
+        {
+            GameObject go = new GameObject("LogListTooltip", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_windowRect, false);
+            _logTooltip = (RectTransform)go.transform;
+            _logTooltip.anchorMin = Vector2.zero;
+            _logTooltip.anchorMax = Vector2.zero;
+            _logTooltip.pivot = Vector2.zero;
+
+            Image background = go.GetComponent<Image>();
+            background.color = LogGraphTheme.Panel;
+            background.raycastTarget = false;
+
+            _logTooltipText = CreateLogListText(_logTooltip, "Text", font, TextAlignmentOptions.TopLeft);
+            _logTooltipText.color = LogGraphTheme.TextMain;
+            _logTooltipText.textWrappingMode = TextWrappingModes.Normal;
+            _logTooltipText.overflowMode = TextOverflowModes.Overflow;
+
+            RectTransform textRect = _logTooltipText.rectTransform;
+            textRect.anchorMin = new Vector2(0f, 1f);
+            textRect.anchorMax = new Vector2(0f, 1f);
+            textRect.pivot = new Vector2(0f, 1f);
+            textRect.anchoredPosition = Vector2.zero;
+
+            go.SetActive(false);
+        }
+
         private void ApplyLogListLayout(Vector2 size, float contentHeight)
         {
             if (_logListColumn == null) return;
@@ -134,6 +231,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_panel != null) _panel.SetLogListState(_logListOpen, visible, SelectedLogIndex, _logListScroll);
             if (!visible)
             {
+                if (_logSearchField != null && _logSearchField.IsEditing) _logSearchField.EndEdit();
                 if (_logListColumn.gameObject.activeSelf) _logListColumn.gameObject.SetActive(false);
                 return;
             }
@@ -143,6 +241,24 @@ namespace TimingShow.HUD.LogGraphWindow
             Rect column = LogListRectCore(size.x, size.y, UiScale, true);
             _logListColumn.anchoredPosition = new Vector2(column.x, column.y);
             _logListColumn.sizeDelta = new Vector2(column.width, column.height);
+
+            Rect toolbar = LogListToolbarRectCore(size.x, size.y, UiScale, true);
+            Rect searchRect, sortRect, importRect;
+            LogListToolbarRectsCore(toolbar, UiScale, out searchRect, out sortRect, out importRect);
+
+            if (_logSearchField != null)
+            {
+                RectTransform search = _logSearchField.rectTransform;
+                search.anchoredPosition = new Vector2(searchRect.x - column.x, searchRect.y - column.y);
+                search.sizeDelta = new Vector2(searchRect.width, searchRect.height);
+
+                float searchFont = Mathf.Clamp(Mathf.Min(11f * UiScale, searchRect.height * 0.48f), 8f, 16f);
+                if (!Mathf.Approximately(searchFont, _logSearchFontSize))
+                {
+                    _logSearchFontSize = searchFont;
+                    _logSearchField.SetFontSize(searchFont);
+                }
+            }
 
             float pad = LogListPadding;
             float rowHeight = Mathf.Max(1f, LogListRowHeight);
@@ -176,6 +292,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             float nameFont = Mathf.Clamp(Mathf.Min(11.5f * UiScale, rowHeight * 0.42f), 8f, 18f);
             float metaFont = Mathf.Clamp(Mathf.Min(9f * UiScale, rowHeight * 0.30f), 7f, 16f);
+            string emptyLabel = i18n.T(HasLogSearch ? "LogGraph_LogListNoMatch" : "LogGraph_LogListEmpty");
             for (int i = 0; i < _logListRowLabels.Length; i++)
             {
                 TextMeshProUGUI label = _logListRowLabels[i];
@@ -191,7 +308,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
                     PlaceLogListRow(label, i, rows, nameFont, rowHeight, 0f, 1f);
                     label.color = LogGraphTheme.TextFaint;
-                    SetLogListText(label, i18n.T("LogGraph_LogListEmpty"));
+                    SetLogListText(label, emptyLabel);
                     continue;
                 }
 
@@ -213,6 +330,7 @@ namespace TimingShow.HUD.LogGraphWindow
             }
 
             if (_logContextMenuOpen) PositionLogContextMenu();
+            if (_logSortMenuOpen) PositionLogSortMenu();
         }
 
         private void PlaceLogListRow(TextMeshProUGUI label, int row, Rect rows, float fontSize, float rowHeight,
@@ -233,9 +351,13 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_logLoading) return i18n.T("LogGraph_LogListLoading");
 
             string title = i18n.T("LogGraph_LogListTitle");
-            return _logFiles.Count > 0
-                ? title + "  " + _logFiles.Count.ToString(CultureInfo.InvariantCulture)
-                : title;
+            if (_logFiles.Count == 0) return title;
+
+            string count = _logFiles.Count.ToString(CultureInfo.InvariantCulture);
+            if (_logFiles.Count != _logScanEntries.Count)
+                count += "/" + _logScanEntries.Count.ToString(CultureInfo.InvariantCulture);
+
+            return title + "  " + count;
         }
 
         private static void SetLogListText(TextMeshProUGUI text, string value)
@@ -251,6 +373,9 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void TickLogList()
         {
+            if (_logSearchField != null) _logSearchField.Tick();
+            TickLogTooltip();
+
             if (_logListOpen)
             {
                 _logListRefreshTimer += Time.unscaledDeltaTime;
@@ -328,7 +453,8 @@ namespace TimingShow.HUD.LogGraphWindow
                         FileName = info.Name,
                         Meta = info.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                             + " · " + OptionLogList.FormatFileSize(info.Length),
-                        Modified = info.LastWriteTime
+                        Modified = info.LastWriteTime,
+                        Size = info.Length
                     });
                 }
             }
@@ -346,12 +472,223 @@ namespace TimingShow.HUD.LogGraphWindow
         private void ApplyLogScan(List<LogFileEntry> scan)
         {
             CloseLogContextMenu();
-            _logFiles.Clear();
-            if (scan != null) _logFiles.AddRange(scan);
+            CloseLogSortMenu();
+            _logScanEntries.Clear();
+            if (scan != null) _logScanEntries.AddRange(scan);
 
+            RebuildLogView();
+        }
+
+        private void RebuildLogView()
+        {
+            string query = _logSearch != null ? _logSearch.Trim() : "";
+            _logFiles.Clear();
+            for (int i = 0; i < _logScanEntries.Count; i++)
+            {
+                LogFileEntry entry = _logScanEntries[i];
+                if (query.Length > 0 && entry.FileName.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                _logFiles.Add(entry);
+            }
+
+            SortLogView();
             if (_logListHover >= _logFiles.Count) SetLogListHover(-1);
-            Vector2 size = _windowRect != null ? _windowRect.sizeDelta : Vector2.zero;
+            RelayoutLogList();
+        }
+
+        private void SortLogView()
+        {
+            switch (_logSort)
+            {
+                case LogSortMode.ModifiedAscending:
+                    _logFiles.Sort((a, b) => a.Modified.CompareTo(b.Modified));
+                    break;
+                case LogSortMode.NameAscending:
+                    _logFiles.Sort((a, b) => string.Compare(a.FileName, b.FileName, StringComparison.OrdinalIgnoreCase));
+                    break;
+                case LogSortMode.NameDescending:
+                    _logFiles.Sort((a, b) => string.Compare(b.FileName, a.FileName, StringComparison.OrdinalIgnoreCase));
+                    break;
+                case LogSortMode.SizeDescending:
+                    _logFiles.Sort((a, b) => b.Size.CompareTo(a.Size));
+                    break;
+                case LogSortMode.SizeAscending:
+                    _logFiles.Sort((a, b) => a.Size.CompareTo(b.Size));
+                    break;
+                default:
+                    _logFiles.Sort((a, b) => b.Modified.CompareTo(a.Modified));
+                    break;
+            }
+        }
+
+        private void OnLogSearchChanged(string value)
+        {
+            string next = value ?? "";
+            if (string.Equals(_logSearch, next, StringComparison.Ordinal)) return;
+
+            _logSearch = next;
+            _logListScroll = 0f;
+            HideLogTooltip();
+            RebuildLogView();
+        }
+
+        private void RelayoutLogList()
+        {
+            if (_windowRect == null) return;
+
+            Vector2 size = _windowRect.sizeDelta;
             ApplyLogListLayout(size, ContentHeight(size.y));
+        }
+
+        private void ToggleLogSortMenu()
+        {
+            if (_logSortMenuOpen)
+            {
+                CloseLogSortMenu();
+                return;
+            }
+
+            if (_logSortMenu == null) return;
+
+            CloseMenus();
+            HideLogTooltip();
+            _logSortMenuOpen = true;
+            _logSortMenu.SetItems(_logSortMenuItems, (int)_logSort);
+            PositionLogSortMenu();
+            _logSortMenu.transform.SetAsLastSibling();
+            _logSortMenu.gameObject.SetActive(true);
+            if (_panel != null) _panel.SetLogSortOpen(true);
+        }
+
+        private void PositionLogSortMenu()
+        {
+            if (!_logSortMenuOpen || _logSortMenu == null || _windowRect == null) return;
+
+            Vector2 size = _windowRect.sizeDelta;
+            Rect toolbar = LogListToolbarRectCore(size.x, size.y, UiScale, true);
+            Rect searchRect, sortRect, importRect;
+            LogListToolbarRectsCore(toolbar, UiScale, out searchRect, out sortRect, out importRect);
+
+            float padding = LogListPadding;
+            float width = Mathf.Clamp(170f * UiScale, 120f, Mathf.Max(120f, size.x - padding * 2f));
+            _logSortMenu.SetLayout(width, 21f * UiScale, 3f * UiScale);
+
+            float height = _logSortMenu.MenuHeight;
+            float x = Mathf.Clamp(sortRect.xMax - width, padding, Mathf.Max(padding, size.x - width - padding));
+            float y = Mathf.Clamp(sortRect.yMin - height - padding, padding,
+                Mathf.Max(padding, size.y - HeaderHeight - padding - height));
+
+            RectTransform rect = _logSortMenu.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private void CloseLogSortMenu()
+        {
+            if (!_logSortMenuOpen) return;
+
+            _logSortMenuOpen = false;
+            if (_logSortMenu != null) _logSortMenu.gameObject.SetActive(false);
+            if (_panel != null) _panel.SetLogSortOpen(false);
+        }
+
+        private bool IsPointerInsideLogSortMenu(Vector2 screenPosition)
+        {
+            return _logSortMenuOpen && _logSortMenu != null
+                && RectTransformUtility.RectangleContainsScreenPoint(_logSortMenu.rectTransform, screenPosition, null);
+        }
+
+        private void OnLogSortMenuItemSelected(int itemIndex)
+        {
+            CloseLogSortMenu();
+            if (itemIndex < 0 || itemIndex >= LogSortOrder.Length) return;
+
+            LogSortMode mode = LogSortOrder[itemIndex];
+            if (_logSort == mode) return;
+
+            _logSort = mode;
+            _logListScroll = 0f;
+            HideLogTooltip();
+            RebuildLogView();
+        }
+
+        private void ImportLogFromList()
+        {
+            ImportLogFile();
+            StartLogScan();
+        }
+
+        private void TickLogTooltip()
+        {
+            if (!LogListVisible || _logSortMenuOpen || _logContextMenuOpen || _dragging || _resizing)
+            {
+                HideLogTooltip();
+                return;
+            }
+
+            int row = _logListHover;
+            if (row < 0 || row != _logTooltipRow)
+            {
+                HideLogTooltip();
+                _logTooltipRow = row;
+                return;
+            }
+
+            if (_logTooltipVisible) return;
+
+            _logTooltipTimer += Time.unscaledDeltaTime;
+            if (_logTooltipTimer < LogListTooltipDelay) return;
+
+            ShowLogTooltip(row);
+        }
+
+        private void ShowLogTooltip(int index)
+        {
+            if (_logTooltip == null || _logTooltipText == null || _windowRect == null) return;
+            if (index < 0 || index >= _logFiles.Count) return;
+
+            LogFileEntry entry = _logFiles[index];
+            string content = entry.FileName + "\n" + entry.Meta;
+            Vector2 size = _windowRect.sizeDelta;
+            float padding = LogListTooltipPadding * UiScale;
+            float maxWidth = Mathf.Clamp(size.x * 0.6f, 120f * UiScale, LogListTooltipMaxWidth * UiScale);
+
+            _logTooltipText.fontSize = Mathf.Clamp(10.5f * UiScale, 9f, 18f);
+            _logTooltipText.text = content;
+            LogGraphFont.EnsureGlyphs(_logTooltipText.font, content);
+
+            RectTransform textRect = _logTooltipText.rectTransform;
+            textRect.sizeDelta = new Vector2(maxWidth * 2f, 1f);
+            _logTooltipText.ForceMeshUpdate();
+            float width = Mathf.Clamp(_logTooltipText.preferredWidth + padding * 2f, 48f * UiScale, maxWidth);
+            textRect.sizeDelta = new Vector2(width - padding * 2f, 1f);
+            _logTooltipText.ForceMeshUpdate();
+            float height = _logTooltipText.preferredHeight + padding * 2f;
+            textRect.sizeDelta = new Vector2(width - padding * 2f, height - padding * 2f);
+
+            Vector2 mouse;
+            if (!ScreenToLocal(Input.mousePosition, out mouse)) mouse = new Vector2(size.x * 0.5f, size.y * 0.5f);
+            float x = Mathf.Clamp(mouse.x + 14f * UiScale, 2f, Mathf.Max(2f, size.x - width - 2f));
+            float y = Mathf.Clamp(mouse.y - height - 12f * UiScale, 2f, Mathf.Max(2f, size.y - height - 2f));
+
+            _logTooltip.anchoredPosition = new Vector2(x, y);
+            _logTooltip.sizeDelta = new Vector2(width, height);
+            _logTooltip.SetAsLastSibling();
+            _logTooltip.gameObject.SetActive(true);
+            _logTooltipVisible = true;
+            _logTooltipTimer = 0f;
+        }
+
+        private void HideLogTooltip()
+        {
+            _logTooltipTimer = 0f;
+            _logTooltipRow = -1;
+            if (!_logTooltipVisible) return;
+
+            _logTooltipVisible = false;
+            if (_logTooltip != null) _logTooltip.gameObject.SetActive(false);
         }
 
         private void ToggleLogListPanel()
@@ -359,6 +696,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_settingsUI != null && _settingsUI.IsOpen) ToggleSettingsPanel();
 
             CloseMenus();
+            HideLogTooltip();
 
             _logListOpen = !_logListOpen;
             _logListRefreshTimer = 0f;
@@ -439,6 +777,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (Mathf.Approximately(next, _logListScroll)) return true;
 
             _logListScroll = next;
+            HideLogTooltip();
             ApplyLogListLayout(size, ContentHeight(size.y));
             return true;
         }
@@ -574,12 +913,12 @@ namespace TimingShow.HUD.LogGraphWindow
                 return;
             }
 
-            for (int i = _logFiles.Count - 1; i >= 0; i--)
+            for (int i = _logScanEntries.Count - 1; i >= 0; i--)
             {
-                if (string.Equals(_logFiles[i].Path, path, StringComparison.OrdinalIgnoreCase)) _logFiles.RemoveAt(i);
+                if (string.Equals(_logScanEntries[i].Path, path, StringComparison.OrdinalIgnoreCase)) _logScanEntries.RemoveAt(i);
             }
 
-            if (_windowRect != null) ApplyLogListLayout(_windowRect.sizeDelta, ContentHeight(_windowRect.sizeDelta.y));
+            RebuildLogView();
             StartLogScan();
             Trace("log deleted: " + path);
         }

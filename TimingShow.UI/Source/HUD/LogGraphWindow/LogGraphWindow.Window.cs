@@ -321,6 +321,28 @@ namespace TimingShow.HUD.LogGraphWindow
             return local.x >= minX && local.x <= maxX && local.y >= minY && local.y <= maxY;
         }
         
+        private bool HitLogSortButton(Vector2 local, Vector2 size)
+        {
+            return HitLogListToolbar(local, size, true);
+        }
+
+        private bool HitLogImportButton(Vector2 local, Vector2 size)
+        {
+            return HitLogListToolbar(local, size, false);
+        }
+
+        private bool HitLogListToolbar(Vector2 local, Vector2 size, bool sort)
+        {
+            if (!LogListVisible) return false;
+
+            Rect toolbar = LogListToolbarRectCore(size.x, size.y, UiScale, true);
+            if (toolbar.width <= 0f) return false;
+
+            Rect searchRect, sortRect, importRect;
+            LogListToolbarRectsCore(toolbar, UiScale, out searchRect, out sortRect, out importRect);
+            return (sort ? sortRect : importRect).Contains(local);
+        }
+
         private int HitStatsAction(Vector2 local, Vector2 size)
         {
             if (!StatsVisible) return -1;
@@ -348,6 +370,8 @@ namespace TimingShow.HUD.LogGraphWindow
                     _panel.SetStatsHover(false);
                     _panel.SetStatsActionHover(-1);
                     _panel.SetLogListChipHover(false);
+                    _panel.SetLogSortHover(false);
+                    _panel.SetLogImportHover(false);
                 }
                 return;
             }
@@ -360,6 +384,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 _panel.SetStatsHover(false);
                 _panel.SetStatsActionHover(-1);
                 _panel.SetLogListChipHover(false);
+                _panel.SetLogSortHover(false);
+                _panel.SetLogImportHover(false);
                 return;
             }
 
@@ -371,6 +397,8 @@ namespace TimingShow.HUD.LogGraphWindow
             _panel.SetStatsHover(!onClose && !onSettings && HitStatsButton(local, size));
             _panel.SetStatsActionHover(!onClose && !onSettings ? HitStatsAction(local, size) : -1);
             _panel.SetLogListChipHover(!onClose && !onSettings && HitLogListButton(local, size));
+            _panel.SetLogSortHover(!onClose && !onSettings && HitLogSortButton(local, size));
+            _panel.SetLogImportHover(!onClose && !onSettings && HitLogImportButton(local, size));
             RefreshLogListHover(screenPosition);
         }
 

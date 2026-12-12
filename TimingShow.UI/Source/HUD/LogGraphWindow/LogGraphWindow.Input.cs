@@ -17,6 +17,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 return;
             }
 
+            if (_logSearchField != null && _logSearchField.IsEditing) _logSearchField.EndEdit();
+
             Vector2 local;
             if (!ScreenToLocal(screen, out local)) return;
 
@@ -26,7 +28,7 @@ namespace TimingShow.HUD.LogGraphWindow
             bool onStats = !onClose && !onSettings && HitStatsButton(local, size);
             bool onLogList = !onClose && !onSettings && !onStats && HitLogListButton(local, size);
 
-            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen)
+            if (_chartMenuOpen || _playerMenuOpen || _logContextMenuOpen || _logSortMenuOpen)
             {
                 _ignoreNextClick = true;
                 CloseMenus();
@@ -90,9 +92,12 @@ namespace TimingShow.HUD.LogGraphWindow
                 _panel.SetStatsHover(false);
                 _panel.SetStatsActionHover(-1);
                 _panel.SetLogListChipHover(false);
+                _panel.SetLogSortHover(false);
+                _panel.SetLogImportHover(false);
             }
 
             SetLogListHover(-1);
+            HideLogTooltip();
         }
         
         private void UpdateInputFallback()
@@ -213,6 +218,18 @@ namespace TimingShow.HUD.LogGraphWindow
                         ToggleLogListPanel();
                         return;
                     }
+
+                    if (pending == PendingButton.LogSort && HitLogSortButton(upLocal, _windowRect.sizeDelta))
+                    {
+                        ToggleLogSortMenu();
+                        return;
+                    }
+
+                    if (pending == PendingButton.LogImport && HitLogImportButton(upLocal, _windowRect.sizeDelta))
+                    {
+                        ImportLogFromList();
+                        return;
+                    }
                 }
                 return;
             }
@@ -270,6 +287,22 @@ namespace TimingShow.HUD.LogGraphWindow
                 return;
             }
 
+            if (_logSortMenuOpen)
+            {
+                if (IsPointerInsideLogSortMenu(screen)) return;
+
+                Vector2 menuLocal;
+                if (ScreenToLocal(screen, out menuLocal) && HitLogSortButton(menuLocal, _windowRect.sizeDelta))
+                {
+                    _pendingButton = PendingButton.LogSort;
+                    return;
+                }
+
+                _ignoreNextClick = true;
+                CloseLogSortMenu();
+                return;
+            }
+
             Vector2 local;
             if (!ScreenToLocal(screen, out local)) return;
 
@@ -297,6 +330,18 @@ namespace TimingShow.HUD.LogGraphWindow
             if (HitLogListButton(local, size))
             {
                 _pendingButton = PendingButton.LogList;
+                return;
+            }
+
+            if (HitLogSortButton(local, size))
+            {
+                _pendingButton = PendingButton.LogSort;
+                return;
+            }
+
+            if (HitLogImportButton(local, size))
+            {
+                _pendingButton = PendingButton.LogImport;
                 return;
             }
 
