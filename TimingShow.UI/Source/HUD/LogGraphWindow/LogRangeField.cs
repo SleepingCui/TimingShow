@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using TimingShow.LevelEditor;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -46,6 +47,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private System.Action<LogRangeField> _onCommit;
         private string _value = "";
         private string _valueAtFocus = "";
+        private string _metricsText;
         private int _maxLength = MaxLength;
         private bool _textMode;
         private bool _editing;
@@ -154,6 +156,7 @@ namespace TimingShow.HUD.LogGraphWindow
             SetLabelFont(_hint, font);
             if (_text != null) _text.ForceMeshUpdate();
             UpdateScroll();
+            SetVerticesDirty();
         }
 
         private static void SetLabelFont(TMP_Text label, TMP_FontAsset font)
@@ -170,6 +173,7 @@ namespace TimingShow.HUD.LogGraphWindow
             SetLabelFontSize(_hint, clamped);
             if (_text != null) _text.ForceMeshUpdate();
             UpdateScroll();
+            SetVerticesDirty();
         }
 
         private static void SetLabelFontSize(TMP_Text label, float size)
@@ -331,7 +335,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (Input.GetKeyDown(KeyCode.End)) MoveCaretTo(_value.Length, shift);
 
             if (dirty) ApplyValue();
-            else UpdateScroll();
+            else if (UpdateScroll()) dirty = true;
 
             if (enterTyped || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
                 || Input.GetKeyDown(KeyCode.Tab))
@@ -668,10 +672,36 @@ namespace TimingShow.HUD.LogGraphWindow
             return best;
         }
 
+        private void RefreshMetrics(bool regenerate)
+        {
+            if (_text == null) return;
+
+            TMP_TextInfo info = _text.textInfo;
+            if (regenerate && _value.Length > 0 && _value != _metricsText && (info == null || info.characterCount == 0))
+            {
+                _metricsText = _value;
+                _text.ForceMeshUpdate();
+            }
+
+            _textWidth = TextOffsetWidth();
+            _caretX = CaretOffset(_caret);
+            if (HasSelection)
+            {
+                _selectionStartX = CaretOffset(SelectionStart());
+                _selectionEndX = CaretOffset(SelectionEnd());
+            }
+
+            if (_value.Length > 0)
+            {
+                if (_textWidth <= 0f) _textWidth = MeasureOffset(_value.Length);
+                if (_caret > 0 && _caretX <= 0f) _caretX = MeasureOffset(_caret);
+            }
+        }
+
         private float CaretOffset(int index)
         {
             TMP_TextInfo info = _text != null ? _text.textInfo : null;
-            if (info == null || info.characterCount == 0) return 0f;
+            if (info == null || info.characterCount == 0) return MeasureOffset(index);
 
             int count = Mathf.Clamp(index, 0, info.characterCount);
             float offset = 0f;
@@ -682,24 +712,29 @@ namespace TimingShow.HUD.LogGraphWindow
         private float TextOffsetWidth()
         {
             TMP_TextInfo info = _text != null ? _text.textInfo : null;
-            if (info == null || info.characterCount == 0) return 0f;
+            if (info == null || info.characterCount == 0) return MeasureOffset(_value.Length);
 
             float offset = 0f;
             for (int i = 0; i < info.characterCount; i++) offset += info.characterInfo[i].xAdvance;
             return offset;
         }
 
-        private void UpdateScroll()
+        private float MeasureOffset(int index)
         {
-            if (_text == null) return;
+            int count = Mathf.Clamp(index, 0, _value.Length);
+            if (count <= 0) return 0f;
 
-            _textWidth = TextOffsetWidth();
-            _caretX = CaretOffset(_caret);
-            if (HasSelection)
-            {
-                _selectionStartX = CaretOffset(SelectionStart());
-                _selectionEndX = CaretOffset(SelectionEnd());
-            }
+            float size = _text != null ? _text.fontSize : 11f;
+            return HitOverlaySkin.EstimateTextWidth(_value.Substring(0, count), size);
+        }
+
+        private bool UpdateScroll()
+        {
+            if (_text == null) return false;
+
+            float previousCaretX = _caretX;
+            float previousScroll = _scroll;
+            RefreshMetrics(true);
 
             Rect rect = rectTransform != null ? rectTransform.rect : new Rect(0f, 0f, 0f, 0f);
             float available = rect.width - TextInset * 2f;
@@ -715,11 +750,17 @@ namespace TimingShow.HUD.LogGraphWindow
                 _scroll = Mathf.Clamp(_scroll, 0f, maxScroll);
             }
 
-            if (_textRect == null || Mathf.Approximately(_scroll, _appliedScroll)) return;
+            bool changed = !Mathf.Approximately(previousScroll, _scroll)
+                || !Mathf.Approximately(previousCaretX, _caretX);
 
-            _appliedScroll = _scroll;
-            _textRect.offsetMin = new Vector2(-_scroll, 0f);
-            _textRect.offsetMax = new Vector2(-_scroll, 0f);
+            if (_textRect != null && !Mathf.Approximately(_scroll, _appliedScroll))
+            {
+                _appliedScroll = _scroll;
+                _textRect.offsetMin = new Vector2(-_scroll, 0f);
+                _textRect.offsetMax = new Vector2(-_scroll, 0f);
+            }
+
+            return changed;
         }
 
         protected override void OnPopulateMesh(VertexHelper vh)
@@ -738,10 +779,12 @@ namespace TimingShow.HUD.LogGraphWindow
 
             if (!_editing) return;
 
+            RefreshMetrics(false);
+
             if (HasSelection)
             {
-                float left = Mathf.Clamp(TextInset + _selectionStartX - _scroll, TextInset, rect.width - TextInset);
-                float right = Mathf.Clamp(TextInset + _selectionEndX - _scroll, TextInset, rect.width - TextInset);
+                float left = Mathf.Clamp(TextInset + _selectionStartX - _scroll, TextInset, CaretLimit(rect));
+                float right = Mathf.Clamp(TextInset + _selectionEndX - _scroll, TextInset, CaretLimit(rect));
                 if (right > left)
                 {
                     Rect selection = new Rect(rect.xMin + left, rect.yMin + rect.height * 0.16f,
@@ -753,10 +796,15 @@ namespace TimingShow.HUD.LogGraphWindow
 
             if (!_caretVisible) return;
 
-            float caretX = Mathf.Clamp(TextInset + _caretX - _scroll, TextInset, rect.width - TextInset);
+            float caretX = Mathf.Clamp(TextInset + _caretX - _scroll, TextInset, CaretLimit(rect));
             Rect caret = new Rect(rect.xMin + caretX - CaretWidth * 0.5f, rect.yMin + rect.height * 0.22f,
                 CaretWidth, rect.height * 0.56f);
             LogRoundedRect.DrawFilled(vh, caret, 0f, CaretColor, 4);
+        }
+
+        private static float CaretLimit(Rect rect)
+        {
+            return Mathf.Max(TextInset, rect.width - TextInset);
         }
     }
 
