@@ -78,6 +78,7 @@ TimingShow will check for CI updates through that repository.
 - [Overlayer](https://github.com/c3nb/Overlayer)
 - [XPerfect](https://github.com/8100print/XPerfect)
 - [YCH](https://github.com/adofaiex/YqlossClientHarmony)
+- [Offset Analyzer](https://github.com/SleepingCui/adofai_offset_analyzer)
 
 ## License
 

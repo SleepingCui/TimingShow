@@ -78,6 +78,7 @@ TimingShow 支持在游戏内检查正式版和 CI 开发构建。更新检查�
 - [Overlayer](https://github.com/c3nb/Overlayer)
 - [XPerfect](https://github.com/8100print/XPerfect)
 - [YCH](https://github.com/adofaiex/YqlossClientHarmony)
+- [Offset Analyzer](https://github.com/SleepingCui/adofai_offset_analyzer)
 
 ## 许可证
 
