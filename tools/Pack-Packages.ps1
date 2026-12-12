@@ -1,12 +1,19 @@
+param(
+    [string]$OutputDirectory = $PSScriptRoot + '\..'
+)
+
 $ErrorActionPreference = 'Stop'
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+$repo = (Resolve-Path -LiteralPath ($PSScriptRoot + '\..')).ProviderPath
+$root = (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath
 $core = 'TimingShow\bin\Release'
 $ui = 'TimingShow.UI\bin\Release\TimingShow.UI.dll'
 
-function New-Package([string]$path, [array]$files) {
+function New-Package([string]$name, [array]$files) {
+    $path = Join-Path $root $name
     $temp = "$path.new"
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
     $archive = [System.IO.Compression.ZipFile]::Open($temp, 'Create')
@@ -18,6 +25,21 @@ function New-Package([string]$path, [array]$files) {
     }
     finally {
         $archive.Dispose()
+    }
+
+    $read = [System.IO.Compression.ZipFile]::OpenRead($temp)
+    try {
+        $written = $read.Entries | ForEach-Object { $_.FullName }
+    }
+    finally {
+        $read.Dispose()
+    }
+
+    $expected = ($files | ForEach-Object { $_.Name } | Sort-Object) -join '|'
+    $actual = ($written | Sort-Object) -join '|'
+    if ($actual -ne $expected) {
+        Remove-Item -LiteralPath $temp -Force
+        throw "$name entries are $actual, expected $expected."
     }
 
     if (Test-Path -LiteralPath $path) {
@@ -33,20 +55,26 @@ function New-Package([string]$path, [array]$files) {
     Move-Item -LiteralPath $temp -Destination $path
 }
 
-New-Package 'TimingShow.UMM.zip' @(
-    @{ Name = 'TimingShow.dll'; Source = "$core\TimingShow.dll" },
-    @{ Name = 'TimingShow.UI.dll'; Source = $ui },
-    @{ Name = 'TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
-    @{ Name = 'TimingShow.Loader.UMM.dll'; Source = 'TimingShow.Loader.UMM\bin\Release\TimingShow.Loader.UMM.dll' },
-    @{ Name = 'Info.json'; Source = 'TimingShow.Loader.UMM\bin\Release\Info.json' },
-    @{ Name = 'lang.json'; Source = "$core\lang.json" }
-)
+Push-Location -LiteralPath $repo
+try {
+    New-Package 'TimingShow.UMM.zip' @(
+        @{ Name = 'TimingShow.dll'; Source = "$core\TimingShow.dll" },
+        @{ Name = 'TimingShow.UI.dll'; Source = $ui },
+        @{ Name = 'TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
+        @{ Name = 'TimingShow.Loader.UMM.dll'; Source = 'TimingShow.Loader.UMM\bin\Release\TimingShow.Loader.UMM.dll' },
+        @{ Name = 'Info.json'; Source = 'TimingShow.Loader.UMM\bin\Release\Info.json' },
+        @{ Name = 'lang.json'; Source = "$core\lang.json" }
+    )
 
-New-Package 'TimingShow.Melon.zip' @(
-    @{ Name = 'Mods/TimingShow.Loader.Melon.dll'; Source = 'TimingShow.Loader.Melon\bin\Release\TimingShow.Loader.Melon.dll' },
-    @{ Name = 'UserLibs/TimingShow/TimingShow.dll'; Source = "$core\TimingShow.dll" },
-    @{ Name = 'UserLibs/TimingShow/TimingShow.UI.dll'; Source = $ui },
-    @{ Name = 'UserLibs/TimingShow/TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
-    @{ Name = 'UserLibs/TimingShow/lang.json'; Source = "$core\lang.json" },
-    @{ Name = 'Plugins/TimingShow.UpdateBootstrap.dll'; Source = 'TimingShow.UpdateBootstrap\bin\Release\TimingShow.UpdateBootstrap.dll' }
-)
+    New-Package 'TimingShow.Melon.zip' @(
+        @{ Name = 'Mods/TimingShow.Loader.Melon.dll'; Source = 'TimingShow.Loader.Melon\bin\Release\TimingShow.Loader.Melon.dll' },
+        @{ Name = 'UserLibs/TimingShow/TimingShow.dll'; Source = "$core\TimingShow.dll" },
+        @{ Name = 'UserLibs/TimingShow/TimingShow.UI.dll'; Source = $ui },
+        @{ Name = 'UserLibs/TimingShow/TimingShow.Updater.dll'; Source = 'TimingShow.Updater\bin\Release\TimingShow.Updater.dll' },
+        @{ Name = 'UserLibs/TimingShow/lang.json'; Source = "$core\lang.json" },
+        @{ Name = 'Plugins/TimingShow.UpdateBootstrap.dll'; Source = 'TimingShow.UpdateBootstrap\bin\Release\TimingShow.UpdateBootstrap.dll' }
+    )
+}
+finally {
+    Pop-Location
+}

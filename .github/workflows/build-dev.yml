@@ -99,52 +99,7 @@ jobs:
           $dist = Join-Path $env:RUNNER_TEMP "TimingShow-CI-$version"
           New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
-          Add-Type -AssemblyName System.IO.Compression
-
-          $packages = @(
-            @{
-              Name = "TimingShow.UMM"
-              Files = @(
-                @{ Source = "TimingShow/bin/Release/TimingShow.dll"; Destination = "TimingShow.dll" },
-                @{ Source = "TimingShow.UI/bin/Release/TimingShow.UI.dll"; Destination = "TimingShow.UI.dll" },
-                @{ Source = "TimingShow.Updater/bin/Release/TimingShow.Updater.dll"; Destination = "TimingShow.Updater.dll" },
-                @{ Source = "TimingShow.Loader.UMM/bin/Release/TimingShow.Loader.UMM.dll"; Destination = "TimingShow.Loader.UMM.dll" },
-                @{ Source = "TimingShow.Loader.UMM/bin/Release/Info.json"; Destination = "Info.json" },
-                @{ Source = "TimingShow/bin/Release/lang.json"; Destination = "lang.json" }
-              )
-            },
-            @{
-              Name = "TimingShow.Melon"
-              Files = @(
-                @{ Source = "TimingShow/bin/Release/TimingShow.dll"; Destination = "Mods/TimingShow.dll" },
-                @{ Source = "TimingShow.UI/bin/Release/TimingShow.UI.dll"; Destination = "Mods/TimingShow.UI.dll" },
-                @{ Source = "TimingShow.Updater/bin/Release/TimingShow.Updater.dll"; Destination = "Mods/TimingShow.Updater.dll" },
-                @{ Source = "TimingShow.Loader.Melon/bin/Release/TimingShow.Loader.Melon.dll"; Destination = "Mods/TimingShow.Loader.Melon.dll" },
-                @{ Source = "TimingShow/bin/Release/lang.json"; Destination = "Mods/lang.json" },
-                @{ Source = "TimingShow.UpdateBootstrap/bin/Release/TimingShow.UpdateBootstrap.dll"; Destination = "Plugins/TimingShow.UpdateBootstrap.dll" }
-              )
-            }
-          )
-
-          foreach ($package in $packages) {
-            $archivePath = Join-Path $dist "$($package.Name).zip"
-            if (Test-Path $archivePath) {
-              Remove-Item -LiteralPath $archivePath -Force
-            }
-
-            $archive = [System.IO.Compression.ZipFile]::Open($archivePath, "Create")
-            try {
-              foreach ($file in $package.Files) {
-                if (-not (Test-Path $file.Source -PathType Leaf)) {
-                  throw "Build output not found: $($file.Source)"
-                }
-                [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Resolve-Path $file.Source).ProviderPath, $file.Destination)
-              }
-            }
-            finally {
-              $archive.Dispose()
-            }
-          }
+          & ./tools/Pack-Packages.ps1 -OutputDirectory $dist
 
           $packagedInfo = Get-Content "TimingShow.Loader.UMM/bin/Release/Info.json" -Raw | ConvertFrom-Json
           if ($packagedInfo.Version -ne $version) {
