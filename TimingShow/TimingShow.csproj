@@ -121,6 +121,7 @@
     <Compile Include="Source\HotkeyModifiers.cs" />
     <Compile Include="Source\Bridge\LogAnalyzerBridge.cs" />
     <Compile Include="Source\Bridge\LiveHitServer.cs" />
+    <Compile Include="Source\Diagnostics\CrashInspector.cs" />
     <Compile Include="Source\Diagnostics\PatchGuard.cs" />
     <Compile Include="Source\Diagnostics\PerfStatsRecorder.cs" />
     <Compile Include="Source\Diagnostics\PerfPhases.cs" />

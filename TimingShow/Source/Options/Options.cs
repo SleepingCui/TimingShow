@@ -55,6 +55,7 @@ namespace TimingShow.Options
         private static bool _showAdvancedSettings;
         private static bool _showDebugSettings;
         private static bool _uiNoticeClosed;
+        private static int _uiNoticeFailureSeen;
 
         private static bool _foldoutTitleSettings;
         private static bool _foldoutPlanetSettings;
@@ -861,14 +862,24 @@ namespace TimingShow.Options
 
         private static void DrawUiMissingNotice()
         {
+            int runtimeFailures = Ui.UiBridge.RuntimeFailureCount;
+            if (runtimeFailures != _uiNoticeFailureSeen)
+            {
+                _uiNoticeFailureSeen = runtimeFailures;
+                _uiNoticeClosed = false;
+            }
+
             if (_uiNoticeClosed) return;
-            if (ModEntry.UiAvailable || ModContext.Settings == null || !ModContext.Settings.NewSettingsUI || ModContext.Settings.SuppressUiMissingNotice) return;
+            if (ModEntry.UiAvailable || ModContext.Settings == null || !ModContext.Settings.NewSettingsUI) return;
+            // A UI module that fails while running is a new problem each time; the earlier "do not show again" only covers a missing component.
+            if (runtimeFailures == 0 && ModContext.Settings.SuppressUiMissingNotice) return;
 
             bool downloading = Ui.UiComponentInstaller.IsRunning;
             string error = downloading ? string.Empty : Ui.UiComponentInstaller.LastError;
+            bool runtimeFailure = runtimeFailures > 0;
 
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.Label(i18n.T("Desc_NewSettingsUIUnavailable"), WarningStyle);
+            GUILayout.Label(i18n.T(runtimeFailure ? "Desc_NewSettingsUIError" : "Desc_NewSettingsUIUnavailable"), WarningStyle);
             if (!string.IsNullOrEmpty(ModEntry.UiLastError)) GUILayout.Label($"<color=#FF5555>{ModEntry.UiLastError}</color>", WarningStyle);
             if (!string.IsNullOrEmpty(error)) GUILayout.Label($"<color=#FF5555>{error}</color>", WarningStyle);
 
@@ -877,6 +888,7 @@ namespace TimingShow.Options
             GUILayout.BeginHorizontal();
             bool previousEnabled = GUI.enabled;
             GUI.enabled = !downloading;
+            if (runtimeFailure && GUILayout.Button(i18n.T("Btn_Retry"), GUILayout.Width(90f))) ModEntry.ReloadUi();
             if (GUILayout.Button(i18n.T("Btn_UiDownload"), GUILayout.Width(120f))) Ui.UiComponentInstaller.Start();
             GUI.enabled = previousEnabled;
             if (GUILayout.Button(i18n.T("Btn_Close"), GUILayout.Width(90f))) _uiNoticeClosed = true;

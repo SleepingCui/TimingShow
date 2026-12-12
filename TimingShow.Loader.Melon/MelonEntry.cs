@@ -15,6 +15,7 @@ namespace TimingShow.Melon
         private string _modPath;
         private string _corePath;
         private bool _coreReady;
+        private bool _coreLoaded;
         private bool _coreLoadAttempted;
         private Assembly _coreAssembly;
         private ResolveEventHandler _coreResolver;
@@ -95,6 +96,7 @@ namespace TimingShow.Melon
 
         private void OnGameLog(string condition, string stackTrace, LogType type)
         {
+            if (_coreLoaded && ModContext.PreciseFailureDetection) return;
             if (_crashDetails != null) return;
             if (!CoreFailureDetector.IsCoreCrash(condition, stackTrace)) return;
             if (IsGuardDisabled()) return;
@@ -160,8 +162,10 @@ namespace TimingShow.Melon
         private void InitializeCore(string corePath)
         {
             ModEntry.Initialize(corePath, MelonLogger.Msg, MelonLogger.Error);
+            _coreLoaded = true;
             ModContext.IsMelon = true;
             ModContext.LoaderPath = _modPath;
+            ModContext.RuntimeErrorReporter = ReportCoreException;
 
             string dataPath = Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow");
             Directory.CreateDirectory(dataPath);

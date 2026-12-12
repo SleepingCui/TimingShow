@@ -12,6 +12,7 @@ namespace TimingShow.UMM
         private static UnityModManager.ModEntry _modEntry;
         private static string _settingsPath;
         private static string _details;
+        internal static bool CoreLoaded;
 
         public static void Install(UnityModManager.ModEntry modEntry)
         {
@@ -37,6 +38,7 @@ namespace TimingShow.UMM
 
         private static void OnGameLog(string condition, string stackTrace, LogType type)
         {
+            if (CoreLoaded && TimingShow.ModContext.PreciseFailureDetection) return;
             if (_details != null) return;
             if (!CoreFailureDetector.IsCoreCrash(condition, stackTrace)) return;
             if (IsGuardDisabled()) return;

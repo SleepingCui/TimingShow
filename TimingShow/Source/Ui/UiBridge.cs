@@ -11,8 +11,10 @@ namespace TimingShow.Ui
         private const string ModuleTypeName = "TimingShow.Ui.TimingShowUiModule";
 
         private static ITimingShowUiModule _module;
+        private static Assembly _moduleAssembly;
         private static bool _loadAttempted;
         private static string _lastError;
+        private static int _runtimeFailures;
 
         internal static bool Available
         {
@@ -22,6 +24,11 @@ namespace TimingShow.Ui
         internal static string LastError
         {
             get { return _lastError; }
+        }
+
+        internal static int RuntimeFailureCount
+        {
+            get { return _runtimeFailures; }
         }
 
         internal static bool EnsureLoaded()
@@ -58,13 +65,14 @@ namespace TimingShow.Ui
                 }
 
                 _module = module;
+                _moduleAssembly = assembly;
                 _lastError = null;
                 ModContext.Logger?.Log("UI module loaded from " + path);
                 return true;
             }
             catch (Exception e)
             {
-                DropModule("load", e);
+                DropModule("load", e, false);
                 return false;
             }
         }
@@ -81,7 +89,7 @@ namespace TimingShow.Ui
             }
             catch (Exception e)
             {
-                DropModule("initialize", e);
+                DropModule("initialize", e, false);
             }
         }
 
@@ -103,7 +111,7 @@ namespace TimingShow.Ui
             }
             catch (Exception e)
             {
-                DropModule(enabled ? "enable" : "disable", e);
+                DropModule(enabled ? "enable" : "disable", e, false);
             }
 
             if (!enabled)
@@ -119,6 +127,7 @@ namespace TimingShow.Ui
             _module = null;
             _loadAttempted = false;
             _lastError = null;
+            _runtimeFailures = 0;
             if (!EnsureLoaded()) return false;
             Initialize();
             return _module != null;
@@ -259,8 +268,21 @@ namespace TimingShow.Ui
             return ModContext.ModPath ?? string.Empty;
         }
 
-        private static void DropModule(string operation, Exception e)
+        internal static bool OwnsType(Type type)
         {
+            return type != null && _moduleAssembly != null && type.Assembly == _moduleAssembly;
+        }
+
+        internal static void ReportRuntimeFailure(Exception e)
+        {
+            DropModule("runtime", e);
+        }
+
+        private static void DropModule(string operation, Exception e, bool runtimeError = true)
+        {
+            // An error thrown by the core itself while the module called into it is a core fault, not a module fault.
+            if (runtimeError && Diagnostics.CrashInspector.OriginOf(e) == Diagnostics.FailureOrigin.Core) ModContext.ReportRuntimeError(e);
+            else if (runtimeError) _runtimeFailures++;
             _lastError = operation + " failed: " + e.GetType().Name + ": " + e.Message;
             _module = null;
             LogError("UI module " + _lastError);

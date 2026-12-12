@@ -41,6 +41,7 @@ namespace TimingShow
             {
                 ModContext.Logger.Error($"PatchAll failed: {e.GetType().Name}: {e.Message}");
             }
+            Diagnostics.CrashInspector.Install(ModContext.HarmonyInstance);
             if (ModContext.Settings == null || !ModContext.Settings.DisableInputHooks)
                 Patches.InputPatches.Install(ModContext.HarmonyInstance);
             SessionReport.SessionReportHotkey.EnsureHost();
@@ -53,6 +54,7 @@ namespace TimingShow
             ModContext.IsEnabled = false;
             Bridge.LiveHitServer.Stop();
             Patches.InputPatches.Uninstall(ModContext.HarmonyInstance);
+            Diagnostics.CrashInspector.Uninstall(ModContext.HarmonyInstance);
             ModContext.HarmonyInstance?.UnpatchAll(ModContext.HarmonyInstance.Id);
             Players.ResetAll();
             ModContext.ClearTimingScatterSamples();
