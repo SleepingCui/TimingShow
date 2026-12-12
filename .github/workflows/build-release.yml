@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout TimingShow
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Checkout ADOFAI libs
         uses: actions/checkout@v6
@@ -59,6 +61,9 @@ jobs:
 
       - name: Prepare release notes
         id: notes
+        env:
+          TAG: ${{ inputs.tag }}
+          REPOSITORY: ${{ github.repository }}
         shell: pwsh
         run: |
           $changelog = "docs/CHANGELOG.md"
@@ -68,13 +73,24 @@ jobs:
             exit 1
           }
 
-          $body = Get-Content $changelog -Raw
+          $previousTag = git tag --sort=-version:refname |
+            Where-Object { $_ -ne $env:TAG } |
+            Select-Object -First 1
+
+          if (-not $previousTag) {
+            Write-Error "No previous tag was found to generate the full changelog link."
+            exit 1
+          }
+
+          $body = (Get-Content $changelog -Raw).TrimEnd()
+          $body += "`n`n**Full Changelog**: https://github.com/$env:REPOSITORY/compare/$previousTag...$env:TAG`n"
 
           "body<<EOF" >> $env:GITHUB_OUTPUT
           $body >> $env:GITHUB_OUTPUT
           "EOF" >> $env:GITHUB_OUTPUT
 
-          Write-Host "docs/CHANGELOG.md found."
+          Write-Host "docs/CHANGELOG.md and full changelog link prepared."
+          Write-Host "Comparing $previousTag...$env:TAG"
 
       - name: Create tag
         env:
