@@ -175,7 +175,7 @@ jobs:
           gh release delete $tag --repo $env:PREVIEW_REPOSITORY --cleanup-tag --yes 2>$null
           $LASTEXITCODE = 0
 
-          gh release create $tag (Join-Path $stage "TimingShow.UMM.zip") (Join-Path $stage "TimingShow.Melon.zip") --repo $env:PREVIEW_REPOSITORY --title "Preview $tag" --prerelease --notes-file $notesPath
+          gh release create $tag (Join-Path $stage "TimingShow.UMM.zip") (Join-Path $stage "TimingShow.Melon.zip") --repo $env:PREVIEW_REPOSITORY --title "Preview $tag" --prerelease --notes-file $notesPath --generate-notes
           if ($LASTEXITCODE -ne 0) {
             gh release delete $tag --repo $env:PREVIEW_REPOSITORY --cleanup-tag --yes 2>$null
             throw "Failed to publish the preview release $tag."
