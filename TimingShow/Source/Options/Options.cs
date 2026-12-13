@@ -47,7 +47,7 @@ namespace TimingShow.Options
             {
                 if (_capturingPanelKey || _panelKeySuppressFrame == Time.frameCount) return true;
                 return ModContext.Settings != null && ModContext.Settings.NewSettingsUI
-                    && Ui.UiBridge.Available && NewUIWidgets.IsCapturingKey;
+                    && Ui.UiBridge.Available && Ui.UiBridge.IsCapturingKey;
             }
         }
 

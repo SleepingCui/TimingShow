@@ -39,9 +39,118 @@ namespace TimingShow.Options
 
         private const int MaxKeepLogCount = 100000;
 
-        private const float LogListHeight = 180f;
+        internal const float LogListHeight = 180f;
         private static float _logRowHeight;
-        private static bool _newUI;
+
+        internal static bool ShowLogList
+        {
+            get { return _showLogList; }
+            set { _showLogList = value; }
+        }
+
+        internal static IReadOnlyList<LogListEntry> VisibleEntries
+        {
+            get { return _visibleEntries; }
+        }
+
+        internal static int LogEntryCount
+        {
+            get { return _logEntries.Count; }
+        }
+
+        internal static int DrawBudget
+        {
+            get { return LogListDrawBudget; }
+        }
+
+        internal static bool IsScanning
+        {
+            get
+            {
+                lock (LogScanSync) return _logScanRunning;
+            }
+        }
+
+        internal static Vector2 LogScroll
+        {
+            get { return _logListScroll; }
+            set { _logListScroll = value; }
+        }
+
+        internal static float LogRowHeight
+        {
+            get { return _logRowHeight; }
+            set { _logRowHeight = value; }
+        }
+
+        internal static string SearchQuery
+        {
+            get { return _searchQuery; }
+            set
+            {
+                string query = value ?? string.Empty;
+                if (string.Equals(query, _searchQuery, StringComparison.Ordinal)) return;
+                _searchQuery = query;
+                RebuildVisibleEntries();
+                _logListScroll.y = 0f;
+            }
+        }
+
+        internal static string KeepFirstText
+        {
+            get
+            {
+                if (_keepFirstText == null) _keepFirstText = KeepFirstCount().ToString();
+                return _keepFirstText;
+            }
+        }
+
+        internal static void ApplyKeepFirstText(string text)
+        {
+            if (string.Equals(text, _keepFirstText, StringComparison.Ordinal)) return;
+            _keepFirstText = text;
+            int parsed;
+            if (int.TryParse(text, out parsed) && parsed >= 0 && parsed <= MaxKeepLogCount)
+                ModContext.Settings.LogKeepCount = parsed;
+        }
+
+        internal static void ApplyAutoClean(bool enabled)
+        {
+            if (ModContext.Settings.LogAutoClean == enabled) return;
+            ModContext.Settings.LogAutoClean = enabled;
+            if (!enabled) LogRetention.RequestCleanup();
+        }
+
+        internal static void EnsureLogScan()
+        {
+            string logDir;
+            try { logDir = GetLogDirectory(); }
+            catch { logDir = string.Empty; }
+            if (_logListDirty || _logListDirectory != logDir)
+                RequestLogScan(logDir);
+        }
+
+        internal static void RefreshLogs()
+        {
+            string logDir;
+            try { logDir = GetLogDirectory(); }
+            catch { logDir = string.Empty; }
+            _logListDirty = true;
+            RequestLogScan(logDir);
+        }
+
+        internal static void CycleSort()
+        {
+            ModContext.Settings.LogSort = (ModContext.Settings.LogSort + 1) % 3;
+            _logEntries.Sort(CompareLogEntries);
+            RebuildVisibleEntries();
+        }
+
+        internal static bool IsDeletePending(string filePath)
+        {
+            lock (DeleteSync) return _deletePending.Contains(filePath);
+        }
+
 
         private static int LogListDrawBudget => Mathf.Clamp(ModContext.Settings.LogListDrawBudget, 4, 400);
         
@@ -77,7 +186,7 @@ namespace TimingShow.Options
             public string SongName;
         }
 
-        private sealed class LogListEntry
+        internal sealed class LogListEntry
         {
             public string FullPath;
             public string FileName;
@@ -113,7 +222,6 @@ namespace TimingShow.Options
 
         public static void Draw()
         {
-            _newUI = false;
             _logRowHeight = 0f;
             Prepare();
 
@@ -179,129 +287,13 @@ namespace TimingShow.Options
             else
             {
                 Rect viewport = GUILayoutUtility.GetRect(1f, 1f, LogListHeight, LogListHeight, GUILayout.ExpandWidth(true));
-                DrawVirtualLogList(viewport, ref _logListScroll);
+                DrawVirtualList(viewport, DrawLogRow);
             }
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }
 
-        public static void DrawNewUI()
-        {
-            _newUI = true;
-            Prepare();
-
-            _showLogList = NewUIWidgets.FoldHeader(i18n.T("Label_LogList"), "log_list", _showLogList);
-
-            if (!_showLogList) return;
-
-            string logDir;
-            try { logDir = GetLogDirectory(); }
-            catch { logDir = string.Empty; }
-
-            if (_logListDirty || _logListDirectory != logDir)
-                RequestLogScan(logDir);
-
-            long totalBytes = 0;
-            for (int i = 0; i < _visibleEntries.Count; i++) totalBytes += _visibleEntries[i].Length;
-
-            Rect toolbar = NewUIWidgets.Row(26f);
-            if (NewUIWidgets.ButtonAt(new Rect(toolbar.x, toolbar.y, 70f, toolbar.height), i18n.T("Btn_RefreshLogs")))
-            {
-                _logListDirty = true;
-                RequestLogScan(logDir);
-            }
-
-            Rect sortRect = new Rect(toolbar.x + 74f, toolbar.y, 120f, toolbar.height);
-            if (NewUIWidgets.ButtonAt(sortRect, GetSortButtonText()))
-            {
-                ModContext.Settings.LogSort = (ModContext.Settings.LogSort + 1) % 3;
-                _logEntries.Sort(CompareLogEntries);
-                RebuildVisibleEntries();
-            }
-
-            Rect openRect = new Rect(sortRect.xMax + 8f, toolbar.y, 126f, toolbar.height);
-            if (NewUIWidgets.ButtonAt(openRect, i18n.T("Btn_OpenLogs"))) OpenLogDirectory(logDir);
-
-            string summary = string.Format(i18n.T("LogSummary"), _visibleEntries.Count, FormatFileSize(totalBytes));
-            GUI.Label(new Rect(openRect.xMax + 10f, toolbar.y, Mathf.Max(10f, toolbar.xMax - openRect.xMax - 10f), toolbar.height), summary, NewUISkin.ValueStyle);
-
-            Rect searchRow = NewUIWidgets.Row(28f);
-            float clearWidth = string.IsNullOrEmpty(_searchQuery) ? 0f : 30f;
-            Rect searchRect = new Rect(searchRow.x + 6f, searchRow.y + 2f, Mathf.Max(80f, searchRow.width - 12f - clearWidth), searchRow.height - 4f);
-            string newQuery = NewUIWidgets.SearchField(searchRect, _searchQuery ?? string.Empty, i18n.T("Label_SearchLogs"));
-            if (!string.Equals(newQuery, _searchQuery, StringComparison.Ordinal))
-            {
-                _searchQuery = newQuery;
-                RebuildVisibleEntries();
-                _logListScroll.y = 0f;
-            }
-
-            if (!string.IsNullOrEmpty(_searchQuery) && NewUIWidgets.ButtonAt(new Rect(searchRect.xMax + 2f, searchRow.y + 2f, 26f, searchRow.height - 4f), "×"))
-            {
-                _searchQuery = string.Empty;
-                RebuildVisibleEntries();
-                _logListScroll.y = 0f;
-            }
-
-            bool autoClean = ModContext.Settings.LogAutoClean;
-            if (_keepFirstText == null) _keepFirstText = KeepFirstCount().ToString();
-
-            Rect retentionRow = NewUIWidgets.Row(26f);
-            float keepX = retentionRow.x + 8f;
-            string keepPrefix = i18n.T("Label_KeepLogsPrefix");
-            float keepPrefixWidth = MeasureWidth(keepPrefix, NewUISkin.LabelStyle);
-            GUI.Label(new Rect(keepX, retentionRow.y, keepPrefixWidth, retentionRow.height), keepPrefix, autoClean ? NewUISkin.LabelStyle : NewUISkin.DimLabelStyle);
-            keepX += keepPrefixWidth + 4f;
-
-            string newKeepText = NewUIWidgets.TextField(new Rect(keepX, retentionRow.y + 3f, 56f, retentionRow.height - 6f), _keepFirstText);
-            if (!string.Equals(newKeepText, _keepFirstText, StringComparison.Ordinal) && NewUIWidgets.IsNumberDraft(newKeepText, true))
-            {
-                _keepFirstText = newKeepText;
-                int parsed;
-                if (int.TryParse(newKeepText, out parsed) && parsed >= 0 && parsed <= MaxKeepLogCount)
-                    ModContext.Settings.LogKeepCount = parsed;
-            }
-            keepX += 60f;
-
-            string keepSuffix = i18n.T("Label_KeepLogsSuffix");
-            GUI.Label(new Rect(keepX, retentionRow.y, Mathf.Max(10f, retentionRow.xMax - keepX), retentionRow.height), keepSuffix, autoClean ? NewUISkin.MutedLabelStyle : NewUISkin.DimLabelStyle);
-
-            float switchX = retentionRow.xMax - NewUIWidgets.SwitchWidth - 2f;
-            Rect switchRect = new Rect(switchX, retentionRow.y + (retentionRow.height - NewUIWidgets.SwitchHeight) * 0.5f, NewUIWidgets.SwitchWidth, NewUIWidgets.SwitchHeight);
-            string cleanLabel = i18n.T("Toggle_LogAutoClean");
-            float cleanLabelWidth = Mathf.Min(retentionRow.width * 0.35f, MeasureWidth(cleanLabel, NewUISkin.LabelStyle));
-            Rect cleanLabelRect = new Rect(switchX - cleanLabelWidth - 10f, retentionRow.y, cleanLabelWidth, retentionRow.height);
-            GUI.Label(cleanLabelRect, cleanLabel, autoClean ? NewUISkin.LabelStyle : NewUISkin.DimLabelStyle);
-            bool switchHover = switchRect.Contains(Event.current.mousePosition) || cleanLabelRect.Contains(Event.current.mousePosition);
-            NewUIWidgets.DrawSwitch(switchRect, autoClean, switchHover);
-
-            bool switchClicked = GUI.Button(switchRect, GUIContent.none, GUIStyle.none);
-            bool cleanLabelClicked = GUI.Button(cleanLabelRect, GUIContent.none, GUIStyle.none);
-            if (switchClicked || cleanLabelClicked)
-            {
-                ModContext.Settings.LogAutoClean = !autoClean;
-                if (!autoClean) LogRetention.RequestCleanup();
-            }
-
-            DrawLogGraphPendingOverlay();
-
-            Rect listRect = GUILayoutUtility.GetRect(0f, LogListHeight, GUILayout.ExpandWidth(true));
-            GUILayout.Space(NewUIWidgets.RowGap);
-            NewUISkin.DrawRounded(listRect, NewUISkin.ElementRadius, NewUISkin.Field);
-
-            _logRowHeight = NewUIWidgets.RowHeight + 2f;
-            Rect viewport = new Rect(listRect.x + 4f, listRect.y + 4f, listRect.width - 8f, listRect.height - 8f);
-
-            if (_visibleEntries.Count == 0)
-            {
-                GUI.Label(new Rect(viewport.x + 4f, viewport.y + 2f, viewport.width - 8f, 26f), i18n.T(_logEntries.Count > 0 ? "Label_NoMatchingLogs" : "Label_NoLogs"), NewUISkin.MutedLabelStyle);
-                return;
-            }
-
-            DrawVirtualLogList(viewport, ref _logListScroll);
-        }
-
-        private static void OpenLogDirectory(string logDir)
+        internal static void OpenLogDirectory(string logDir)
         {
             try
             {
@@ -315,7 +307,7 @@ namespace TimingShow.Options
             }
         }
 
-        private static void Prepare()
+        internal static void Prepare()
         {
             EnsureStyles();
             ProcessDeleteResults();
@@ -360,15 +352,16 @@ namespace TimingShow.Options
             GUILayout.Label(i18n.T("Label_KeepLogsSuffix"), GUILayout.ExpandWidth(false));
         }
 
-        private static int KeepFirstCount()
+        internal static int KeepFirstCount()
         {
             return Mathf.Clamp(ModContext.Settings.LogKeepCount, 0, MaxKeepLogCount);
         }
 
-        private static void DrawVirtualLogList(Rect viewport, ref Vector2 scroll)
+        internal static void DrawVirtualList(Rect viewport, Action<LogListEntry, Rect> drawRow)
         {
             if (_logRowHeight <= 0f) _logRowHeight = MeasureRowHeight();
             float rowHeight = _logRowHeight;
+            Vector2 scroll = _logListScroll;
 
             int count = _visibleEntries.Count;
             float contentHeight = Mathf.Max(viewport.height, count * rowHeight);
@@ -399,7 +392,7 @@ namespace TimingShow.Options
                     drawn++;
 
                     float top = i * rowHeight;
-                    DrawLogRow(entry, new Rect(0f, top, contentRect.width, rowHeight));
+                    drawRow(entry, new Rect(0f, top, contentRect.width, rowHeight));
                 }
             }
             catch (Exception e)
@@ -408,6 +401,7 @@ namespace TimingShow.Options
             }
             finally
             {
+                _logListScroll = scroll;
                 GUI.EndScrollView();
             }
         }
@@ -429,12 +423,6 @@ namespace TimingShow.Options
 
         private static void DrawLogRow(LogListEntry entry, Rect row)
         {
-            if (_newUI)
-            {
-                DrawLogRowNewUI(entry, row);
-                return;
-            }
-
             GUI.Box(row, GUIContent.none);
 
             float x = row.x + 6f;
@@ -495,72 +483,6 @@ namespace TimingShow.Options
             if (GUI.Button(new Rect(x, buttonY, deleteWidth, buttonHeight), deleteLabel, deleteStyle))
                 HandleDeleteClick(entry.FullPath);
             GUI.enabled = previousEnabled;
-        }
-
-        private static void DrawLogRowNewUI(LogListEntry entry, Rect row)
-        {
-            Event current = Event.current;
-            if (current != null && row.Contains(current.mousePosition))
-                NewUISkin.DrawRounded(new Rect(row.x + 1f, row.y + 1f, row.width - 2f, row.height - 2f), 5f, NewUISkin.Fade(NewUISkin.Accent, 0.18f));
-
-            float x = row.x + 8f;
-            float innerWidth = Mathf.Max(1f, row.xMax - 6f - x);
-            float labelHeight = Mathf.Max(1f, row.height - 4f);
-            float labelY = row.y + 2f;
-            float buttonY = row.y + 3f;
-            float buttonHeight = Mathf.Max(1f, row.height - 6f);
-
-            const float sizeWidth = 74f;
-            const float timeWidth = 130f;
-            const float buttonGap = 4f;
-
-            bool analyzerEnabled = ModContext.Settings.AnalyzerBridgeEnabled;
-            string analyzeLabel = i18n.T("Btn_AnalyzeLog");
-            string graphLabel = i18n.T("Btn_ViewLogGraph");
-            string openFileLabel = i18n.T("Btn_OpenLogFile");
-
-            bool deletePending;
-            lock (DeleteSync) deletePending = _deletePending.Contains(entry.FullPath);
-            bool deleteArmed = IsDeleteArmed(entry.FullPath);
-            string deleteLabel = deletePending ? i18n.T("Btn_DeletingLog") : i18n.T("Btn_DeleteLog");
-
-            float analyzeWidth = MeasureLogRowButton(analyzeLabel);
-            float graphWidth = MeasureLogRowButton(graphLabel);
-            float openFileWidth = MeasureLogRowButton(openFileLabel);
-            float deleteWidth = MeasureLogRowButton(deleteLabel);
-
-            int buttonCount = analyzerEnabled ? 4 : 3;
-            float buttonsWidth = graphWidth + openFileWidth + deleteWidth + (analyzerEnabled ? analyzeWidth : 0f) + buttonGap * (buttonCount - 1);
-            float nameWidth = Mathf.Max(60f, innerWidth - sizeWidth - timeWidth - buttonsWidth - 8f);
-
-            GUI.Label(new Rect(x, labelY, nameWidth, labelHeight), TruncateToWidth(entry.FileName, NewUISkin.LabelStyle, nameWidth), NewUISkin.LabelStyle);
-            x += nameWidth;
-
-            GUI.Label(new Rect(x, labelY, sizeWidth, labelHeight), FormatFileSize(entry.Length), NewUISkin.MutedLabelStyle);
-            x += sizeWidth;
-
-            GUI.Label(new Rect(x, labelY, timeWidth, labelHeight), FormatTimestamp(entry.Timestamp), NewUISkin.MutedLabelStyle);
-
-            float rightX = row.xMax - 6f;
-            Rect deleteRect = new Rect(rightX - deleteWidth, buttonY, deleteWidth, buttonHeight);
-            rightX = deleteRect.x - buttonGap;
-            Rect openFileRect = new Rect(rightX - openFileWidth, buttonY, openFileWidth, buttonHeight);
-            rightX = openFileRect.x - buttonGap;
-            Rect graphRect = new Rect(rightX - graphWidth, buttonY, graphWidth, buttonHeight);
-            rightX = graphRect.x - buttonGap;
-            Rect analyzeRect = new Rect(rightX - analyzeWidth, buttonY, analyzeWidth, buttonHeight);
-
-            if (analyzerEnabled && NewUIWidgets.ButtonAt(analyzeRect, analyzeLabel))
-                OpenLogInAnalyzer(entry.FullPath);
-
-            if (NewUIWidgets.ButtonAt(graphRect, graphLabel))
-                OpenLogGraphWindow(entry.FullPath);
-
-            if (NewUIWidgets.ButtonAt(openFileRect, openFileLabel))
-                OpenLogFile(entry.FullPath);
-
-            if (NewUIWidgets.ButtonAt(deleteRect, deleteLabel, deleteArmed, !deletePending, new Color(0.85f, 0.22f, 0.22f)))
-                HandleDeleteClick(entry.FullPath);
         }
 
         private static void EnsureStyles()
@@ -953,7 +875,7 @@ namespace TimingShow.Options
             }
         }
 
-        private static string GetSortButtonText()
+        internal static string GetSortButtonText()
         {
             string label;
             switch (ModContext.Settings.LogSort)
@@ -971,7 +893,7 @@ namespace TimingShow.Options
             return i18n.T("Btn_Sort") + ": " + label;
         }
 
-        private static string FormatTimestamp(long timestamp)
+        internal static string FormatTimestamp(long timestamp)
         {
             if (timestamp < 0) return "-";
             try
@@ -997,7 +919,7 @@ namespace TimingShow.Options
             return size.ToString("F1") + " " + units[unitIndex];
         }
 
-        private static void OpenLogInAnalyzer(string filePath)
+        internal static void OpenLogInAnalyzer(string filePath)
         {
             try
             {
@@ -1015,7 +937,7 @@ namespace TimingShow.Options
             }
         }
 
-        private static void OpenLogGraphWindow(string filePath)
+        internal static void OpenLogGraphWindow(string filePath)
         {
             var job = new LogGraphLoad { FilePath = filePath, FileName = SafeFileName(filePath) };
 
@@ -1102,7 +1024,7 @@ namespace TimingShow.Options
             lock (GraphLoadSync) _pendingHint = _graphLoadPending;
         }
 
-        private static void DrawLogGraphPendingOverlay()
+        internal static void DrawLogGraphPendingOverlay()
         {
             LogGraphLoad job = _pendingHint;
             if (job == null) return;
@@ -1129,7 +1051,7 @@ namespace TimingShow.Options
             }
         }
 
-        private static float MeasureWidth(string text, GUIStyle style)
+        internal static float MeasureWidth(string text, GUIStyle style)
         {
             _measureContent.text = text;
             return style.CalcSize(_measureContent).x;
@@ -1140,12 +1062,7 @@ namespace TimingShow.Options
             return Mathf.Max(minWidth, MeasureWidth(text, GUI.skin.button) + 14f);
         }
 
-        private static float MeasureLogRowButton(string text)
-        {
-            return Mathf.Max(62f, MeasureWidth(text, NewUISkin.CenterDimStyle) + 18f);
-        }
-
-        private static string TruncateToWidth(string text, GUIStyle style, float maxWidth)
+        internal static string TruncateToWidth(string text, GUIStyle style, float maxWidth)
         {
             if (string.IsNullOrEmpty(text)) return text;
             if (MeasureWidth(text, style) <= maxWidth) return text;
@@ -1164,7 +1081,7 @@ namespace TimingShow.Options
             return low == 0 ? Ellipsis : text.Substring(0, low) + Ellipsis;
         }
 
-        private static bool IsDeleteArmed(string filePath)
+        internal static bool IsDeleteArmed(string filePath)
         {
             DateTime until;
             if (!_deleteArmedUntil.TryGetValue(filePath, out until)) return false;
@@ -1173,7 +1090,7 @@ namespace TimingShow.Options
             return false;
         }
 
-        private static void HandleDeleteClick(string filePath)
+        internal static void HandleDeleteClick(string filePath)
         {
             if (IsDeleteArmed(filePath))
             {

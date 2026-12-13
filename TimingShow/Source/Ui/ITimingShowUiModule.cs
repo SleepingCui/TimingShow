@@ -10,6 +10,8 @@ namespace TimingShow.Ui
 
         bool SuppressReportHotkey { get; }
 
+        bool IsCapturingKey { get; }
+
         bool IsLogGraphOpen { get; }
 
         bool OpenLogGraph(TimingLogData data);

@@ -148,7 +148,10 @@
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayRenderer.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySearch.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlaySkin.cs" />
+    <Compile Include="Source\Options\LogListPanel.cs" />
     <Compile Include="Source\Options\NewUI\NewUIOptions.cs" />
+    <Compile Include="Source\Options\NewUI\NewUISkin.cs" />
+    <Compile Include="Source\Options\NewUI\NewUIWidgets.cs" />
     <Compile Include="Source\Options\NewUI\NewUIUpdateBanner.cs" />
     <Compile Include="Source\Ui\TimingShowUiModule.cs" />
   </ItemGroup>

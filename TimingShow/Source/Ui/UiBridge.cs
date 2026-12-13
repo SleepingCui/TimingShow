@@ -150,6 +150,23 @@ namespace TimingShow.Ui
             }
         }
 
+        internal static bool IsCapturingKey
+        {
+            get
+            {
+                ITimingShowUiModule module = _module;
+                if (module == null) return false;
+                try
+                {
+                    return module.IsCapturingKey;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+        }
+
         internal static bool IsLogGraphOpen
         {
             get

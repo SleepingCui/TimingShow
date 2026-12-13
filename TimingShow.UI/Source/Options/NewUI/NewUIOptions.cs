@@ -583,7 +583,7 @@ namespace TimingShow.Options
                 EndCard();
 
                 GUILayout.Space(4f);
-                OptionLogList.DrawNewUI();
+                LogListPanel.Draw();
             }
         }
 

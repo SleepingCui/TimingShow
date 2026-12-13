@@ -32,6 +32,11 @@ namespace TimingShow.Ui
             get { return LogGraphSettingsUI.SuppressReportHotkey; }
         }
 
+        public bool IsCapturingKey
+        {
+            get { return NewUIWidgets.IsCapturingKey; }
+        }
+
         public bool IsLogGraphOpen
         {
             get { return LogGraphWindow.IsOpen; }
