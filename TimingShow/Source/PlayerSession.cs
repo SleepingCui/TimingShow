@@ -36,6 +36,32 @@ namespace TimingShow
         }
     }
 
+    public sealed class RecentStats
+    {
+        public const int WindowSize = 1000;
+
+        private readonly Queue<double> _samples = new Queue<double>(WindowSize);
+        private double _sum;
+
+        public void Add(double x)
+        {
+            _samples.Enqueue(x);
+            _sum += x;
+            if (_samples.Count > WindowSize) _sum -= _samples.Dequeue();
+        }
+
+        public void Reset()
+        {
+            _samples.Clear();
+            _sum = 0.0;
+        }
+
+        public double Mean()
+        {
+            return _samples.Count == 0 ? 0.0 : _sum / _samples.Count;
+        }
+    }
+
     public sealed class PlayerSession
     {
         public readonly int PlayerId;
@@ -58,6 +84,8 @@ namespace TimingShow
         public readonly List<double> Offsets = new List<double>();
 
         public readonly UrStats Ur = new UrStats();
+
+        public readonly RecentStats Recent = new RecentStats();
 
         public int NormalPerfectCount;
         public int PerfectFamilyCount;
@@ -100,12 +128,20 @@ namespace TimingShow
             TotalHitsCount = 0;
         }
 
+        public void AddSample(double timing)
+        {
+            Offsets.Add(timing);
+            Ur.Add(timing);
+            Recent.Add(timing);
+        }
+
         public void ResetSession()
         {
             ResetLastHit();
             ResetCounters();
             Offsets.Clear();
             Ur.Reset();
+            Recent.Reset();
         }
     }
 

@@ -242,7 +242,7 @@ namespace TimingShow.Patches
                 if (!HitMarginCompat.IsR150)
                 {
                     player.LastIsXP = CalcXP.IsLegacyXPerfect(diff, bpm, speed, pitch);
-                    RecordSample(diff, player.LastAngle);
+                    RecordSample(diff, player.LastAngle, __instance);
                 }
             }
 
@@ -309,17 +309,17 @@ namespace TimingShow.Patches
             player.LastTiming = timing;
             player.LastAngle = angle;
             ModContext.UIDirty = true;
-            RecordSample(timing, angle);
+            RecordSample(timing, angle, null);
         }
-        
-        internal static void RecordSample(double timing, double angle)
+
+        internal static void RecordSample(double timing, double angle, scrPlanet planet)
         {
             if (!ModContext.IsPlaying || ModContext.Settings == null) return;
 
             PerfStatsRecorder.HitBegin();
             try
             {
-                RecordSampleCore(timing, angle);
+                RecordSampleCore(timing, angle, planet);
             }
             finally
             {
@@ -327,17 +327,14 @@ namespace TimingShow.Patches
             }
         }
 
-        private static void RecordSampleCore(double timing, double angle)
+        private static void RecordSampleCore(double timing, double angle, scrPlanet planet)
         {
             bool isAuto = RDC.auto;
             bool needRecord = ModContext.Settings.ShowInWinPage || ModContext.Settings.ShowAvgHUD || ModContext.Settings.ShowURHUD || !isAuto || ModContext.Settings.LogAutoplay || ModContext.Settings.ShowXACCGraph || ModContext.Settings.ShowTimingScatter;
 
             PlayerSession player = Players.Current;
-            if (needRecord)
-            {
-                player.Offsets.Add(timing);
-                player.Ur.Add(timing);
-            }
+            if (needRecord && !isAuto && !IsAutoFloor(planet))
+                player.AddSample(timing);
 
             // Editor hit markers need every sample, independent of the HUD options.
             AppendTimingScatterSample(timing, angle, player.PlayerId);
@@ -352,6 +349,28 @@ namespace TimingShow.Patches
             {
                 MarginTrackerAddHitPatch.ApplyAutoHit(timing, angle, ModContext.Settings.EnableLogging || Bridge.LiveHitServer.IsRunning);
             }
+        }
+
+        private static bool IsAutoFloor(scrPlanet planet)
+        {
+            if (planet == null)
+            {
+                try
+                {
+                    scrController controller = scrController.instance;
+                    planet = controller != null ? controller.chosenPlanet : null;
+                }
+                catch (Exception)
+                {
+                    planet = null;
+                }
+            }
+
+            if (planet == null) return false;
+
+            scrFloor current = planet.currfloor;
+            scrFloor next = current != null ? current.nextfloor : null;
+            return next != null && next.auto;
         }
 
         private static bool TryGetPercentXAcc(int playerId, out float percentXAcc)

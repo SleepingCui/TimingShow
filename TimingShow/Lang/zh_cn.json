@@ -359,6 +359,7 @@
     "Toggle_ShowEnd": "仅在死亡/通关时显示",
     "Toggle_ShowAngle": "使用角度",
     "Toggle_Bump": "命中时跳动",
+    "Toggle_AvgSession": "显示整局平均",
     "Toggle_Death_AvgTiming": "显示平均偏移",
     "Toggle_Death_UR": "显示 UR",
     "Toggle_Death_XACC": "显示 XACC",

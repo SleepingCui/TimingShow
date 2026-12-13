@@ -440,6 +440,7 @@ namespace TimingShow.Options
                     DrawHudRows(ref s.AvgHUD_x, ref s.AvgHUD_y, ref s.AvgHUD_scale, ref s.AvgHUD_bold, ref s.AvgHUD_align, ref s.AvgHUD_Format, ref s.PercAvgHUD, Defaults.AvgHUD_x, Defaults.AvgHUD_y, Defaults.AvgHUD_scale, Defaults.AvgHUD_Format, Defaults.PercAvgHUD);
                     DrawHudFontRow(ref s.AvgHUD_UseCustomFont, ref s.AvgHUD_FontPath);
                     s.AvgHUD_Bump = NewUIWidgets.Toggle("Toggle_Bump", s.AvgHUD_Bump);
+                    s.AvgHUD_ShowSessionAvg = NewUIWidgets.Toggle("Toggle_AvgSession", s.AvgHUD_ShowSessionAvg);
                     s.Coop_AvgHUD = NewUIWidgets.Toggle("Toggle_CoopPlayers", s.Coop_AvgHUD);
                 }
                 EndCard();

@@ -209,7 +209,11 @@ namespace TimingShow.HUD
 
         private static string FormatAvg(PlayerSession player)
         {
-            return player.Ur.Mean().ToString("F" + ModContext.Settings.PercAvgHUD) + "ms";
+            Settings s = ModContext.Settings;
+            string precision = "F" + s.PercAvgHUD;
+            string recent = player.Recent.Mean().ToString(precision) + "ms";
+            if (!s.AvgHUD_ShowSessionAvg) return recent;
+            return recent + " (" + player.Ur.Mean().ToString(precision) + "ms)";
         }
 
         private static string FormatUr(PlayerSession player)

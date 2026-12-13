@@ -97,7 +97,8 @@ namespace TimingShow
         public bool AvgHUD_bold;
         public int AvgHUD_align;
         public int PercAvgHUD = 1;
-        public string AvgHUD_Format = "Avg - {0}";
+        public string AvgHUD_Format = "AvgTiming - {0}";
+        public bool AvgHUD_ShowSessionAvg = true;
         public bool AvgHUD_Bump;
         public bool AvgHUD_UseCustomFont;
         public string AvgHUD_FontPath = "";
@@ -556,6 +557,7 @@ namespace TimingShow
         public void Sanitize()
         {
             HUD_Format = StripValueSuffix(HUD_Format);
+            if (AvgHUD_Format == "Avg - {0}") AvgHUD_Format = "AvgTiming - {0}";
             AvgHUD_Format = StripValueSuffix(AvgHUD_Format);
             URHUD_Format = StripValueSuffix(URHUD_Format);
             RatioHUD_Format = StripValueSuffix(RatioHUD_Format);

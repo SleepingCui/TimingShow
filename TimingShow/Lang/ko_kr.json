@@ -361,6 +361,7 @@
     "Toggle_ShowEnd": "사망/클리어 시에만 표시",
     "Toggle_ShowAngle": "각도로 표시",
     "Toggle_Bump": "히트 시 튀는 효과",
+    "Toggle_AvgSession": "전체 평균 표시",
     "Toggle_Death_AvgTiming": "평균 오프셋 표시",
     "Toggle_Death_UR": "UR 표시",
     "Toggle_Death_XACC": "XACC 표시",
