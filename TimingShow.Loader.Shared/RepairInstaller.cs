@@ -30,7 +30,8 @@ namespace TimingShow.Bootstrap
     {
         public const string CoreFileName = "TimingShow.dll";
         public const string UiFileName = "TimingShow.UI.dll";
-        public const string LanguageFileName = "lang.json";
+        public const string LanguageDirectoryName = "Lang";
+        public const string LegacyLanguageFileName = "lang.json";
         public const string InfoFileName = "Info.json";
         public const string DefaultRepositoryUrl = "https://raw.githubusercontent.com/SleepingCui/TimingShow/refs/heads/master/Repository.json";
         public const string PreviewRepositoryUrl = "https://raw.githubusercontent.com/SleepingCui/ts_ci/main/Repository.json";
@@ -46,7 +47,7 @@ namespace TimingShow.Bootstrap
         private const string StagingModDirectoryName = "mod";
         private const string StagingCoreDirectoryName = "core";
 
-        private static readonly string[] CoreFileNames = { CoreFileName, UiFileName, "TimingShow.Updater.dll", LanguageFileName };
+        private static readonly string[] CoreFileNames = { CoreFileName, UiFileName, "TimingShow.Updater.dll" };
 
         private static readonly string[] TrustedHosts = { "github.com", "githubusercontent.com" };
 
@@ -504,6 +505,18 @@ namespace TimingShow.Bootstrap
             }
         }
 
+        private static bool HasLanguageFiles(string directory)
+        {
+            if (!Directory.Exists(directory)) return false;
+
+            foreach (string file in Directory.GetFiles(directory, "*.json"))
+            {
+                if (File.Exists(file) && new FileInfo(file).Length > 0) return true;
+            }
+
+            return false;
+        }
+
         private void ExtractSingleFile(ZipArchive archive, string staging)
         {
             foreach (ZipArchiveEntry entry in archive.Entries)
@@ -531,8 +544,9 @@ namespace TimingShow.Bootstrap
             AssemblyName coreName = AssemblyName.GetAssemblyName(core);
             if (!string.Equals(coreName.Name, "TimingShow", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The package contains an unexpected core assembly.");
 
-            string language = Path.Combine(coreDirectory, LanguageFileName);
-            if (!File.Exists(language) || new FileInfo(language).Length == 0) throw new InvalidDataException("The package does not contain " + LanguageFileName + ".");
+            string languageDirectory = Path.Combine(coreDirectory, LanguageDirectoryName);
+            if (!HasLanguageFiles(languageDirectory))
+                throw new InvalidDataException("The package does not contain " + LanguageDirectoryName + ".");
 
             string modDirectory = Path.Combine(staging, StagingModDirectoryName);
             string loader = Path.Combine(modDirectory, _loaderFileName);

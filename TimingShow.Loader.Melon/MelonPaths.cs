@@ -10,7 +10,7 @@ namespace TimingShow.Melon
         private const string UserLibsDirectoryName = "UserLibs";
         private const string CoreDirectoryName = "TimingShow";
 
-        private static readonly string[] CoreFileNames = { "TimingShow.dll", "TimingShow.UI.dll", "TimingShow.Updater.dll", "lang.json" };
+        private static readonly string[] CoreFileNames = { "TimingShow.dll", "TimingShow.UI.dll", "TimingShow.Updater.dll" };
 
         public static string CoreDirectory
         {

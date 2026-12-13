@@ -16,15 +16,15 @@ namespace TimingShow.Update
         private const string MelonLoaderAssemblyName = "TimingShow.Loader.Melon.dll";
         private const string BootstrapAssemblyName = "TimingShow.UpdateBootstrap.dll";
         private const string InfoFileName = "Info.json";
-        private const string LanguageFileName = "lang.json";
+        private const string LanguageDirectoryName = "Lang";
         private const string MelonPackageDirectory = "Mods/";
         private const string MelonCoreDirectory = "UserLibs/TimingShow/";
         private const string MelonUserLibsDirectory = "UserLibs/";
         private const string StagingModDirectory = "mod";
         private const string StagingCoreDirectory = "core";
 
-        private static readonly string[] UmmRequiredFiles = { CoreAssemblyName, UmmLoaderAssemblyName, InfoFileName, LanguageFileName };
-        private static readonly string[] MelonCoreRequiredFiles = { CoreAssemblyName, LanguageFileName };
+        private static readonly string[] UmmRequiredFiles = { CoreAssemblyName, UmmLoaderAssemblyName, InfoFileName };
+        private static readonly string[] MelonCoreRequiredFiles = { CoreAssemblyName };
 
         private static readonly string[] UmmExcludedFiles = { MelonLoaderAssemblyName, BootstrapAssemblyName };
         private static readonly string[] MelonExcludedFiles = { UmmLoaderAssemblyName, BootstrapAssemblyName, InfoFileName };
@@ -93,17 +93,17 @@ namespace TimingShow.Update
             {
                 foreach (string required in MelonCoreRequiredFiles) RequireStagedFile(coreStaging, required);
                 RequireStagedFile(modStaging, MelonLoaderAssemblyName);
+                RequireLanguage(coreStaging);
 
                 AssertAssembly(Path.Combine(coreStaging, CoreAssemblyName), null);
-                JObject.Parse(File.ReadAllText(Path.Combine(coreStaging, LanguageFileName), Encoding.UTF8));
                 AssertAssembly(Path.Combine(modStaging, MelonLoaderAssemblyName), null);
                 return;
             }
 
             foreach (string required in UmmRequiredFiles) RequireStagedFile(modStaging, required);
+            RequireLanguage(modStaging);
 
             AssertAssembly(Path.Combine(modStaging, CoreAssemblyName), null);
-            JObject.Parse(File.ReadAllText(Path.Combine(modStaging, LanguageFileName), Encoding.UTF8));
 
             JObject packaged = JObject.Parse(File.ReadAllText(Path.Combine(modStaging, InfoFileName), Encoding.UTF8));
             JObject installed = JObject.Parse(File.ReadAllText(Path.Combine(loaderPath, InfoFileName), Encoding.UTF8));
@@ -230,6 +230,23 @@ namespace TimingShow.Update
             string path = Path.Combine(directory, fileName);
             if (!File.Exists(path) || new FileInfo(path).Length == 0)
                 throw new InvalidDataException("Update package is missing " + fileName + ".");
+        }
+
+        private static void RequireLanguage(string directory)
+        {
+            string languageDirectory = Path.Combine(directory, LanguageDirectoryName);
+            string[] files = Directory.Exists(languageDirectory) ? Directory.GetFiles(languageDirectory, "*.json") : new string[0];
+            if (files.Length == 0) throw new InvalidDataException("Update package is missing " + LanguageDirectoryName + ".");
+
+            foreach (string file in files) AssertLanguageFile(file);
+        }
+
+        private static void AssertLanguageFile(string path)
+        {
+            JObject content = JObject.Parse(File.ReadAllText(path, Encoding.UTF8));
+            JObject strings = content["Strings"] as JObject;
+            if (strings != null && strings.Count > 0) return;
+            throw new InvalidDataException("Update package language file " + Path.GetFileName(path) + " has no Strings.");
         }
 
         private static void Log(string message)

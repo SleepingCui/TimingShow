@@ -35,9 +35,7 @@ namespace TimingShow.Melon
             if (!firstRun && !settings.ShowConfigHintOnStart) return;
 
             KeyCode key = settings.ConfigKey == KeyCode.None ? KeyCode.F9 : settings.ConfigKey;
-            string message = settings.Language == "한국어"
-                ? i18n.T("Hint_ConfigMenu", "English")
-                : i18n.T("Hint_ConfigMenu");
+            string message = i18n.T("Hint_ConfigMenu", i18n.StartupHintLanguage(settings.Language));
             HUD.StartupHint.Schedule(string.Format(message, MelonHotkeys.Format(key, settings.ConfigKeyModifiers)));
         }
 

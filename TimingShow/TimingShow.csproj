@@ -198,7 +198,7 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <None Include="lang.json">
+    <None Include="Lang\*.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
   </ItemGroup>

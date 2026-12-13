@@ -127,8 +127,9 @@ try
             -Force
 
         Copy-Item `
-            -Path ".\TimingShow\bin\Release\lang.json" `
+            -Path ".\TimingShow\bin\Release\Lang" `
             -Destination $modDir `
+            -Recurse `
             -Force
 
         Start-Sleep -Seconds 1

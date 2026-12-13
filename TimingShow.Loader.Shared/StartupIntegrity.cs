@@ -161,22 +161,54 @@ namespace TimingShow.Bootstrap
 
         private static string CheckLanguage(string modPath)
         {
-            string path = Path.Combine(modPath, RepairInstaller.LanguageFileName);
-            if (!File.Exists(path)) return RepairInstaller.LanguageFileName + " is missing";
-            if (SafeLength(path) == 0) return RepairInstaller.LanguageFileName + " is empty";
+            string directory = Path.Combine(modPath, RepairInstaller.LanguageDirectoryName);
+            if (Directory.Exists(directory))
+            {
+                string[] files;
+                try
+                {
+                    files = Directory.GetFiles(directory, "*.json");
+                }
+                catch (Exception)
+                {
+                    return RepairInstaller.LanguageDirectoryName + " could not be read";
+                }
+
+                if (files.Length == 0) return RepairInstaller.LanguageDirectoryName + " lists no languages";
+
+                foreach (string file in files)
+                {
+                    string problem = CheckLanguageFile(file);
+                    if (problem != null) return problem;
+                }
+
+                return null;
+            }
+
+            string legacy = Path.Combine(modPath, RepairInstaller.LegacyLanguageFileName);
+            if (!File.Exists(legacy)) return RepairInstaller.LanguageDirectoryName + " is missing";
+            return RepairInstaller.LegacyLanguageFileName + " was replaced by " + RepairInstaller.LanguageDirectoryName + "/";
+        }
+
+        private static string CheckLanguageFile(string path)
+        {
+            string name = RepairInstaller.LanguageDirectoryName + "/" + Path.GetFileName(path);
+            if (SafeLength(path) == 0) return name + " is empty";
 
             try
             {
-                Dictionary<string, object> languages = JsonText.ParseObject(File.ReadAllText(path));
-                if (languages.Count == 0) return RepairInstaller.LanguageFileName + " lists no languages";
+                Dictionary<string, object> content = JsonText.ParseObject(File.ReadAllText(path));
+                object strings;
+                if (!content.TryGetValue("Strings", out strings) || !(strings is Dictionary<string, object> table) || table.Count == 0)
+                    return name + " has no Strings";
             }
             catch (FormatException)
             {
-                return RepairInstaller.LanguageFileName + " is not valid JSON";
+                return name + " is not valid JSON";
             }
             catch (Exception)
             {
-                return RepairInstaller.LanguageFileName + " could not be read";
+                return name + " could not be read";
             }
 
             return null;

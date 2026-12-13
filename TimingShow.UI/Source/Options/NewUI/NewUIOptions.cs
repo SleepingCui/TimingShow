@@ -270,7 +270,7 @@ namespace TimingShow.Options
             {
                 string language = languages[i];
                 Rect cell = new Rect(row.x + 6f + i * (cellWidth + gap), row.y, cellWidth, 26f);
-                if (!NewUIWidgets.ButtonAt(cell, language, s.Language == language)) continue;
+                if (!NewUIWidgets.ButtonAt(cell, i18n.DisplayName(language), s.Language == language)) continue;
                 s.Language = language;
                 s.AutoLanguage = false;
             }

@@ -121,7 +121,7 @@ namespace TimingShow.Options
             GUILayout.BeginHorizontal();
             foreach (string langCode in i18n.AvailableLanguages)
             {
-                if (ActiveButton(langCode, ModContext.Settings.Language == langCode, 100))
+                if (ActiveButton(i18n.DisplayName(langCode), ModContext.Settings.Language == langCode, 100))
                 {
                     ModContext.Settings.Language = langCode;
                     ModContext.Settings.AutoLanguage = false;

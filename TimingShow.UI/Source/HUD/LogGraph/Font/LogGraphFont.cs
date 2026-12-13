@@ -18,9 +18,6 @@ namespace TimingShow.HUD
         private const string BundledLicenseResource = "TimingShow.Assets.OFL.txt";
         private const string BundledLicenseFileName = "OFL.txt";
 
-        // Language keys come from lang.json; Korean uses the bundled Gmarket Sans.
-        private const string KoreanLanguage = "한국어";
-
         private const string CjkProbe = "字";
         private const string HangulProbe = "한";
         private const string LatinProbe = "Aa0";
@@ -147,10 +144,10 @@ namespace TimingShow.HUD
 
         private static TMP_FontAsset TryLoadBundledFont()
         {
-            bool korean = IsKoreanUi();
+            bool hangul = UsesHangulFont();
             string fontPath = EnsureBundledAssets(
-                korean ? KoreanFontResource : BundledFontResource,
-                korean ? KoreanFontFileName : BundledFontFileName);
+                hangul ? KoreanFontResource : BundledFontResource,
+                hangul ? KoreanFontFileName : BundledFontFileName);
             if (string.IsNullOrEmpty(fontPath) || !File.Exists(fontPath)) return null;
 
             try
@@ -169,13 +166,13 @@ namespace TimingShow.HUD
                     return null;
                 }
 
-                asset.name = korean ? "TimingShow_Bundled_GmarketSans" : "TimingShow_Bundled_SourceHanSansSC";
+                asset.name = hangul ? "TimingShow_Bundled_GmarketSans" : "TimingShow_Bundled_SourceHanSansSC";
                 asset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
                 asset.isMultiAtlasTexturesEnabled = true;
 
                 _bundledSource = source;
 
-                string probe = korean ? HangulProbe : (CjkProbe + HangulProbe + LatinProbe);
+                string probe = hangul ? HangulProbe : (CjkProbe + HangulProbe + LatinProbe);
                 if (!asset.TryAddCharacters(probe, out string missing) || !string.IsNullOrEmpty(missing))
                 {
                     ModLog.UnityLog("Log graph font: bundled font missing probe glyphs '" + probe + "': " + missing);
@@ -192,10 +189,10 @@ namespace TimingShow.HUD
             }
         }
 
-        private static bool IsKoreanUi()
+        private static bool UsesHangulFont()
         {
             Settings settings = ModContext.Settings;
-            return settings != null && settings.Language == KoreanLanguage;
+            return settings != null && i18n.UsesHangul(settings.Language);
         }
 
         private static string EnsureBundledAssets(string fontResource, string fontFileName)

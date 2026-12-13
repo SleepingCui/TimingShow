@@ -37,7 +37,7 @@ namespace TimingShow
         public int Perc2 = 1;
         public int Perc3 = 1;
         public int Perc4 = 1;
-        public string Language = "English";
+        public string Language = i18n.DefaultLanguageCode;
         public bool AutoLanguage;
 
         public bool UpdateCheckEnabled;
