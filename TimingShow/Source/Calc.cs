@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace TimingShow
 {
-    public class CalcRatio
+    public static class Calc
     {
         public static string GetRatioString(PlayerSession player)
         {
@@ -39,10 +39,7 @@ namespace TimingShow
         {
             return GetRatioString(player) + ":1";
         }
-    }
 
-    public static class CalcUR
-    {
         public static double Mean(List<double> offsets)
         {
             if (offsets == null || offsets.Count == 0) return 0.0;
@@ -53,7 +50,7 @@ namespace TimingShow
             return avg / count;
         }
 
-        public static double calc(List<double> offsets)
+        public static double GetUr(List<double> offsets)
         {
             if (offsets == null || offsets.Count == 0) return 0.0;
 
@@ -70,10 +67,7 @@ namespace TimingShow
             double stdDev = Math.Sqrt(sumOfSquares / count);
             return stdDev * 10.0;
         }
-    }
 
-    public static class CalcXP
-    {
         public static bool IsLegacyXPerfect(double diff, double bpm, double speed, double pitch)
         {
             if (HitMarginCompat.IsR150) return false;

@@ -146,7 +146,7 @@ namespace TimingShow.GeometryTests
 
         private static void RunGridChecks()
         {
-            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase");
+            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase");
             MethodInfo fractions = Require(drawer, "GridLineFractions");
 
             foreach (int divisions in new[] { -5, 0, 1, 2, 3, 4, 5, 10, 20, 50, 100 })
@@ -210,7 +210,7 @@ namespace TimingShow.GeometryTests
 
         private static void RunStratifiedSampleChecks()
         {
-            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase");
+            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase");
             MethodInfo fill = Require(drawer, "FillStratifiedSampleOffsets");
             int[][] cases =
             {

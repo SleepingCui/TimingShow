@@ -229,12 +229,12 @@ namespace TimingShow.Patches
 
                 if (s.ShowOnDeath_ShowAvgTiming)
                 {
-                    items.Add($"{i18n.T("Avg_Timing")}{ModContext.Format(CalcUR.Mean(player.Offsets), s.Perc3)}");
+                    items.Add($"{i18n.T("Avg_Timing")}{ModContext.Format(Calc.Mean(player.Offsets), s.Perc3)}");
                 }
 
                 if (s.ShowOnDeath_ShowUR)
                 {
-                    items.Add($"{i18n.T("Label_UR")}{CalcUR.calc(player.Offsets).ToString("F" + s.Perc3)}");
+                    items.Add($"{i18n.T("Label_UR")}{Calc.GetUr(player.Offsets).ToString("F" + s.Perc3)}");
                 }
 
                 if (s.ShowOnDeath_ShowXACC)
@@ -244,7 +244,7 @@ namespace TimingShow.Patches
 
                 if (s.ShowOnDeath_ShowRatio)
                 {
-                    items.Add($"Ratio: {CalcRatio.GetRatioText(player)}");
+                    items.Add($"Ratio: {Calc.GetRatioText(player)}");
                 }
 
                 return items.Count > 0 ? string.Join("    ", items) : null;
@@ -324,17 +324,17 @@ namespace TimingShow.Patches
 
                 if (s.ShowInWinPage_ShowAvgTiming)
                 {
-                    items.Add(i18n.T("Avg_Timing") + ModContext.Format(CalcUR.Mean(player.Offsets), s.Perc4));
+                    items.Add(i18n.T("Avg_Timing") + ModContext.Format(Calc.Mean(player.Offsets), s.Perc4));
                 }
 
                 if (s.ShowInWinPage_ShowUR)
                 {
-                    items.Add(i18n.T("Label_UR") + CalcUR.calc(player.Offsets).ToString("F" + Math.Max(0, s.Perc4)));
+                    items.Add(i18n.T("Label_UR") + Calc.GetUr(player.Offsets).ToString("F" + Math.Max(0, s.Perc4)));
                 }
 
                 if (s.ShowInWinPage_ShowRatio)
                 {
-                    items.Add($"Ratio: {CalcRatio.GetRatioText(player)}");
+                    items.Add($"Ratio: {Calc.GetRatioText(player)}");
                 }
 
                 return items.Count > 0 ? string.Join("    ", items) : null;

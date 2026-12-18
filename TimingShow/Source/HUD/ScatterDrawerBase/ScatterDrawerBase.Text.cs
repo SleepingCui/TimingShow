@@ -1,7 +1,7 @@
 using UnityEngine;
 using TMPro;
 
-namespace TimingShow.HUD.ScatterDrawerBase
+namespace TimingShow.HUD
 {
     public abstract partial class ScatterDrawerBase
     {

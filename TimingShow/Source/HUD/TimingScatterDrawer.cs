@@ -2,11 +2,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
-using ScatterBase = TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase;
 
 namespace TimingShow.HUD
 {
-    public class TimingScatterDrawer : ScatterBase
+    public class TimingScatterDrawer : ScatterDrawerBase
     {
         protected override List<TimingScatterSample> ScatterSamples => ModContext.TimingScatterSamples;
         protected override int ScatterVersion => ModContext.TimingScatterVersion;

@@ -4,11 +4,10 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using TimingShow.Logging;
-using ScatterBase = TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase;
 
 namespace TimingShow.HUD
 {
-    public class LogScatterDrawer : ScatterBase
+    public class LogScatterDrawer : ScatterDrawerBase
     {
         private const float GridSpacingPx = 120f;
         private List<TimingScatterSample> _samples = new List<TimingScatterSample>();

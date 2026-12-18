@@ -241,7 +241,7 @@ namespace TimingShow.Patches
 
                 if (!HitMarginCompat.IsR150)
                 {
-                    player.LastIsXP = CalcXP.IsLegacyXPerfect(diff, bpm, speed, pitch);
+                    player.LastIsXP = Calc.IsLegacyXPerfect(diff, bpm, speed, pitch);
                     RecordSample(diff, player.LastAngle, __instance);
                 }
             }
@@ -460,7 +460,7 @@ namespace TimingShow.Patches
                 if (!HitMarginCompat.IsPerfectFamily(judge)) return false;
 
                 if (HitMarginCompat.IsR150) return judge == HitMan.XPerfect;
-                if (HitMarginCompat.IsLegacy) return CalcXP.IsLegacyXPerfect(player.LastTiming, player.LastBpm, player.LastSpeed, player.LastPitch);
+                if (HitMarginCompat.IsLegacy) return Calc.IsLegacyXPerfect(player.LastTiming, player.LastBpm, player.LastSpeed, player.LastPitch);
                 return false;
             }
 

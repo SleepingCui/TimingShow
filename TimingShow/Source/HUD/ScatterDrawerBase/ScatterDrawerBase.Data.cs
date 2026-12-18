@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using TimingShow.Diagnostics;
 using UnityEngine;
 
-namespace TimingShow.HUD.ScatterDrawerBase
+namespace TimingShow.HUD
 {
     public abstract partial class ScatterDrawerBase
     {

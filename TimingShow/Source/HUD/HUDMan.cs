@@ -220,7 +220,7 @@ namespace TimingShow.HUD
 
         private static string FormatRatio(PlayerSession player)
         {
-            return CalcRatio.GetRatioText(player);
+            return Calc.GetRatioText(player);
         }
 
         private static void ApplyBumpSize(TextUI instance, bool active, float scale, bool bump, BumpAnim anim)

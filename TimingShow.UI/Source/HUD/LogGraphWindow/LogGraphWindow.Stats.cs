@@ -160,10 +160,10 @@ namespace TimingShow.HUD.LogGraphWindow
                     }
                 }
 
-                if (all.Count > 0) _statUr = CalcUR.calc(all);
+                if (all.Count > 0) _statUr = Calc.GetUr(all);
                 for (int p = 0; p < _playerCount; p++)
                 {
-                    if (perPlayer[p].Count > 0) _statUrByPlayer[p] = CalcUR.calc(perPlayer[p]);
+                    if (perPlayer[p].Count > 0) _statUrByPlayer[p] = Calc.GetUr(perPlayer[p]);
                 }
             }
 
