@@ -188,7 +188,7 @@ namespace TimingShow.Logging
             int playerId = Players.Current.PlayerId;
             if (playerId < 0) playerId = 0;
 
-            Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, logXP, floorId, tbpm, cbpm, speed, pitch, marginScale);
+            Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, isXP, floorId, tbpm, cbpm, speed, pitch, marginScale);
 
             if (_isCurrentSessionBinary)
             {

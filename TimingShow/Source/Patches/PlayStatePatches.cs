@@ -143,12 +143,9 @@ namespace TimingShow.Patches
                 }
 
                 bool isAuto = RDC.auto;
-                bool shouldLogAuto = isAuto && ModContext.Settings.LogAutoplay;
-                bool shouldLogPlayer = !isAuto;
-
-                bool writeLog = ModContext.Settings.EnableLogging;
-                bool liveOnly = !writeLog && Bridge.LiveHitServer.IsRunning;
-                if (!ModContext.IsEnabled || scrController.instance == null || (!writeLog && !liveOnly) || (!shouldLogAuto && !shouldLogPlayer))
+                bool writeLog = ModContext.Settings.EnableLogging && (!isAuto || ModContext.Settings.LogAutoplay);
+                bool writeLive = Bridge.LiveHitServer.IsRunning;
+                if (!ModContext.IsEnabled || scrController.instance == null || (!writeLog && !writeLive))
                 {
                     TimingLogger.CloseSession();
                     return;
@@ -172,6 +169,7 @@ namespace TimingShow.Patches
                     }
                     else
                     {
+                        TimingLogger.CloseSession();
                         int livePlayers = Players.Count;
                         if (livePlayers < 1) livePlayers = 1;
                         Bridge.LiveHitServer.BeginSession(scnGame.instance.levelPath, scnGame.instance.levelData.songFilename, bpm, speed, pitch, ModContext.Settings.Logger_ShowAngle, difficulty, livePlayers);
