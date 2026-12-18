@@ -33,9 +33,19 @@ namespace TimingShow
         {
             if (ModContext.IsEnabled) return;
             ModContext.IsEnabled = true;
+            Patch();
+            SessionReport.SessionReportHotkey.EnsureHost();
+            Ui.UiBridge.SetEnabled(true);
+            Bridge.LiveHitServer.ApplySettings();
+        }
+
+        private static void Patch()
+        {
+            bool patched = false;
             try
             {
                 ModContext.HarmonyInstance?.PatchAll();
+                patched = true;
             }
             catch (Exception e)
             {
@@ -44,9 +54,7 @@ namespace TimingShow
             Diagnostics.CrashInspector.Install(ModContext.HarmonyInstance);
             if (ModContext.Settings == null || !ModContext.Settings.DisableInputHooks)
                 Patches.InputPatches.Install(ModContext.HarmonyInstance);
-            SessionReport.SessionReportHotkey.EnsureHost();
-            Ui.UiBridge.SetEnabled(true);
-            Bridge.LiveHitServer.ApplySettings();
+            if (patched) ModContext.Logger.Log("Patched");
         }
 
         public static void Disable()
