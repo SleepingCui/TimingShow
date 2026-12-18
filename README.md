@@ -39,10 +39,9 @@ TimingShow supports in-game update checks for stable releases and CI development
 
 On versions with an update-channel selector, choose **CI** in the updater settings, enable update checks, and select **Check for updates now**.
 
+
 #### Using CI builds on v1.9.4
 
-> [!NOTE]
-> Version 1.9.4 does not include an update-channel selector. To use the CI repository, configure a custom update URL as described below.
 
 1. Open the TimingShow settings and expand **Debug**.
 2. Enable **Custom Update URL**.
