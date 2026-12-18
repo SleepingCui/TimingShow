@@ -98,7 +98,6 @@ namespace TimingShow
         public int AvgHUD_align;
         public int PercAvgHUD = 1;
         public string AvgHUD_Format = "AvgTiming - {0}";
-        public bool AvgHUD_ShowSessionAvg = true;
         public bool AvgHUD_Bump;
         public bool AvgHUD_UseCustomFont;
         public string AvgHUD_FontPath = "";
@@ -652,4 +651,3 @@ namespace TimingShow
         #endregion
     }
 }
-

@@ -270,7 +270,6 @@ namespace TimingShow.Options
                 );
                 DrawHUDFontSettings(ref ModContext.Settings.AvgHUD_UseCustomFont, ref ModContext.Settings.AvgHUD_FontPath);
                 Toggle(ref ModContext.Settings.AvgHUD_Bump, "Toggle_Bump");
-                Toggle(ref ModContext.Settings.AvgHUD_ShowSessionAvg, "Toggle_AvgSession");
                 Toggle(ref ModContext.Settings.Coop_AvgHUD, "Toggle_CoopPlayers");
             }
         }

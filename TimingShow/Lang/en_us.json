@@ -380,7 +380,6 @@
     "Toggle_ShowEnd": "Only show on death/clear",
     "Toggle_ShowAngle": "Show in Angle",
     "Toggle_Bump": "Bounce On Hit",
-    "Toggle_AvgSession": "Show Whole-Run Average",
     "Toggle_Death_AvgTiming": "Show Average Offset",
     "Toggle_Death_UR": "Show UR",
     "Toggle_Death_XACC": "Show XACC",
