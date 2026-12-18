@@ -35,6 +35,8 @@ namespace TimingShow.HUD.ScatterDrawerBase
         private int _ignoredOutlierCount;
         private int _offsetRangeKept;
         private int _offsetRangeHidden;
+        private int _visibleSampleCount;
+        private readonly List<int> _sampleOffsets = new List<int>(1024);
 
         private float _smoothMinY;
         private float _smoothMaxY;
@@ -68,6 +70,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
 
             _visibleIndices.Clear();
             _renderPoints.Clear();
+            _visibleSampleCount = 0;
             _hasData = false;
             _useTimeAxis = false;
             if (!_manualViewActive)
@@ -474,81 +477,49 @@ namespace TimingShow.HUD.ScatterDrawerBase
         private void BuildRenderPoints(List<TimingScatterSample> samples, int count)
         {
             _renderPoints.Clear();
+            _visibleSampleCount = 0;
 
             int limit = EffectivePointLimit;
             float viewSpan = _viewXMax - _viewXMin;
-            bool viewValid = viewSpan > 0f;
-
-            if (count <= limit)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    int sourceIndex = _visibleIndices[i];
-                    if (!IsInsideViewX(samples[sourceIndex], sourceIndex, viewValid, viewSpan)) continue;
-                    _renderPoints.Add(ToRenderPoint(samples, sourceIndex));
-                }
-                RecordRenderedPoints(count);
-                return;
-            }
-
-            int bucketCount = Mathf.Max(1, Mathf.CeilToInt(rectTransform.rect.width));
-            int maxPairs = Mathf.Max(1, limit / 2);
-            if (bucketCount > maxPairs) bucketCount = maxPairs;
-
-            EnsureBucketCapacity(bucketCount);
-            for (int i = 0; i < bucketCount; i++) _bucketFilled[i] = false;
+            bool viewXValid = viewSpan > 0f;
+            bool viewYValid = _maxY - _minY > 0f;
 
             for (int i = 0; i < count; i++)
             {
                 int sourceIndex = _visibleIndices[i];
-                TimingScatterSample s = samples[sourceIndex];
-
-                if (!IsInsideViewX(s, sourceIndex, viewValid, viewSpan)) continue;
-
-                float nx = (DataX(s, sourceIndex) - _viewXMin) / viewSpan;
-
-                int bucket = (int)(nx * bucketCount);
-                if (bucket < 0) bucket = 0;
-                if (bucket >= bucketCount) bucket = bucketCount - 1;
-
-                RenderPoint point = ToRenderPoint(samples, sourceIndex);
-
-                if (!_bucketFilled[bucket])
-                {
-                    _bucketFilled[bucket] = true;
-                    _bucketMinPoints[bucket] = point;
-                    _bucketMaxPoints[bucket] = point;
-                    continue;
-                }
-
-                if (point.OffsetMs < _bucketMinPoints[bucket].OffsetMs) _bucketMinPoints[bucket] = point;
-                if (point.OffsetMs > _bucketMaxPoints[bucket].OffsetMs) _bucketMaxPoints[bucket] = point;
+                TimingScatterSample sample = samples[sourceIndex];
+                if (IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid)) _visibleSampleCount++;
             }
 
-            for (int b = 0; b < bucketCount; b++)
+            if (_visibleSampleCount == 0) return;
+            if (_visibleSampleCount <= limit)
             {
-                if (!_bucketFilled[b]) continue;
-
-                RenderPoint lo = _bucketMinPoints[b];
-                RenderPoint hi = _bucketMaxPoints[b];
-
-                if (lo.SourceIndex == hi.SourceIndex)
+                for (int i = 0; i < count; i++)
                 {
-                    _renderPoints.Add(lo);
+                    int sourceIndex = _visibleIndices[i];
+                    TimingScatterSample sample = samples[sourceIndex];
+                    if (IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid))
+                        _renderPoints.Add(ToRenderPoint(samples, sourceIndex));
                 }
-                else if (lo.SourceIndex < hi.SourceIndex)
-                {
-                    _renderPoints.Add(lo);
-                    _renderPoints.Add(hi);
-                }
-                else
-                {
-                    _renderPoints.Add(hi);
-                    _renderPoints.Add(lo);
-                }
+                RecordRenderedPoints(_visibleSampleCount);
+                return;
             }
 
-            RecordRenderedPoints(count);
+            FillStratifiedSampleOffsets(_visibleSampleCount, limit, _sampleOffsets);
+            int visibleOrdinal = 0;
+            int sampleCursor = 0;
+            for (int i = 0; i < count && sampleCursor < _sampleOffsets.Count; i++)
+            {
+                int sourceIndex = _visibleIndices[i];
+                TimingScatterSample sample = samples[sourceIndex];
+                if (!IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid)) continue;
+                if (visibleOrdinal++ != _sampleOffsets[sampleCursor]) continue;
+
+                _renderPoints.Add(ToRenderPoint(samples, sourceIndex));
+                sampleCursor++;
+            }
+
+            RecordRenderedPoints(_visibleSampleCount);
         }
 
         private void RecordRenderedPoints(int sourceCount)
@@ -573,16 +544,36 @@ namespace TimingShow.HUD.ScatterDrawerBase
             };
         }
 
-        private void EnsureBucketCapacity(int count)
+        internal static void FillStratifiedSampleOffsets(int total, int limit, List<int> offsets)
         {
-            if (_bucketFilled.Length >= count) return;
+            offsets.Clear();
+            if (total <= 0 || limit <= 0) return;
+            if (limit >= total)
+            {
+                for (int i = 0; i < total; i++) offsets.Add(i);
+                return;
+            }
 
-            int size = _bucketFilled.Length;
-            while (size < count) size *= 2;
+            for (int i = 0; i < limit; i++)
+            {
+                int start = (int)((long)i * total / limit);
+                int end = (int)((long)(i + 1) * total / limit);
+                int span = end - start;
+                offsets.Add(start + (int)(StratumHash((uint)i) % (uint)span));
+            }
+        }
 
-            _bucketMinPoints = new RenderPoint[size];
-            _bucketMaxPoints = new RenderPoint[size];
-            _bucketFilled = new bool[size];
+        private static uint StratumHash(uint value)
+        {
+            unchecked
+            {
+                value ^= value >> 16;
+                value *= 0x7feb352du;
+                value ^= value >> 15;
+                value *= 0x846ca68bu;
+                value ^= value >> 16;
+                return value;
+            }
         }
 
         protected override int GetDataCount() => _renderPoints.Count;
@@ -598,11 +589,19 @@ namespace TimingShow.HUD.ScatterDrawerBase
             return _useTimeAxis ? sample.TimeMs : sourceIndex;
         }
 
-        private bool IsInsideViewX(TimingScatterSample sample, int sourceIndex, bool viewValid, float viewSpan)
+        private bool IsInsideViewX(TimingScatterSample sample, int sourceIndex, bool viewValid)
         {
             if (!viewValid) return true;
             float x = DataX(sample, sourceIndex);
             return x >= _viewXMin && x <= _viewXMax;
+        }
+
+        private bool IsSampleVisible(TimingScatterSample sample, int sourceIndex, bool viewXValid, bool viewYValid)
+        {
+            return viewYValid
+                && IsInsideViewX(sample, sourceIndex, viewXValid)
+                && sample.OffsetMs >= _minY && sample.OffsetMs <= _maxY
+                && IsJudgeVisible(sample.Judge, sample.IsXPerfect);
         }
 
         private float NormalizedX(RenderPoint point)

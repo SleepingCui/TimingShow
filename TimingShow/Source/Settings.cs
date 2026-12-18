@@ -171,7 +171,7 @@ namespace TimingShow
         public float TimingScatter_Scale = 1.0f;
         public int TimingScatter_SampleCount = 200;
         public int TimingScatter_MaxRenderPoints = 800;
-        public float TimingScatter_PointSize = 3f;
+        public float TimingScatter_PointSize = 4f;
         public bool TimingScatter_UseHitAxis;
         public bool TimingScatter_AutoScroll;
         public bool TimingScatter_UseJudgeColor = true;
@@ -228,7 +228,7 @@ namespace TimingShow
         public float LogGraph_BandThresholdBpm = 310f;
         public bool LogGraph_IgnoreOutliers;
         public int LogGraph_MaxRenderPoints = 800;
-        public float LogGraph_PointSize = 3f;
+        public float LogGraph_PointSize = 4f;
         public static readonly Color LogGraph_DefaultBgColor = new Color(0.106f, 0.106f, 0.106f, 1f);
         public static readonly Color LogGraph_DefaultGridColor = new Color(1f, 1f, 1f, 0.16f);
         public static readonly Color LogGraph_DefaultZeroLineColor = new Color(1f, 1f, 1f, 0.65f);

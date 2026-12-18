@@ -8,6 +8,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
         private TMP_Text _xStartText;
         private TMP_Text _xEndText;
         private TMP_Text _avgValueText;
+        private TMP_Text _samplingText;
         private TMP_Text[] _xTickTexts;
         private TMP_Text[] _yTickTexts;
 
@@ -18,6 +19,8 @@ namespace TimingShow.HUD.ScatterDrawerBase
             _xStartText = CreateText("XStartLabel", CurrentFontAsset, TextAnchor.UpperLeft);
             _xEndText = CreateText("XEndLabel", CurrentFontAsset, TextAnchor.UpperRight);
             _avgValueText = CreateText("AvgValueLabel", CurrentFontAsset, TextAnchor.MiddleLeft);
+            _samplingText = CreateText("SamplingLabel", CurrentFontAsset, TextAnchor.UpperRight);
+            _samplingText.gameObject.SetActive(false);
             _detailText = CreateText("DetailLabel", CurrentFontAsset, TextAnchor.LowerLeft);
             _detailText.richText = true;
             _detailText.overflowMode = TextOverflowModes.Overflow;
@@ -58,6 +61,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
             ApplyFontToText(_xStartText, font);
             ApplyFontToText(_xEndText, font);
             ApplyFontToText(_avgValueText, font);
+            ApplyFontToText(_samplingText, font);
             ApplyFontToText(_detailText, font);
             ApplyFontToText(_hintText, font);
             if (_xTickTexts != null) for (int i = 0; i < _xTickTexts.Length; i++) ApplyFontToText(_xTickTexts[i], font);
@@ -89,6 +93,11 @@ namespace TimingShow.HUD.ScatterDrawerBase
             {
                 bool wantAvg = active && _avgLabelVisible;
                 if (_avgValueText.gameObject.activeSelf != wantAvg) _avgValueText.gameObject.SetActive(wantAvg);
+            }
+            if (_samplingText != null)
+            {
+                bool wantSampling = active && _visibleSampleCount > _renderPoints.Count;
+                if (_samplingText.gameObject.activeSelf != wantSampling) _samplingText.gameObject.SetActive(wantSampling);
             }
 
             if (_detailText != null)
@@ -186,6 +195,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
 
             bool showAvgLabel = _avgAvailable && ScatterShowAvgLine;
             UpdateAvgValueLabel(showAvgLabel, settings, scale, w, h);
+            UpdateSamplingLabel(scale, w, h);
         }
 
         private void SetAxisTickTextsActive(bool active)
@@ -344,6 +354,32 @@ namespace TimingShow.HUD.ScatterDrawerBase
             rt.pivot = AxisLabelsInside ? new Vector2(1f, 0.5f) : new Vector2(0f, 0.5f);
             rt.anchoredPosition = new Vector2(AxisLabelsInside ? w - 6f * scale : w + 6f * scale, centerY);
             rt.sizeDelta = new Vector2(labelWidth, boxHeight);
+        }
+
+        private void UpdateSamplingLabel(float scale, float w, float h)
+        {
+            if (_samplingText == null) return;
+
+            bool visible = _visibleSampleCount > _renderPoints.Count;
+            if (_samplingText.gameObject.activeSelf != visible) _samplingText.gameObject.SetActive(visible);
+            if (!visible) return;
+
+            int fontSize = Mathf.Clamp(Mathf.RoundToInt(10f * scale), 8, 24);
+            string samplingText = string.Format(i18n.T("Hint_GraphSampled"), _renderPoints.Count, _visibleSampleCount);
+            if (_samplingText.text != samplingText) _samplingText.text = samplingText;
+            _samplingText.fontSize = fontSize;
+            _samplingText.color = ScatterAxisTextColor;
+            _samplingText.alignment = TextAlignmentOptions.TopRight;
+
+            float measured = Mathf.Max(1f, MeasureTextWidth(_samplingText, samplingText, fontSize));
+            float maxWidth = Mathf.Max(1f, w - 12f * scale);
+            float boxWidth = Mathf.Min(measured, maxWidth);
+            _samplingText.overflowMode = boxWidth < measured ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+
+            RectTransform rt = _samplingText.rectTransform;
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(w - 6f * scale, h - 4f * scale);
+            rt.sizeDelta = new Vector2(boxWidth, 16f * (fontSize / 12f));
         }
 
         private void SetupXAxisText(TMP_Text t, string content, Vector2 anchoredPosition, Vector2 pivot,

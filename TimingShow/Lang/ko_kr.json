@@ -233,6 +233,7 @@
     "Toggle_ShowHitDetails": "자세한 정보 표시",
     "Label_BandXpColor": "XP 색띠 색상",
     "Hint_GraphGesture": "일시정지 또는 종료 시: 드래그로 이동 · 휠로 확대/축소",
+    "Hint_GraphSampled": "샘플링됨: {0} / {1} 포인트 표시",
     "Detail_Hit": "히트",
     "Detail_Player": "플레이어",
     "Detail_Timing": "Timing",

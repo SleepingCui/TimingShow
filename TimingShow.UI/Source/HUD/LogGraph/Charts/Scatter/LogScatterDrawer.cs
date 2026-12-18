@@ -79,6 +79,7 @@ namespace TimingShow.HUD
             if (mask == _judgeMask) return;
 
             _judgeMask = mask;
+            _dataVersion++;
             SetVerticesDirty();
         }
 
@@ -243,7 +244,7 @@ namespace TimingShow.HUD
         protected override bool ScatterUseHitAxis => LogSettings != null && LogSettings.LogGraph_UseHitAxis;
         protected override bool ScatterShowZeroLine => LogSettings != null && LogSettings.LogGraph_ShowZeroLine;
         protected override bool ScatterShowAvgLine => LogSettings != null && LogSettings.LogGraph_ShowAvgLine;
-        protected override float ScatterPointSize => LogSettings != null ? LogSettings.LogGraph_PointSize : 3f;
+        protected override float ScatterPointSize => LogSettings != null ? LogSettings.LogGraph_PointSize : 4f;
         protected override bool ScatterShowHitDetails => LogSettings != null && LogSettings.LogGraph_ShowHitDetails;
         protected override Color ScatterPointColor => LogSettings != null ? LogSettings.LogGraph_PointColor : new Color(0.30f, 0.76f, 1f, 1f);
         protected override Color ScatterZeroLineColor => LogSettings != null ? LogSettings.LogGraph_ZeroLineColor : new Color(1f, 1f, 1f, 0.65f);

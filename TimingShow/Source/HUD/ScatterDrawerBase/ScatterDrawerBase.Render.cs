@@ -31,7 +31,7 @@ namespace TimingShow.HUD.ScatterDrawerBase
         protected static readonly int MaxSafePointCount = (MaxMeshVertexCount - FixedVertexBudget) / (MinCircleSegments + 4);
 
         private static readonly Color DefaultPointColor = new Color(0.30f, 0.76f, 1f, 1f);
-        private const float DefaultPointSize = 3f;
+        private const float DefaultPointSize = 4f;
         private static readonly Color DefaultZeroLineColor = new Color(1f, 1f, 1f, 0.65f);
         private static readonly Color DefaultAvgLineColor = new Color(1f, 0.85f, 0.20f, 0.95f);
         private static readonly Color DefaultAxisTextColor = new Color(0.80f, 0.80f, 0.80f, 1f);
@@ -49,10 +49,6 @@ namespace TimingShow.HUD.ScatterDrawerBase
         private readonly List<int> _visibleIndices = new List<int>(1024);
         private readonly List<RenderPoint> _renderPoints = new List<RenderPoint>(1024);
         private readonly List<float> _outlierScratch = new List<float>(1024);
-
-        private RenderPoint[] _bucketMinPoints = new RenderPoint[64];
-        private RenderPoint[] _bucketMaxPoints = new RenderPoint[64];
-        private bool[] _bucketFilled = new bool[64];
 
         private const int MaxXAxisTicks = 16;
         private const int MaxYAxisTicks = 10;
@@ -399,11 +395,14 @@ namespace TimingShow.HUD.ScatterDrawerBase
 
         private void DrawOutOfRangeMarkers(VertexHelper vh, float w, float h)
         {
-            int count = _renderPoints.Count;
+            List<TimingScatterSample> samples = ScatterSamples;
+            int count = Mathf.Min(_visibleIndices.Count, samples.Count);
             if (count <= 0) return;
 
             float scale = Mathf.Max(0.01f, Scale);
             float rangeY = Mathf.Max(0.01f, _maxY - _minY);
+            float viewSpan = _viewXMax - _viewXMin;
+            bool viewValid = viewSpan > 0f;
             bool judgeColor = ScatterUseJudgeColor;
             Color uniformColor = ScatterPointColor;
             float halfWidth = Mathf.Max(1.5f, 3.2f * scale);
@@ -413,16 +412,18 @@ namespace TimingShow.HUD.ScatterDrawerBase
 
             for (int i = 0; i < count; i++)
             {
-                RenderPoint point = _renderPoints[i];
-                if (!IsJudgeVisible(point.Judge, point.IsXPerfect)) continue;
-                float ny = (point.OffsetMs - _minY) / rangeY;
+                int sourceIndex = _visibleIndices[i];
+                TimingScatterSample sample = samples[sourceIndex];
+                if (!IsJudgeVisible(sample.Judge, sample.IsXPerfect)) continue;
+                if (!IsInsideViewX(sample, sourceIndex, viewValid)) continue;
+                float ny = (sample.OffsetMs - _minY) / rangeY;
                 if (ny >= 0f && ny <= 1f) continue;
 
-                float nx = Mathf.Clamp01(NormalizedX(point));
+                float nx = viewValid ? Mathf.Clamp01((DataX(sample, sourceIndex) - _viewXMin) / viewSpan) : 0.5f;
                 float x = Mathf.Clamp(nx * w, halfWidth, Mathf.Max(halfWidth, w - halfWidth));
                 bool above = ny > 1f;
 
-                Color color = judgeColor ? JColors.GetColor(point.Judge, point.IsXPerfect, true) : uniformColor;
+                Color color = judgeColor ? JColors.GetColor(sample.Judge, sample.IsXPerfect, true) : uniformColor;
                 color.a *= 0.85f;
 
                 float baseY = above ? h - inset - height : inset + height;

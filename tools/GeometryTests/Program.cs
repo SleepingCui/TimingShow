@@ -21,6 +21,7 @@ namespace TimingShow.GeometryTests
         private static int _colorClampedLabels;
         private static int _chromeCases;
         private static int _chromeSelectorOverflows;
+        private static int _stratifiedCases;
         private static readonly List<string> Failures = new List<string>();
         private static readonly List<string> Clipped = new List<string>();
 
@@ -111,6 +112,7 @@ namespace TimingShow.GeometryTests
             RunGridChecks();
             RunColorPanelChecks();
             RunChromeChecks();
+            RunStratifiedSampleChecks();
 
             Console.WriteLine();
             Console.WriteLine("cases             : " + cases);
@@ -121,6 +123,7 @@ namespace TimingShow.GeometryTests
             Console.WriteLine("color item geom   : " + _colorCases + " sets (extreme combinations clamping label width to 1px: " + _colorClampedLabels + ")");
             Console.WriteLine("window chrome     : " + _chromeCases + " window/scale combinations (header, sidebar, stats rows, chart selector, clamp)");
             Console.WriteLine("selector overflow : " + _chromeSelectorOverflows + " selector layouts wider than the header room (SelectorRects has no hide/clamp fallback)");
+            Console.WriteLine("stratified sample : " + _stratifiedCases + " budget combinations (order, quota, determinism, density across ordinal intervals)");
 
             if (Failures.Count > 0)
             {
@@ -203,6 +206,97 @@ namespace TimingShow.GeometryTests
                     _colorClampedLabels++;
                 }
             }
+        }
+
+        private static void RunStratifiedSampleChecks()
+        {
+            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase.ScatterDrawerBase");
+            MethodInfo fill = Require(drawer, "FillStratifiedSampleOffsets");
+            int[][] cases =
+            {
+                new[] { -1, 10 }, new[] { 0, 10 }, new[] { 10, 0 }, new[] { -5, -1 },
+                new[] { 2, 2 }, new[] { 5, 10 }, new[] { 37, 5 }, new[] { 4000, 800 },
+                new[] { 5000, 800 }, new[] { 5003, 800 }, new[] { 40000, 800 },
+                new[] { 5000, 1 }, new[] { 100000, 5000 },
+            };
+
+            foreach (int[] pair in cases)
+            {
+                int total = pair[0];
+                int limit = pair[1];
+                string id = "stratified sample total " + total + " limit " + limit;
+                List<int> offsets = SampleOffsets(fill, total, limit);
+                int expected = Math.Max(0, Math.Min(total, limit));
+                _stratifiedCases++;
+
+                Check(offsets.Count == expected, id + " : count " + offsets.Count + " != " + expected);
+                if (expected == 0) continue;
+
+                bool ordered = true;
+                for (int i = 0; i < offsets.Count; i++)
+                {
+                    if (offsets[i] < 0 || offsets[i] >= total || (i > 0 && offsets[i] <= offsets[i - 1])) ordered = false;
+                }
+                Check(ordered, id + " : offsets are not strictly increasing or are out of bounds");
+                Check(SampleOffsets(fill, total, limit).SequenceEqual(offsets), id + " : offsets are not deterministic");
+
+                if (limit >= total)
+                {
+                    bool complete = true;
+                    for (int i = 0; i < total; i++) complete &= offsets[i] == i;
+                    Check(complete, id + " : complete output is not every ordinal");
+                    continue;
+                }
+
+                bool stratified = true;
+                for (int i = 0; i < limit; i++)
+                {
+                    int start = (int)((long)i * total / limit);
+                    int end = (int)((long)(i + 1) * total / limit);
+                    if (offsets[i] < start || offsets[i] >= end) stratified = false;
+                }
+                Check(stratified, id + " : more than one offset in a stratum or an empty stratum");
+
+                bool density = true;
+                foreach (int length in new[] { 1, 7, 61, 499, Math.Max(1, total / 10), total })
+                {
+                    int stride = Math.Max(1, length / 11);
+                    for (int start = 0; start + length <= total; start += stride)
+                    {
+                        double expectedInWindow = (double)length * limit / total;
+                        int actual = CountOffsets(offsets, start, start + length);
+                        if (Math.Abs(actual - expectedInWindow) > 2.01) density = false;
+                    }
+                }
+                Check(density, id + " : sampled density differs from source density by more than two points in a contiguous interval");
+
+                if (limit >= 100)
+                {
+                    HashSet<int> relative = new HashSet<int>();
+                    for (int i = 0; i < limit; i++)
+                    {
+                        int start = (int)((long)i * total / limit);
+                        relative.Add(offsets[i] - start);
+                    }
+                    Check(relative.Count > 1, id + " : every stratum selects the same relative position");
+                }
+            }
+        }
+
+        private static List<int> SampleOffsets(MethodInfo fill, int total, int limit)
+        {
+            List<int> offsets = new List<int>();
+            fill.Invoke(null, new object[] { total, limit, offsets });
+            return offsets;
+        }
+
+        private static int CountOffsets(List<int> sorted, int start, int end)
+        {
+            int first = sorted.BinarySearch(start);
+            int last = sorted.BinarySearch(end);
+            if (first < 0) first = ~first;
+            if (last < 0) last = ~last;
+            return last - first;
         }
 
         private static void RunChromeChecks()

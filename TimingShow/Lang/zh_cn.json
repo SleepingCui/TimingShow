@@ -231,6 +231,7 @@
     "Toggle_ShowHitDetails": "显示详细信息",
     "Label_BandXpColor": "XPerfect 色带颜色",
     "Hint_GraphGesture": "拖动平移 · 滚轮缩放",
+    "Hint_GraphSampled": "已抽样：显示 {0} / {1} 点",
     "Detail_Hit": "击打",
     "Detail_Player": "玩家",
     "Detail_Timing": "Timing",
