@@ -299,7 +299,7 @@ namespace TimingShow.HUD.LogGraphWindow
             headerHeight = Mathf.Min(StatsHeaderHeight, Mathf.Max(1f, contentHeight * 0.3f));
             rowsTop = headerHeight;
             float rowsHeight = Mathf.Max(1f, contentHeight - headerHeight);
-            rowHeight = Mathf.Clamp(rowsHeight / StatsRowCount, 18f * UiScale, StatsRowHeight);
+            rowHeight = Mathf.Min(StatsRowHeight, rowsHeight / StatsRowCount);
             labelHeight = Mathf.Min(rowHeight * 0.42f, StatsLabelFontSize * 1.55f);
             valueHeight = Mathf.Max(1f, rowHeight - labelHeight);
         }
