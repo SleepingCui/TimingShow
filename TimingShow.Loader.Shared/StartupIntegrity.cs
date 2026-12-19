@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using TimingShow.Update;
 
 namespace TimingShow.Bootstrap
@@ -12,12 +13,15 @@ namespace TimingShow.Bootstrap
         public bool CoreUsable;
         public bool NeedsRepair;
         public string Summary = string.Empty;
+        public string WarningSummary = string.Empty;
         public readonly List<string> Problems = new List<string>();
+        public readonly List<string> Warnings = new List<string>();
 
         public void Finish()
         {
             NeedsRepair = Enabled && Problems.Count > 0;
             Summary = string.Join(", ", Problems.ToArray());
+            WarningSummary = string.Join(", ", Warnings.ToArray());
         }
     }
 
@@ -34,6 +38,7 @@ namespace TimingShow.Bootstrap
         private const string UpdaterFileName = "TimingShow.Updater.dll";
         private const string UpdaterAssemblyName = "TimingShow.Updater";
         private const string BootstrapAssemblyName = "TimingShow.UpdateBootstrap";
+        private const string RequiredLanguageCode = "en_us";
 
         public static StartupIntegrityReport Check(string modPath, string corePath, string pluginsPath, bool melonLayout, string loaderFileName, string settingsPath)
         {
@@ -47,7 +52,7 @@ namespace TimingShow.Bootstrap
                 Add(report, coreProblem);
                 Add(report, CheckAssembly(Path.Combine(coreDirectory, UpdaterFileName), UpdaterAssemblyName));
                 Add(report, CheckAssembly(Path.Combine(modPath, loaderFileName), Path.GetFileNameWithoutExtension(loaderFileName)));
-                Add(report, CheckLanguage(coreDirectory));
+                CheckLanguage(coreDirectory, report);
                 if (melonLayout)
                 {
                     if (!string.IsNullOrEmpty(pluginsPath)) Add(report, CheckAssembly(Path.Combine(pluginsPath, BootstrapFileName), BootstrapAssemblyName));
@@ -170,7 +175,7 @@ namespace TimingShow.Bootstrap
             return null;
         }
 
-        private static string CheckLanguage(string modPath)
+        private static void CheckLanguage(string modPath, StartupIntegrityReport report)
         {
             string directory = Path.Combine(modPath, RepairInstaller.LanguageDirectoryName);
             if (Directory.Exists(directory))
@@ -182,23 +187,61 @@ namespace TimingShow.Bootstrap
                 }
                 catch (Exception)
                 {
-                    return RepairInstaller.LanguageDirectoryName + " could not be read";
+                    Add(report, RepairInstaller.LanguageDirectoryName + " could not be read");
+                    return;
                 }
 
-                if (files.Length == 0) return RepairInstaller.LanguageDirectoryName + " lists no languages";
-
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                bool requiredFound = false;
                 foreach (string file in files)
                 {
                     string problem = CheckLanguageFile(file);
-                    if (problem != null) return problem;
+                    if (IsRequiredLanguageFile(file))
+                    {
+                        requiredFound = true;
+                        Add(report, problem);
+                    }
+                    else if (problem != null)
+                    {
+                        report.Warnings.Add(problem);
+                    }
                 }
 
-                return null;
+                if (!requiredFound) report.Problems.Add(RequiredLanguageFileName());
+                return;
             }
 
             string legacy = Path.Combine(modPath, RepairInstaller.LegacyLanguageFileName);
-            if (!File.Exists(legacy)) return RepairInstaller.LanguageDirectoryName + " is missing";
-            return RepairInstaller.LegacyLanguageFileName + " was replaced by " + RepairInstaller.LanguageDirectoryName + "/";
+            if (File.Exists(legacy)) report.Problems.Add(RepairInstaller.LegacyLanguageFileName + " was replaced by " + RepairInstaller.LanguageDirectoryName + "/");
+            else report.Problems.Add(RequiredLanguageFileName());
+        }
+
+        private static string RequiredLanguageFileName()
+        {
+            return RepairInstaller.LanguageDirectoryName + "/" + RequiredLanguageCode + ".json is missing";
+        }
+
+        private static bool IsRequiredLanguageFile(string path)
+        {
+            return string.Equals(NormalizeLanguageCode(Path.GetFileNameWithoutExtension(path)), RequiredLanguageCode, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string NormalizeLanguageCode(string language)
+        {
+            if (string.IsNullOrWhiteSpace(language)) return string.Empty;
+
+            StringBuilder builder = new StringBuilder(language.Length);
+            foreach (char character in language.Trim())
+            {
+                if (character == '-' || character == '_' || char.IsWhiteSpace(character))
+                {
+                    if (builder.Length > 0 && builder[builder.Length - 1] != '_') builder.Append('_');
+                    continue;
+                }
+                builder.Append(char.ToLowerInvariant(character));
+            }
+
+            return builder.ToString().Trim('_');
         }
 
         private static string CheckLanguageFile(string path)

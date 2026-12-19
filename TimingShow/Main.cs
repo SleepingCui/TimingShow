@@ -21,6 +21,11 @@ namespace TimingShow
             Initialize(modPath, new DelegateLogger(log, error));
         }
 
+        public static void Initialize(string modPath, Action<string> log, Action<string> warning, Action<string> error)
+        {
+            Initialize(modPath, new DelegateLogger(log, warning, error));
+        }
+
         public static void InitializeJudgeCompat()
         {
             HitMarginCompat.Initialize();

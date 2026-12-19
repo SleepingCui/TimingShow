@@ -12,6 +12,7 @@ namespace TimingShow.UMM
         {
             PendingUpdate.Apply(modEntry);
             StartupIntegrityReport integrity = StartupIntegrity.Check(modEntry.Path, modEntry.Path, null, false, StartupIntegrity.ResolveLoaderFileName(modEntry.Path, "TimingShow.Loader.UMM.dll"), Path.Combine(modEntry.Path, "Settings.json"));
+            if (integrity.Warnings.Count > 0) modEntry.Logger.Warning("[Integrity] Optional language files: " + integrity.WarningSummary);
             if (integrity.NeedsRepair)
             {
                 modEntry.Logger.Warning("[Integrity] TimingShow needs a repair: " + integrity.Summary);

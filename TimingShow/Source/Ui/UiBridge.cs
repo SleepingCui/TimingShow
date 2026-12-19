@@ -5,6 +5,14 @@ using TimingShow.Logging;
 
 namespace TimingShow.Ui
 {
+    internal enum UiBridgeState
+    {
+        NotAttempted,
+        Loaded,
+        Missing,
+        Failed,
+    }
+
     internal static class UiBridge
     {
         private const string AssemblyFileName = "TimingShow.UI.dll";
@@ -14,7 +22,8 @@ namespace TimingShow.Ui
         private static Assembly _moduleAssembly;
         private static bool _loadAttempted;
         private static string _lastError;
-        private static int _runtimeFailures;
+        private static UiBridgeState _state;
+        private static int _failureCount;
 
         internal static bool Available
         {
@@ -26,9 +35,14 @@ namespace TimingShow.Ui
             get { return _lastError; }
         }
 
-        internal static int RuntimeFailureCount
+        internal static UiBridgeState State
         {
-            get { return _runtimeFailures; }
+            get { return _state; }
+        }
+
+        internal static int FailureCount
+        {
+            get { return _failureCount; }
         }
 
         internal static bool EnsureLoaded()
@@ -42,31 +56,26 @@ namespace TimingShow.Ui
                 string path = FindAssembly();
                 if (path == null)
                 {
-                    _lastError = AssemblyFileName + " not found in " + ModContext.ModPath;
-                    LogError(_lastError);
-                    return false;
+                    return FailLoad(AssemblyFileName + " not found in " + ModContext.ModPath, UiBridgeState.Missing);
                 }
 
                 Assembly assembly = Assembly.Load(File.ReadAllBytes(path));
                 Type type = assembly.GetType(ModuleTypeName, false);
                 if (type == null)
                 {
-                    _lastError = ModuleTypeName + " not found in " + AssemblyFileName;
-                    LogError(_lastError);
-                    return false;
+                    return FailLoad(ModuleTypeName + " not found in " + AssemblyFileName, UiBridgeState.Failed);
                 }
 
                 ITimingShowUiModule module = Activator.CreateInstance(type) as ITimingShowUiModule;
                 if (module == null)
                 {
-                    _lastError = AssemblyFileName + " does not expose a compatible UI module";
-                    LogError(_lastError);
-                    return false;
+                    return FailLoad(AssemblyFileName + " does not expose a compatible UI module", UiBridgeState.Failed);
                 }
 
                 _module = module;
                 _moduleAssembly = assembly;
                 _lastError = null;
+                _state = UiBridgeState.Loaded;
                 ModContext.Logger?.Log("UI module loaded from " + path);
                 return true;
             }
@@ -103,7 +112,11 @@ namespace TimingShow.Ui
             }
 
             ITimingShowUiModule module = _module;
-            if (module == null) return;
+            if (module == null)
+            {
+                if (!enabled) ResetState();
+                return;
+            }
 
             try
             {
@@ -116,18 +129,15 @@ namespace TimingShow.Ui
 
             if (!enabled)
             {
-                _module = null;
-                _loadAttempted = false;
-                _lastError = null;
+                ResetState();
             }
         }
 
         internal static bool Reload()
         {
-            _module = null;
-            _loadAttempted = false;
-            _lastError = null;
-            _runtimeFailures = 0;
+            ITimingShowUiModule previous = _module;
+            ResetState();
+            if (previous != null) ShutdownModule(previous, "reload");
             if (!EnsureLoaded()) return false;
             Initialize();
             return _module != null;
@@ -298,11 +308,44 @@ namespace TimingShow.Ui
         private static void DropModule(string operation, Exception e, bool runtimeError = true)
         {
             // An error thrown by the core itself while the module called into it is a core fault, not a module fault.
+            ITimingShowUiModule module = _module;
             if (runtimeError && Diagnostics.CrashInspector.OriginOf(e) == Diagnostics.FailureOrigin.Core) ModContext.ReportRuntimeError(e);
-            else if (runtimeError) _runtimeFailures++;
             _lastError = operation + " failed: " + e.GetType().Name + ": " + e.Message;
             _module = null;
+            _state = UiBridgeState.Failed;
+            _failureCount++;
             LogError("UI module " + _lastError);
+            if (module != null && operation != "disable") ShutdownModule(module, operation);
+        }
+
+        private static bool FailLoad(string message, UiBridgeState state)
+        {
+            _state = state;
+            _lastError = message;
+            _failureCount++;
+            LogError(message);
+            return false;
+        }
+
+        private static void ResetState()
+        {
+            _module = null;
+            _moduleAssembly = null;
+            _loadAttempted = false;
+            _lastError = null;
+            _state = UiBridgeState.NotAttempted;
+        }
+
+        private static void ShutdownModule(ITimingShowUiModule module, string operation)
+        {
+            try
+            {
+                module.SetEnabled(false);
+            }
+            catch (Exception e)
+            {
+                LogError("UI module cleanup after " + operation + " failed: " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         private static void LogError(string message)

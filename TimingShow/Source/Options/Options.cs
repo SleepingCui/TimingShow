@@ -866,24 +866,26 @@ namespace TimingShow.Options
 
         private static void DrawUiMissingNotice()
         {
-            int runtimeFailures = Ui.UiBridge.RuntimeFailureCount;
-            if (runtimeFailures != _uiNoticeFailureSeen)
+            int failureCount = Ui.UiBridge.FailureCount;
+            if (failureCount != _uiNoticeFailureSeen)
             {
-                _uiNoticeFailureSeen = runtimeFailures;
+                _uiNoticeFailureSeen = failureCount;
                 _uiNoticeClosed = false;
             }
 
             if (_uiNoticeClosed) return;
             if (ModEntry.UiAvailable || ModContext.Settings == null || !ModContext.Settings.NewSettingsUI) return;
-            // A UI module that fails while running is a new problem each time; the earlier "do not show again" only covers a missing component.
-            if (runtimeFailures == 0 && ModContext.Settings.SuppressUiMissingNotice) return;
+            Ui.UiBridgeState state = Ui.UiBridge.State;
+            if (state == Ui.UiBridgeState.NotAttempted || state == Ui.UiBridgeState.Loaded) return;
+            bool missing = state == Ui.UiBridgeState.Missing;
+            // The earlier "do not show again" only covers a missing component; every failed load or runtime error is a new problem.
+            if (missing && ModContext.Settings.SuppressUiMissingNotice) return;
 
             bool downloading = Ui.UiComponentInstaller.IsRunning;
             string error = downloading ? string.Empty : Ui.UiComponentInstaller.LastError;
-            bool runtimeFailure = runtimeFailures > 0;
 
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.Label(i18n.T(runtimeFailure ? "Desc_NewSettingsUIError" : "Desc_NewSettingsUIUnavailable"), WarningStyle);
+            GUILayout.Label(i18n.T(missing ? "Desc_NewSettingsUIUnavailable" : "Desc_NewSettingsUIError"), WarningStyle);
             if (!string.IsNullOrEmpty(ModEntry.UiLastError)) GUILayout.Label($"<color=#FF5555>{ModEntry.UiLastError}</color>", WarningStyle);
             if (!string.IsNullOrEmpty(error)) GUILayout.Label($"<color=#FF5555>{error}</color>", WarningStyle);
 
@@ -892,11 +894,11 @@ namespace TimingShow.Options
             GUILayout.BeginHorizontal();
             bool previousEnabled = GUI.enabled;
             GUI.enabled = !downloading;
-            if (runtimeFailure && GUILayout.Button(i18n.T("Btn_Retry"), GUILayout.Width(90f))) ModEntry.ReloadUi();
+            if (GUILayout.Button(i18n.T("Btn_Retry"), GUILayout.Width(90f))) ModEntry.ReloadUi();
             if (GUILayout.Button(i18n.T("Btn_UiDownload"), GUILayout.Width(120f))) Ui.UiComponentInstaller.Start();
             GUI.enabled = previousEnabled;
             if (GUILayout.Button(i18n.T("Btn_Close"), GUILayout.Width(90f))) _uiNoticeClosed = true;
-            if (GUILayout.Button(i18n.T("Btn_ComponentDismiss"), GUILayout.Width(120f)))
+            if (missing && GUILayout.Button(i18n.T("Btn_ComponentDismiss"), GUILayout.Width(120f)))
             {
                 ModContext.Settings.SuppressUiMissingNotice = true;
                 ModEntry.SaveSettings();

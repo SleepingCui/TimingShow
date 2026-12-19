@@ -132,13 +132,13 @@ namespace TimingShow
             }
             catch (Exception e)
             {
-                ModContext.Logger.Error($"Failed to load {LanguageDirectoryName}/{Path.GetFileName(file)}: {e.Message}");
+                LogLanguageProblem(code, $"Failed to load {LanguageDirectoryName}/{Path.GetFileName(file)}: {e.Message}");
                 return;
             }
 
             if (!(root["Strings"] is JObject strings))
             {
-                ModContext.Logger.Error($"{LanguageDirectoryName}/{Path.GetFileName(file)} has no Strings object!");
+                LogLanguageProblem(code, $"{LanguageDirectoryName}/{Path.GetFileName(file)} has no Strings object!");
                 return;
             }
 
@@ -154,6 +154,12 @@ namespace TimingShow
             _displayNames[code] = string.IsNullOrWhiteSpace(displayName) ? code : displayName;
             if (!string.IsNullOrWhiteSpace(startupHintLanguage)) _startupHintLanguages[code] = startupHintLanguage.Trim();
             _languageCodes.Add(code);
+        }
+
+        private static void LogLanguageProblem(string code, string message)
+        {
+            if (string.Equals(code, DefaultLanguageCode, StringComparison.OrdinalIgnoreCase)) ModContext.Logger.Error(message);
+            else ModContext.Logger.Warning(message);
         }
 
         private static string DetectSystemLanguage()

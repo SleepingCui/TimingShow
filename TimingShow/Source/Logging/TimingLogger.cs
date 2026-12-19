@@ -115,20 +115,29 @@ namespace TimingShow.Logging
             if (_isCurrentSessionBinary)
             {
                 TimingLoggerBinary.StartNewSession(levelPath, songName, bpm, speed, pitch, difficulty, customDir, bufferSize);
-                int livePlayers = Players.Count;
-                if (livePlayers < 1) livePlayers = 1;
-                Bridge.LiveHitServer.BeginSession(levelPath, songName, bpm, speed, pitch, ModContext.Settings.Logger_ShowAngle, difficulty, livePlayers);
-                return;
+            }
+            else
+            {
+                StartJsonSession(levelPath, songName, bpm, speed, pitch, difficulty, customDir, bufferSize);
             }
 
+            int livePlayers = Players.Count;
+            if (livePlayers < 1) livePlayers = 1;
+            Bridge.LiveHitServer.BeginSession(levelPath, songName, bpm, speed, pitch, ModContext.Settings.Logger_ShowAngle, difficulty, livePlayers);
+        }
+
+        private static void StartJsonSession(string levelPath, string songName, double bpm, double speed, double pitch, int difficulty, string customDir, int bufferSize)
+        {
             _hitCount = 0;
             _isCurrentSessionAngle = ModContext.Settings.Logger_ShowAngle;
-
             _playerCount = Players.Count;
             if (_playerCount < 1) _playerCount = 1;
             _playerBuffers = new StringBuilder[_playerCount];
             for (int p = 0; p < _playerCount; p++) _playerBuffers[p] = new StringBuilder(4096);
 
+            FileStream fs = null;
+            StreamWriter writer = null;
+            string filePath = null;
             try
             {
                 string dir = string.IsNullOrWhiteSpace(customDir) ? Settings.DefaultLogDirectory() : Path.GetFullPath(Path.Combine(Application.dataPath, "..", customDir));
@@ -144,37 +153,42 @@ namespace TimingShow.Logging
                 }
 
                 long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                _currentFilePath = Path.Combine(dir, $"{timestamp}_{safeSongName}.json");
-                FileStream fs = new FileStream(_currentFilePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                ModLog.UnityLog($"created {_currentFilePath}");
+                filePath = Path.Combine(dir, $"{timestamp}_{safeSongName}.json");
+                fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                try { ModLog.UnityLog($"created {filePath}"); }
+                catch (Exception) { }
 
                 int bufferSizeBytes = Math.Max(4, bufferSize) * 1024;
-                _writer = new StreamWriter(fs, new UTF8Encoding(false), bufferSizeBytes);
-                _writer.WriteLine("{");
-                _writer.WriteLine($"  \"songName\": \"{JsonEscape(safeSongName)}\",");
-                _writer.WriteLine($"  \"levelPath\": \"{JsonEscape(levelPath ?? "")}\",");
-                _writer.WriteLine($"  \"timestamp\": {timestamp},");
-                _writer.WriteLine($"  \"bpm\": {bpm.ToString("R", CultureInfo.InvariantCulture)},");
-                _writer.WriteLine($"  \"speed\": {speed.ToString("R", CultureInfo.InvariantCulture)},");
-                _writer.WriteLine($"  \"pitch\": {pitch.ToString("R", CultureInfo.InvariantCulture)},");
-                _writer.WriteLine($"  \"isAngle\": {(_isCurrentSessionAngle ? "true" : "false")},");
-                _writer.WriteLine($"  \"formatVersion\": {FormatVersion},");
-                _writer.WriteLine($"  \"hitMarginVersion\": \"{HitMarginCompat.Version}\",");
-                _writer.WriteLine($"  \"judgeCodeVersion\": {HitMarginCompat.JudgeCodeVersion},");
-                _writer.WriteLine($"  \"difficulty\": {(difficulty < 0 ? GameDifficulty.Unknown : difficulty)},");
+                writer = new StreamWriter(fs, new UTF8Encoding(false), bufferSizeBytes);
+                writer.WriteLine("{");
+                writer.WriteLine($"  \"songName\": \"{JsonEscape(safeSongName)}\",");
+                writer.WriteLine($"  \"levelPath\": \"{JsonEscape(levelPath ?? "")}\",");
+                writer.WriteLine($"  \"timestamp\": {timestamp},");
+                writer.WriteLine($"  \"bpm\": {bpm.ToString("R", CultureInfo.InvariantCulture)},");
+                writer.WriteLine($"  \"speed\": {speed.ToString("R", CultureInfo.InvariantCulture)},");
+                writer.WriteLine($"  \"pitch\": {pitch.ToString("R", CultureInfo.InvariantCulture)},");
+                writer.WriteLine($"  \"isAngle\": {(_isCurrentSessionAngle ? "true" : "false")},");
+                writer.WriteLine($"  \"formatVersion\": {FormatVersion},");
+                writer.WriteLine($"  \"hitMarginVersion\": \"{HitMarginCompat.Version}\",");
+                writer.WriteLine($"  \"judgeCodeVersion\": {HitMarginCompat.JudgeCodeVersion},");
+                writer.WriteLine($"  \"difficulty\": {(difficulty < 0 ? GameDifficulty.Unknown : difficulty)},");
+                writer.Flush();
 
-                _writer.Flush();
+                _currentFilePath = filePath;
+                _writer = writer;
+                writer = null;
+                fs = null;
             }
             catch (Exception ex)
             {
-                ModContext.Logger.Error($"unable to create log file: {ex.Message}");
+                if (writer != null) { try { writer.Dispose(); } catch (Exception) { } }
+                else if (fs != null) { try { fs.Dispose(); } catch (Exception) { } }
+                if (!string.IsNullOrEmpty(filePath)) { try { File.Delete(filePath); } catch (Exception) { } }
                 _writer = null;
+                _currentFilePath = null;
                 _playerBuffers = null;
-            }
-
-            if (_writer != null)
-            {
-                Bridge.LiveHitServer.BeginSession(levelPath, songName, bpm, speed, pitch, _isCurrentSessionAngle, difficulty, _playerCount);
+                _writeErrorLogged = false;
+                ModContext.Logger?.Error($"unable to create log file: {ex.Message}");
             }
         }
         

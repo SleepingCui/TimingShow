@@ -30,6 +30,7 @@ namespace TimingShow.Melon
             _corePath = MelonPaths.CoreDirectory;
             MelonPaths.MigrateLegacyCore(_modPath);
             StartupIntegrityReport integrity = StartupIntegrity.Check(_modPath, _corePath, MelonEnvironment.PluginsDirectory, true, StartupIntegrity.ResolveLoaderFileName(_modPath, "TimingShow.Loader.Melon.dll"), Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow", "Settings.json"));
+            if (integrity.Warnings.Count > 0) MelonLogger.Warning("[Integrity] Optional language files: " + integrity.WarningSummary);
             if (integrity.NeedsRepair)
             {
                 BeginRepair("TimingShow needs a repair (" + integrity.Summary + "); starting the repair downloader.", integrity);
@@ -161,7 +162,7 @@ namespace TimingShow.Melon
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void InitializeCore(string corePath)
         {
-            ModEntry.Initialize(corePath, MelonLogger.Msg, MelonLogger.Error);
+            ModEntry.Initialize(corePath, MelonLogger.Msg, MelonLogger.Warning, MelonLogger.Error);
             _coreLoaded = true;
             ModContext.IsMelon = true;
             ModContext.LoaderPath = _modPath;
