@@ -60,10 +60,15 @@ namespace TimingShow.HUD.LogGraphWindow
         private float _logListRefreshTimer;
         private bool _logListOpen;
         private float _logListScroll;
+        private const float LogListScrollbarHitWidthBase = 12f;
+        private bool _logListScrollbarHovered;
+        private bool _logListScrollbarDragging;
+        private float _logListScrollbarGrabOffset;
         private int _logListHover = -1;
         private int _pendingLogRow = -1;
         private RectTransform _logListColumn;
         private RectTransform _logListRows;
+        private LogListScrollbar _logListScrollbar;
         private TextMeshProUGUI _logListTitle;
         private TextMeshProUGUI[] _logListRowLabels;
         private TextMeshProUGUI[] _logListRowMetaLabels;
@@ -141,6 +146,15 @@ namespace TimingShow.HUD.LogGraphWindow
                 _logListRowMetaLabels[i].color = LogGraphTheme.TextFaint;
                 _logListRowMetaLabels[i].gameObject.SetActive(false);
             }
+
+            GameObject scrollbarGo = new GameObject("LogListScrollbar", typeof(RectTransform));
+            scrollbarGo.transform.SetParent(_logListColumn, false);
+            _logListScrollbar = scrollbarGo.AddComponent<LogListScrollbar>();
+            RectTransform scrollbarRect = _logListScrollbar.rectTransform;
+            scrollbarRect.anchorMin = Vector2.zero;
+            scrollbarRect.anchorMax = Vector2.zero;
+            scrollbarRect.pivot = Vector2.zero;
+            scrollbarGo.SetActive(false);
 
             _logContextMenuItems[0] = i18n.T("Btn_OpenLogFile");
             _logContextMenuItems[1] = i18n.T("LogGraph_OpenInAnalyzer");
@@ -231,6 +245,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_panel != null) _panel.SetLogListState(_logListOpen, visible, SelectedLogIndex, _logListScroll);
             if (!visible)
             {
+                CancelLogListScrollbarInteraction();
                 if (_logSearchField != null && _logSearchField.IsEditing) _logSearchField.EndEdit();
                 if (_logListColumn.gameObject.activeSelf) _logListColumn.gameObject.SetActive(false);
                 return;
@@ -287,6 +302,10 @@ namespace TimingShow.HUD.LogGraphWindow
             _logListRowsShown = Mathf.Clamp(Mathf.FloorToInt(rows.height / rowHeight), 0, LogListMaxRows);
             float maxScroll = Mathf.Max(0f, _logFiles.Count - _logListRowsShown);
             _logListScroll = Mathf.Clamp(_logListScroll, 0f, maxScroll);
+            ApplyLogListScrollbarLayout(column, rows, maxScroll);
+            Rect rowContentRect = rows;
+            if (maxScroll > 0f && _logListRowsShown > 0)
+                rowContentRect.width = Mathf.Max(1f, rows.width - LogListScrollbarHitWidth());
             int first = Mathf.RoundToInt(_logListScroll);
             int selected = SelectedLogIndex;
 
@@ -306,7 +325,7 @@ namespace TimingShow.HUD.LogGraphWindow
                     if (meta != null && meta.gameObject.activeSelf) meta.gameObject.SetActive(false);
                     if (!showEmpty) continue;
 
-                    PlaceLogListRow(label, i, rows, nameFont, rowHeight, 0f, 1f);
+                    PlaceLogListRow(label, i, rowContentRect, nameFont, rowHeight, 0f, 1f);
                     label.color = LogGraphTheme.TextFaint;
                     SetLogListText(label, emptyLabel);
                     continue;
@@ -319,12 +338,12 @@ namespace TimingShow.HUD.LogGraphWindow
                 if (!show) continue;
 
                 LogFileEntry entry = _logFiles[index];
-                PlaceLogListRow(label, i, rows, nameFont, rowHeight, 0f, 0.56f);
+                PlaceLogListRow(label, i, rowContentRect, nameFont, rowHeight, 0f, 0.56f);
                 label.color = index == selected ? LogGraphTheme.TextMain : LogGraphTheme.TextMuted;
                 SetLogListText(label, entry.FileName);
 
                 if (meta == null) continue;
-                PlaceLogListRow(meta, i, rows, metaFont, rowHeight, 0.56f, 0.44f);
+                PlaceLogListRow(meta, i, rowContentRect, metaFont, rowHeight, 0.56f, 0.44f);
                 meta.color = index == selected ? LogGraphTheme.TextMuted : LogGraphTheme.TextFaint;
                 SetLogListText(meta, entry.Meta);
             }
@@ -622,7 +641,8 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void TickLogTooltip()
         {
-            if (!LogListVisible || _logSortMenuOpen || _logContextMenuOpen || _dragging || _resizing)
+            if (!LogListVisible || _logSortMenuOpen || _logContextMenuOpen || _dragging || _resizing
+                || _logListScrollbarDragging)
             {
                 HideLogTooltip();
                 return;
@@ -725,16 +745,30 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void RefreshLogListHover(Vector2 screenPosition)
         {
+            if (_logListScrollbarDragging)
+            {
+                SetLogListHover(-1);
+                return;
+            }
+
             int hover = -1;
+            bool overScrollbar = false;
             if (LogListVisible && _windowRect != null)
             {
                 Vector2 local;
-                int row;
-                if (ScreenToLocal(screenPosition, out local) &&
-                    HitLogListRows(local, _windowRect.sizeDelta, out row))
+                if (ScreenToLocal(screenPosition, out local))
                 {
-                    hover = row;
+                    Vector2 size = _windowRect.sizeDelta;
+                    overScrollbar = HitLogListScrollbar(local, size);
+                    int row;
+                    if (!overScrollbar && HitLogListRows(local, size, out row)) hover = row;
                 }
+            }
+
+            if (_logListScrollbarHovered != overScrollbar)
+            {
+                _logListScrollbarHovered = overScrollbar;
+                RefreshLogListScrollbarInteraction();
             }
 
             SetLogListHover(hover);
@@ -744,6 +778,7 @@ namespace TimingShow.HUD.LogGraphWindow
         {
             rowIndex = -1;
             if (!LogListVisible || size.x <= 0f || size.y <= 0f) return false;
+            if (HitLogListScrollbar(local, size)) return false;
 
             Rect rows = LogListRowsRectCore(size.x, size.y, UiScale, true);
             if (local.x < rows.xMin || local.x > rows.xMax || local.y < rows.yMin || local.y > rows.yMax) return false;
@@ -757,6 +792,143 @@ namespace TimingShow.HUD.LogGraphWindow
 
             rowIndex = index;
             return true;
+        }
+
+        private float LogListScrollbarHitWidth()
+        {
+            return LogListScrollbarHitWidthBase * UiScale;
+        }
+
+        private Rect LogListScrollbarHitRect(Rect rows)
+        {
+            float width = Mathf.Min(LogListScrollbarHitWidth(), rows.width);
+            return new Rect(rows.xMax - width, rows.y, width, rows.height);
+        }
+
+        private bool HitLogListScrollbar(Vector2 local, Vector2 size)
+        {
+            if (!LogListVisible || _logListScrollbar == null || size.x <= 0f || size.y <= 0f) return false;
+            if (_logListRowsShown <= 0 || _logFiles.Count <= _logListRowsShown) return false;
+
+            Rect rows = LogListRowsRectCore(size.x, size.y, UiScale, true);
+            return LogListScrollbarHitRect(rows).Contains(local);
+        }
+
+        private void ApplyLogListScrollbarLayout(Rect column, Rect rows, float maxScroll)
+        {
+            if (_logListScrollbar == null) return;
+
+            bool scrollable = maxScroll > 0f && _logListRowsShown > 0;
+            if (_logListScrollbar.gameObject.activeSelf != scrollable)
+                _logListScrollbar.gameObject.SetActive(scrollable);
+            if (!scrollable)
+            {
+                CancelLogListScrollbarInteraction();
+                return;
+            }
+
+            Rect hit = LogListScrollbarHitRect(rows);
+            float scale = Mathf.Max(0.01f, UiScale);
+            float trackWidth = LogListScrollbar.TrackWidthBase * scale;
+            RectTransform rect = _logListScrollbar.rectTransform;
+            rect.anchoredPosition = new Vector2(hit.center.x - trackWidth * 0.5f - column.x, rows.y - column.y);
+            rect.sizeDelta = new Vector2(trackWidth, rows.height);
+
+            float viewport = Mathf.Clamp01(_logListRowsShown / (float)_logFiles.Count);
+            float normalized = maxScroll > 0f ? Mathf.Clamp01(_logListScroll / maxScroll) : 0f;
+            _logListScrollbar.SetLayout(scale, viewport, normalized);
+            RefreshLogListScrollbarInteraction();
+        }
+
+        private void RefreshLogListScrollbarInteraction()
+        {
+            if (_logListScrollbar == null) return;
+            _logListScrollbar.SetInteraction(_logListScrollbarHovered || _logListScrollbarDragging,
+                _logListScrollbarDragging);
+        }
+
+        private void CancelLogListScrollbarInteraction()
+        {
+            _logListScrollbarDragging = false;
+            _logListScrollbarHovered = false;
+            _logListScrollbarGrabOffset = 0f;
+            RefreshLogListScrollbarInteraction();
+        }
+
+        private void EndLogListScrollbarDrag()
+        {
+            if (!_logListScrollbarDragging) return;
+            _logListScrollbarDragging = false;
+            _logListScrollbarGrabOffset = 0f;
+            RefreshLogListScrollbarInteraction();
+        }
+
+        private void BeginLogListScrollbarDrag(Vector2 local, Vector2 size)
+        {
+            if (_logListScrollbar == null || _windowRect == null) return;
+
+            float maxScroll = Mathf.Max(0f, _logFiles.Count - _logListRowsShown);
+            if (maxScroll <= 0f) return;
+
+            Rect rows = LogListRowsRectCore(size.x, size.y, UiScale, true);
+            Rect hit = LogListScrollbarHitRect(rows);
+            float scale = Mathf.Max(0.01f, UiScale);
+            float viewport = Mathf.Clamp01(_logListRowsShown / (float)_logFiles.Count);
+            float normalized = Mathf.Clamp01(_logListScroll / maxScroll);
+            Rect thumb = LogListScrollbar.ThumbRect(hit, viewport, normalized, scale);
+
+            _logListScrollbarDragging = true;
+            _logListScrollbarHovered = true;
+            if (local.y < thumb.yMin || local.y > thumb.yMax)
+            {
+                float grab = thumb.height * 0.5f;
+                float bottom = Mathf.Clamp(local.y - grab, hit.yMin, hit.yMax - thumb.height);
+                float travel = Mathf.Max(0f, hit.height - thumb.height);
+                float progress = travel > 0f ? (hit.yMax - thumb.height - bottom) / travel : 0f;
+                _logListScroll = Mathf.Clamp(progress * maxScroll, 0f, maxScroll);
+                _logListScrollbarGrabOffset = grab;
+            }
+            else
+            {
+                _logListScrollbarGrabOffset = Mathf.Clamp(local.y - thumb.yMin, 0f, thumb.height);
+            }
+
+            _pendingLogRow = -1;
+            HideLogTooltip();
+            ApplyLogListLayout(size, ContentHeight(size.y));
+        }
+
+        private void UpdateLogListScrollbarDrag(Vector2 screen)
+        {
+            if (!_logListScrollbarDragging || _windowRect == null) return;
+
+            Vector2 local;
+            if (!ScreenToLocal(screen, out local)) return;
+
+            Vector2 size = _windowRect.sizeDelta;
+            float maxScroll = Mathf.Max(0f, _logFiles.Count - _logListRowsShown);
+            if (maxScroll <= 0f)
+            {
+                EndLogListScrollbarDrag();
+                return;
+            }
+
+            Rect rows = LogListRowsRectCore(size.x, size.y, UiScale, true);
+            Rect hit = LogListScrollbarHitRect(rows);
+            float scale = Mathf.Max(0.01f, UiScale);
+            float viewport = Mathf.Clamp01(_logListRowsShown / (float)_logFiles.Count);
+            float thumbHeight = LogListScrollbar.ThumbHeight(hit.height, viewport, scale);
+            float bottom = Mathf.Clamp(local.y - _logListScrollbarGrabOffset, hit.yMin, hit.yMax - thumbHeight);
+            float travel = Mathf.Max(0f, hit.height - thumbHeight);
+            if (travel <= 0f) return;
+
+            float progress = (hit.yMax - thumbHeight - bottom) / travel;
+            float next = Mathf.Clamp(progress * maxScroll, 0f, maxScroll);
+            if (Mathf.Approximately(next, _logListScroll)) return;
+
+            _logListScroll = next;
+            HideLogTooltip();
+            ApplyLogListLayout(size, ContentHeight(size.y));
         }
 
         private bool TryScrollLogList(Vector2 screenPosition, float wheel)

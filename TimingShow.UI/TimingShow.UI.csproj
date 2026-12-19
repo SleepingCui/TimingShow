@@ -141,6 +141,7 @@
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Views.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Window.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogRangeField.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogListScrollbar.cs" />
     <Compile Include="Source\LevelEditor\EditorHitMarkerController.cs" />
     <Compile Include="Source\LevelEditor\EditorHitMarkerController.Panel.cs" />
     <Compile Include="Source\LevelEditor\HitOverlay\HitOverlayFilter.cs" />

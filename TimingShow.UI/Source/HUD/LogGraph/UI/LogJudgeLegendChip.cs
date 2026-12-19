@@ -8,17 +8,19 @@ namespace TimingShow.HUD
     public class LogJudgeLegendChip : MaskableGraphic, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
         internal const float HeightBase = 22f;
-        internal const float PaddingBase = 10f;
+        internal const float PaddingBase = 4f;
         internal const float GapBase = 3f;
 
-        private const float DotSizeBase = 6.5f;
-        private const float TextGapBase = 6f;
+        private const float CheckboxSizeBase = 12.5f;
+        private const float CheckGapBase = 4f;
+        private const float DotSizeBase = 6f;
+        private const float TextGapBase = 5f;
         private const float FontSizeBase = 11f;
-        private const float RadiusBase = 1f;
+        private const float BoxRadiusBase = 2f;
+        private const float HoverRadiusBase = 4f;
 
         private static readonly Color LabelOnColor = LogGraphTheme.TextMain;
         private static readonly Color LabelOffColor = LogGraphTheme.TextFaint;
-        private static readonly Color FillColor = LogGraphTheme.ChipBackground;
         private static readonly Color FillHoverColor = LogGraphTheme.RowHover;
 
         private TextMeshProUGUI _label;
@@ -94,8 +96,7 @@ namespace TimingShow.HUD
 
         internal float MeasureWidth()
         {
-            float inset = (PaddingBase + DotSizeBase + TextGapBase) * _scale;
-            return Mathf.Ceil(inset + MeasureLabelWidth() + PaddingBase * _scale);
+            return Mathf.Ceil(TextInset + MeasureLabelWidth() + PaddingBase * _scale);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -125,17 +126,40 @@ namespace TimingShow.HUD
             float h = rect.height;
             if (w <= 0f || h <= 0f) return;
 
-            float corner = Mathf.Min(RadiusBase * _scale, Mathf.Min(w, h) * 0.5f);
-            Color fill = _checked
-                ? (_hovered ? FillHoverColor : FillColor)
-                : (_hovered ? LogGraphTheme.RowHover : new Color(0f, 0f, 0f, 0f));
-            if (fill.a > 0f) LogRoundedRect.DrawFilled(vh, rect, corner, fill, 4);
+            float scale = _scale;
+            if (_hovered)
+            {
+                float hoverRadius = Mathf.Min(HoverRadiusBase * scale, Mathf.Min(w, h) * 0.25f);
+                LogRoundedRect.DrawFilled(vh, rect, hoverRadius, FillHoverColor, 4);
+            }
 
-            Color edge = _hovered ? LogGraphTheme.Border : LogGraphTheme.ChipBorder;
-            LogRoundedRect.DrawBorder(vh, rect, corner, 1f, edge, edge, 4, 0f);
+            float boxSize = CheckboxSizeBase * scale;
+            Rect box = new Rect(rect.xMin + PaddingBase * scale, rect.center.y - boxSize * 0.5f, boxSize, boxSize);
+            float corner = Mathf.Min(BoxRadiusBase * scale, boxSize * 0.5f);
+            if (_checked)
+            {
+                Color fill = _hovered ? LogGraphTheme.Mix(LogGraphTheme.Accent, Color.white, 0.12f) : LogGraphTheme.Accent;
+                LogRoundedRect.DrawFilled(vh, box, corner, fill, 4);
 
-            float dot = DotSizeBase * _scale;
-            Vector2 center = new Vector2(rect.xMin + PaddingBase * _scale + dot * 0.5f, rect.center.y);
+                Color tick = LogGraphTheme.TextMain;
+                float thickness = Mathf.Max(1.5f, 1.8f * scale);
+                Vector2 first = new Vector2(box.xMin + boxSize * 0.23f, box.center.y - boxSize * 0.02f);
+                Vector2 middle = new Vector2(box.xMin + boxSize * 0.43f, box.yMin + boxSize * 0.25f);
+                Vector2 last = new Vector2(box.xMin + boxSize * 0.78f, box.yMax - boxSize * 0.24f);
+                LogGraphTheme.DrawLine(vh, first, middle, thickness, tick);
+                LogGraphTheme.DrawLine(vh, middle, last, thickness, tick);
+            }
+            else
+            {
+                LogRoundedRect.DrawFilled(vh, box, corner, LogGraphTheme.FieldBackground, 4);
+                Color edge = _hovered
+                    ? LogGraphTheme.Mix(LogGraphTheme.ChipBorder, LogGraphTheme.Knob, 0.55f)
+                    : LogGraphTheme.ChipBorder;
+                LogRoundedRect.DrawBorder(vh, box, corner, Mathf.Max(1f, 1.25f * scale), edge, 4);
+            }
+
+            float dot = DotSizeBase * scale;
+            Vector2 center = new Vector2(box.xMax + CheckGapBase * scale + dot * 0.5f, rect.center.y);
             if (_checked)
             {
                 Color dotColor = _hovered ? LogGraphTheme.Mix(_swatch, Color.white, 0.15f) : _swatch;
@@ -143,7 +167,8 @@ namespace TimingShow.HUD
             }
             else
             {
-                LogGraphTheme.DrawRing(vh, center, dot * 0.5f, Mathf.Max(1f, 1.6f * _scale), LogGraphTheme.TextFaint, 16);
+                Color dotColor = LogGraphTheme.Mix(LogGraphTheme.TextFaint, _swatch, 0.55f);
+                LogGraphTheme.DrawCircle(vh, center, dot * 0.5f, dotColor, 14);
             }
         }
 
@@ -155,14 +180,18 @@ namespace TimingShow.HUD
             _label.fontSize = Mathf.Clamp(Mathf.RoundToInt(FontSizeBase * scale), 8, 32);
             _label.alignment = TextAlignmentOptions.MidlineLeft;
 
-            float inset = (PaddingBase + DotSizeBase + TextGapBase) * scale;
             RectTransform rt = _label.rectTransform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(inset, 1f);
+            rt.offsetMin = new Vector2(TextInset, 1f);
             rt.offsetMax = new Vector2(-PaddingBase * scale, -1f);
 
             ApplyLabelColor();
+        }
+
+        private float TextInset
+        {
+            get { return (PaddingBase + CheckboxSizeBase + CheckGapBase + DotSizeBase + TextGapBase) * _scale; }
         }
 
         private void ApplyLabelColor()

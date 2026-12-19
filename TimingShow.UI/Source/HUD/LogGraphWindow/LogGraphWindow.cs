@@ -803,6 +803,9 @@ namespace TimingShow.HUD.LogGraphWindow
                     _resizing = false;
                     _updateFallbackDrag = false;
                     _graphPanActive = false;
+                    _logListScrollbarDragging = false;
+                    _logListScrollbarHovered = false;
+                    _logListScrollbarGrabOffset = 0f;
                 }
                 return;
             }
@@ -894,6 +897,9 @@ namespace TimingShow.HUD.LogGraphWindow
             _dragging = false;
             _resizing = false;
             _updateFallbackDrag = false;
+            _logListScrollbarDragging = false;
+            _logListScrollbarHovered = false;
+            _logListScrollbarGrabOffset = 0f;
 
             if (_root != null && _root == gameObject)
             {

@@ -64,6 +64,7 @@ namespace TimingShow.HUD.LogGraphWindow
         {
             if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
             EndDrag();
+            EndLogListScrollbarDrag();
         }
 
         public void OnPanelPointerClick(PointerEventData eventData)
@@ -110,6 +111,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (!Application.isFocused)
             {
                 if (_dragging) EndDrag();
+                EndLogListScrollbarDrag();
                 _pendingButton = PendingButton.None;
                 _pendingStatsAction = -1;
                 if (_graphPanActive)
@@ -164,6 +166,18 @@ namespace TimingShow.HUD.LogGraphWindow
 
                 if (!_updateFallbackDrag) return;  
                 ApplyDrag(screen);
+                return;
+            }
+
+            if (_logListScrollbarDragging)
+            {
+                if (!Input.GetMouseButton(0))
+                {
+                    EndLogListScrollbarDrag();
+                    return;
+                }
+
+                UpdateLogListScrollbarDrag(screen);
                 return;
             }
 
@@ -342,6 +356,12 @@ namespace TimingShow.HUD.LogGraphWindow
             if (HitLogImportButton(local, size))
             {
                 _pendingButton = PendingButton.LogImport;
+                return;
+            }
+
+            if (HitLogListScrollbar(local, size))
+            {
+                BeginLogListScrollbarDrag(local, size);
                 return;
             }
 
