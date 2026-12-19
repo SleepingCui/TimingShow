@@ -15,6 +15,7 @@ namespace TimingShow.HUD
         private static readonly Color GhostHoverColor = LogGraphTheme.RowHover;
 
         private TextMeshProUGUI _label;
+        private RawImage _icon;
         private System.Action _onClick;
         private bool _hovered;
         private bool _active;
@@ -51,6 +52,31 @@ namespace TimingShow.HUD
             rect.anchorMax = Vector2.one;
             rect.offsetMin = new Vector2(10f, 1f);
             rect.offsetMax = new Vector2(-10f, -1f);
+        }
+
+        internal void InitializeIcon(Texture2D texture, System.Action onClick)
+        {
+            _onClick = onClick;
+
+            GameObject go = new GameObject("Icon", typeof(RectTransform));
+            go.transform.SetParent(transform, false);
+
+            _icon = go.AddComponent<RawImage>();
+            _icon.texture = texture;
+            _icon.color = LogGraphTheme.TextMain;
+            _icon.raycastTarget = false;
+
+            RectTransform rect = _icon.rectTransform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+        }
+
+        internal void SetIconSize(float size)
+        {
+            if (_icon == null) return;
+            _icon.rectTransform.sizeDelta = new Vector2(size, size);
         }
 
         internal void SetGhost(bool ghost)
@@ -136,13 +162,20 @@ namespace TimingShow.HUD
         public void OnPointerEnter(PointerEventData eventData)
         {
             _hovered = true;
+            ApplyIconStyle();
             SetVerticesDirty();
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             _hovered = false;
+            ApplyIconStyle();
             SetVerticesDirty();
+        }
+
+        private void ApplyIconStyle()
+        {
+            if (_icon != null) _icon.color = _hovered ? Color.white : LogGraphTheme.TextMain;
         }
 
         protected override void OnPopulateMesh(VertexHelper vh)

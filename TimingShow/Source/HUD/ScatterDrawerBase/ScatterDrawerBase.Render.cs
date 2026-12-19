@@ -83,6 +83,11 @@ namespace TimingShow.HUD
             return true;
         }
 
+        protected virtual Color ResolveJudgeColor(HitMan judge, bool isXPerfect)
+        {
+            return JColors.GetColor(judge, isXPerfect, true);
+        }
+
         protected override void DrawSeries(VertexHelper vh, float w, float h)
         {
             int count = _renderPoints.Count;
@@ -140,7 +145,7 @@ namespace TimingShow.HUD
                 }
                 else
                 {
-                    runColor = JColors.GetColor(point.Judge, point.IsXPerfect, true);
+                    runColor = ResolveJudgeColor(point.Judge, point.IsXPerfect);
                     runJudge = point.Judge;
                     runXp = point.IsXPerfect;
                     runValid = true;
@@ -424,7 +429,7 @@ namespace TimingShow.HUD
                 float x = Mathf.Clamp(nx * w, halfWidth, Mathf.Max(halfWidth, w - halfWidth));
                 bool above = ny > 1f;
 
-                Color color = judgeColor ? JColors.GetColor(sample.Judge, sample.IsXPerfect, true) : uniformColor;
+                Color color = judgeColor ? ResolveJudgeColor(sample.Judge, sample.IsXPerfect) : uniformColor;
                 color.a *= 0.85f;
 
                 float baseY = above ? h - inset - height : inset + height;

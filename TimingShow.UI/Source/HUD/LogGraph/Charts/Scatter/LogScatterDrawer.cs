@@ -17,10 +17,9 @@ namespace TimingShow.HUD
         private int _difficulty = GameDifficulty.Unknown;
         private float _marginScale = 1f;
         private int _playerCount = 1;
-        private bool _hasMinOffset;
-        private bool _hasMaxOffset;
-        private float _minOffset;
-        private float _maxOffset;
+        private LogScatterQuery _query = LogScatterQuery.Empty;
+        private int _judgeMask = LogScatterJudgeLegend.AllMask;
+        private int[] _hitOrdinals = new int[0];
         public TMP_FontAsset GraphFontAsset => CurrentFontAsset;
 
         public System.Action AxisMetricsChanged;
@@ -51,13 +50,9 @@ namespace TimingShow.HUD
             _playerFilter = _playerCount > 1 ? 0 : -1;
         }
 
-        public bool HasOffsetRange => _hasMinOffset || _hasMaxOffset;
-
-        public int RangeKeptCount => OffsetRangeKept;
-
-        public int RangeHiddenCount => OffsetRangeHidden;
-
-        private int _judgeMask = LogScatterJudgeLegend.AllMask;
+        public bool HasQueryFilter => _query.HasFilter;
+        public int QueryKeptCount => SampleFilterKept;
+        public int QueryHiddenCount => SampleFilterHidden;
 
         internal bool ShowJudgeLegend
         {
@@ -88,28 +83,34 @@ namespace TimingShow.HUD
             return LogScatterJudgeLegend.IsVisible(_judgeMask, judge, isXPerfect);
         }
 
-        public void SetOffsetRange(bool hasMin, float min, bool hasMax, float max)
+        protected override Color ResolveJudgeColor(HitMan judge, bool isXPerfect)
         {
-            if (_hasMinOffset == hasMin && _hasMaxOffset == hasMax &&
-                (!hasMin || Mathf.Approximately(_minOffset, min)) &&
-                (!hasMax || Mathf.Approximately(_maxOffset, max)))
-            {
-                return;
-            }
-
-            _hasMinOffset = hasMin;
-            _hasMaxOffset = hasMax;
-            _minOffset = min;
-            _maxOffset = max;
-            _dataVersion++;
+            if (LogScatterJudgeLegend.Classify(judge, isXPerfect) == LogScatterJudgeLegend.XPerfect)
+                return new Color32(255, 255, 255, byte.MaxValue);
+            return base.ResolveJudgeColor(judge, isXPerfect);
         }
 
-        protected override bool HasOffsetRangeFilter => HasOffsetRange;
-
-        protected override bool IsOffsetInRange(float value)
+        internal void SetQuery(LogScatterQuery query)
         {
-            if (_hasMinOffset && value < _minOffset) return false;
-            if (_hasMaxOffset && value > _maxOffset) return false;
+            query = query ?? LogScatterQuery.Empty;
+            if (_query.Equals(query)) return;
+            _query = query;
+            _dataVersion++;
+            SetVerticesDirty();
+        }
+
+        protected override bool HasSampleFilter => _query.HasFilter;
+
+        protected override bool IsSampleIncluded(int sourceIndex, float offset)
+        {
+            if (_query.HasTiming && !_query.IncludesTiming(offset)) return false;
+            if (_query.HasHit && (sourceIndex < 0 || sourceIndex >= _hitOrdinals.Length ||
+                !_query.IncludesHit(_hitOrdinals[sourceIndex]))) return false;
+            if (_query.JudgeMask != LogScatterJudgeLegend.AllMask)
+            {
+                TimingScatterSample sample = _samples[sourceIndex];
+                if (!LogScatterJudgeLegend.IsVisible(_query.JudgeMask, sample.Judge, sample.IsXPerfect)) return false;
+            }
             return true;
         }
 
@@ -121,6 +122,12 @@ namespace TimingShow.HUD
             _difficulty = data != null ? data.Difficulty : GameDifficulty.Unknown;
             _marginScale = data != null && data.MarginScale > 0f ? data.MarginScale : 1f;
             _playerCount = data != null && data.PlayerCount > 0 ? data.PlayerCount : 1;
+            _hitOrdinals = new int[_samples.Count];
+            int hitOrdinal = 0;
+            for (int i = 0; i < _samples.Count; i++)
+            {
+                if (_samples[i].HasJudge) _hitOrdinals[i] = ++hitOrdinal;
+            }
             _dataVersion++;
 
             ResetPlayerFilter();

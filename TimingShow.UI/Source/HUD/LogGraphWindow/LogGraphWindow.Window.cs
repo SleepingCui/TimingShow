@@ -186,7 +186,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 _playerMenu.SetVerticesDirty();
             }
 
-            ApplyRangeFilterFont(font);
+            ApplyScatterSearchFont(font);
             ApplyJudgeLegendFont(font);
             SyncJudgeLegendVisible();
 

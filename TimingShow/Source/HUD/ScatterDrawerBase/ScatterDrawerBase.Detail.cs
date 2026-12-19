@@ -291,7 +291,7 @@ namespace TimingShow.HUD
             string body = DetailLabel(i18n.T("Detail_Hit")) + " " + DetailValue("#" + (index + 1).ToString(CultureInfo.InvariantCulture))
                 + "\n" + DetailLabel(i18n.T("Detail_Timing") + ":") + " " + DetailValue(timing)
                 + "\n" + DetailLabel(i18n.T("Detail_Time") + ":") + " " + DetailValue(time)
-                + "\n" + DetailLabel(i18n.T("Detail_Judge") + ":") + " " + Colorize(JColors.GetColor(sample.Judge, sample.IsXPerfect, true), FormatDetailJudge(sample));
+                + "\n" + DetailLabel(i18n.T("Detail_Judge") + ":") + " " + Colorize(ResolveJudgeColor(sample.Judge, sample.IsXPerfect), FormatDetailJudge(sample));
 
             if (ScatterPlayerCount > 1)
             {

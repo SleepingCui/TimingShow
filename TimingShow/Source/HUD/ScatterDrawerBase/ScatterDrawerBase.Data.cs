@@ -33,8 +33,8 @@ namespace TimingShow.HUD
         private float _liveLeftTimeMs;
         private float _liveRightTimeMs;
         private int _ignoredOutlierCount;
-        private int _offsetRangeKept;
-        private int _offsetRangeHidden;
+        private int _filterKept;
+        private int _filterHidden;
         private int _visibleSampleCount;
         private readonly List<int> _visibleCandidates = new List<int>(1024);
         private readonly List<int> _selectedSourceIndices = new List<int>(1024);
@@ -54,10 +54,10 @@ namespace TimingShow.HUD
         private float _cachedTargetMinY;
         private float _cachedTargetMaxY;
 
-        protected virtual bool HasOffsetRangeFilter => false;
-        protected virtual bool IsOffsetInRange(float value) => true;
-        protected int OffsetRangeKept => _offsetRangeKept;
-        protected int OffsetRangeHidden => _offsetRangeHidden;
+        protected virtual bool HasSampleFilter => false;
+        protected virtual bool IsSampleIncluded(int sourceIndex, float offset) => true;
+        protected int SampleFilterKept => _filterKept;
+        protected int SampleFilterHidden => _filterHidden;
 
         protected override void UpdateData()
         {
@@ -91,8 +91,8 @@ namespace TimingShow.HUD
             _avgAvailable = false;
             _avgCurrent = 0f;
             _ignoredOutlierCount = 0;
-            _offsetRangeKept = 0;
-            _offsetRangeHidden = 0;
+            _filterKept = 0;
+            _filterHidden = 0;
 
             List<TimingScatterSample> samples = ScatterSamples;
             int total = samples.Count;
@@ -129,12 +129,12 @@ namespace TimingShow.HUD
                 if (!samples[i].HasJudge) continue;
                 scanned++;
                 if (_playerFilter >= 0 && samples[i].PlayerId != _playerFilter) continue;
-                if (!IsOffsetInRange(samples[i].OffsetMs))
+                if (!IsSampleIncluded(i, samples[i].OffsetMs))
                 {
-                    _offsetRangeHidden++;
+                    _filterHidden++;
                     continue;
                 }
-                _offsetRangeKept++;
+                _filterKept++;
                 _visibleIndices.Add(i);
                 collected++;
             }
@@ -446,7 +446,7 @@ namespace TimingShow.HUD
             Settings settings = ModContext.Settings;
             if (!ScatterShowAvgLine) return;
             bool dropOutliers = LevelFinished && ScatterIgnoreOutliers;
-            bool restrictToVisible = dropOutliers || _playerFilter >= 0 || HasOffsetRangeFilter;
+            bool restrictToVisible = dropOutliers || _playerFilter >= 0 || HasSampleFilter;
 
             int visible = 0;
             double sum = 0.0;

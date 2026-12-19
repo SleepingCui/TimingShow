@@ -124,7 +124,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 return;
             }
 
-            if (Input.GetMouseButtonDown(0)) EndRangeEditingOnClick(screen);
+            if (Input.GetMouseButtonDown(0)) EndSearchEditingOnClick(screen);
 
             if (_graphPanActive)
             {
@@ -192,7 +192,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 && _view == GraphView.Scatter
                 && !_chartMenuOpen && !_playerMenuOpen
                 && (_settingsUI == null || !_settingsUI.IsOpen)
-                && !IsPointerInsideRangeFilter(screen)
+                && !IsPointerInsideScatterSearch(screen)
                 && IsPointerInsideGraphArea(screen))
             {
                 if (_drawer != null && _drawer.ZoomAt(wheel, screen))
@@ -408,7 +408,7 @@ namespace TimingShow.HUD.LogGraphWindow
             }
             
             if (_drawer != null && _view == GraphView.Scatter && IsPointerInsideGraphArea(screen)
-                && !IsPointerInsideRangeFilter(screen))
+                && !IsPointerInsideScatterSearch(screen))
             {
                 if (_drawer.TryPlayerLegendClick(screen)) return;
                 _graphPanActive = true;

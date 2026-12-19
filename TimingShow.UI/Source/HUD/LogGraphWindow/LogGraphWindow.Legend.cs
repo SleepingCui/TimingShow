@@ -6,7 +6,6 @@ namespace TimingShow.HUD.LogGraphWindow
     public partial class LogGraphWindow
     {
         private const float JudgeLegendHeightBase = 22f;
-        private const float JudgeLegendPaddingBase = 4f;
         private const float JudgeLegendGapBase = 3f;
 
         private RectTransform _judgeLegendBar;
@@ -22,16 +21,10 @@ namespace TimingShow.HUD.LogGraphWindow
             }
         }
 
-        private float JudgeLegendStripHeight()
-        {
-            if (!JudgeLegendVisible) return 0f;
-            return (JudgeLegendHeightBase + JudgeLegendPaddingBase * 2f) * Mathf.Max(0.01f, UiScale);
-        }
-
         private void CreateJudgeLegend(TMP_FontAsset font)
         {
             GameObject barGo = new GameObject("JudgeLegend", typeof(RectTransform));
-            barGo.transform.SetParent(_windowRect, false);
+            barGo.transform.SetParent(_searchBar != null ? _searchBar : _windowRect, false);
 
             _judgeLegendBar = (RectTransform)barGo.transform;
             _judgeLegendBar.anchorMin = Vector2.zero;
@@ -49,7 +42,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 chipGo.transform.SetParent(_judgeLegendBar, false);
 
                 LogJudgeLegendChip chip = chipGo.AddComponent<LogJudgeLegendChip>();
-                chip.Initialize(chipFont, LogScatterJudgeLegend.SwatchColor(i), label, () => ToggleJudgeLegend(index));
+                chip.Initialize(chipFont, label, () => ToggleJudgeLegend(index));
                 _judgeLegendChips[i] = chip;
             }
 
@@ -75,7 +68,6 @@ namespace TimingShow.HUD.LogGraphWindow
             if (wasVisible != visible) _judgeLegendBar.gameObject.SetActive(visible);
             if (!visible) return;
 
-            PositionJudgeLegend(_windowRect != null ? _windowRect.sizeDelta : Vector2.zero);
             RefreshJudgeLegendState();
 
             if (!wasVisible)
@@ -86,26 +78,14 @@ namespace TimingShow.HUD.LogGraphWindow
                     if (_judgeLegendChips[i] != null) _judgeLegendChips[i].RefreshLabel();
                 }
             }
+
+            if (ScatterSearchVisible && _searchBar != null && _searchBar.gameObject.activeSelf)
+                PositionScatterToolbar(_windowRect != null ? _windowRect.sizeDelta : Vector2.zero);
         }
 
         private float ToolbarStripHeight()
         {
-            float range = RangeStripHeight();
-            float legend = JudgeLegendStripHeight();
-            if (legend <= 0f) return range;
-            if (range <= 0f) return legend;
-            return ToolbarFitsOneRow() ? Mathf.Max(range, legend) : range + legend;
-        }
-
-        private bool ToolbarFitsOneRow()
-        {
-            float scale = Mathf.Max(0.01f, UiScale);
-            float legendWidth = JudgeLegendVisible ? JudgeLegendRowWidth() : 0f;
-            if (legendWidth <= 0f) return true;
-            if (!RangeFilterVisible) return true;
-
-            float needed = legendWidth + RangeControlsWidth() + JudgeLegendPaddingBase * 2f * scale;
-            return needed <= ResolvedPlotRect().width;
+            return ScatterSearchStripHeight();
         }
 
         private float JudgeLegendRowWidth()
@@ -124,17 +104,16 @@ namespace TimingShow.HUD.LogGraphWindow
             return Mathf.Max(0f, total - gap);
         }
 
-        private void PositionJudgeLegend(Vector2 size)
+        private float PositionJudgeLegendInline(float left, float bottom, float scale)
         {
-            if (_judgeLegendBar == null) return;
+            if (_judgeLegendBar == null) return 0f;
 
-            float scale = Mathf.Max(0.01f, UiScale);
             float height = JudgeLegendHeightBase * scale;
             float gap = JudgeLegendGapBase * scale;
-            float inset = RangeBarPaddingBase * scale;
-            Rect plot = ResolvedPlotRect();
+            _judgeLegendBar.anchoredPosition = Vector2.zero;
+            _judgeLegendBar.sizeDelta = _searchBar != null ? _searchBar.sizeDelta : Vector2.zero;
 
-            float cursor = 0f;
+            float cursor = left;
             for (int i = 0; i < _judgeLegendChips.Length; i++)
             {
                 LogJudgeLegendChip chip = _judgeLegendChips[i];
@@ -142,24 +121,11 @@ namespace TimingShow.HUD.LogGraphWindow
 
                 chip.SetScale(scale);
                 float width = chip.MeasureWidth();
-                PlaceLegendChild(chip.rectTransform, cursor, 0f, width, height);
+                PlaceLegendChild(chip.rectTransform, cursor, bottom, width, height);
                 cursor += width + gap;
             }
 
-            float barWidth = Mathf.Max(0f, cursor - gap);
-            float y;
-            if (RangeFilterVisible && !ToolbarFitsOneRow())
-            {
-                y = plot.yMax + RangeStripHeight() + JudgeLegendPaddingBase * scale;
-            }
-            else
-            {
-                float centering = RangeFilterVisible ? (RangeBarHeightBase - JudgeLegendHeightBase) * 0.5f * scale : 0f;
-                y = plot.yMax + inset + centering;
-            }
-            y = Mathf.Clamp(y, 0f, Mathf.Max(0f, size.y - height));
-            _judgeLegendBar.anchoredPosition = new Vector2(plot.x + inset, y);
-            _judgeLegendBar.sizeDelta = new Vector2(barWidth, height);
+            return Mathf.Max(0f, cursor - left - gap);
         }
 
         private static void PlaceLegendChild(RectTransform rect, float x, float y, float width, float height)

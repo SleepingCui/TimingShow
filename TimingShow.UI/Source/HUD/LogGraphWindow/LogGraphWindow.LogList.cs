@@ -1129,11 +1129,10 @@ namespace TimingShow.HUD.LogGraphWindow
                 LogGraphFont.EnsureGlyphs(_metaText.font, meta);
             }
 
-            ResetRangeFilter();
+            ResetScatterSearch();
             RefreshStats();
             UpdatePlayerButtonLabel();
-            SyncRangeFilterVisible();
-            SyncJudgeLegendVisible();
+            SyncScatterSearchVisible();
 
             if (_windowRect != null)
             {

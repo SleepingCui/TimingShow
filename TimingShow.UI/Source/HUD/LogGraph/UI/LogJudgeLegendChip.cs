@@ -12,8 +12,6 @@ namespace TimingShow.HUD
         internal const float GapBase = 3f;
 
         private const float CheckboxSizeBase = 12.5f;
-        private const float CheckGapBase = 4f;
-        private const float DotSizeBase = 6f;
         private const float TextGapBase = 5f;
         private const float FontSizeBase = 11f;
         private const float BoxRadiusBase = 2f;
@@ -25,7 +23,6 @@ namespace TimingShow.HUD
 
         private TextMeshProUGUI _label;
         private System.Action _onClick;
-        private Color _swatch = Color.white;
         private bool _checked = true;
         private bool _hovered;
         private float _scale = 1f;
@@ -39,9 +36,8 @@ namespace TimingShow.HUD
             useLegacyMeshGeneration = false;
         }
 
-        internal void Initialize(TMP_FontAsset font, Color swatch, string label, System.Action onClick)
+        internal void Initialize(TMP_FontAsset font, string label, System.Action onClick)
         {
-            _swatch = swatch;
             _onClick = onClick;
 
             GameObject go = new GameObject("Label", typeof(RectTransform));
@@ -157,19 +153,6 @@ namespace TimingShow.HUD
                     : LogGraphTheme.ChipBorder;
                 LogRoundedRect.DrawBorder(vh, box, corner, Mathf.Max(1f, 1.25f * scale), edge, 4);
             }
-
-            float dot = DotSizeBase * scale;
-            Vector2 center = new Vector2(box.xMax + CheckGapBase * scale + dot * 0.5f, rect.center.y);
-            if (_checked)
-            {
-                Color dotColor = _hovered ? LogGraphTheme.Mix(_swatch, Color.white, 0.15f) : _swatch;
-                LogGraphTheme.DrawCircle(vh, center, dot * 0.5f, dotColor, 14);
-            }
-            else
-            {
-                Color dotColor = LogGraphTheme.Mix(LogGraphTheme.TextFaint, _swatch, 0.55f);
-                LogGraphTheme.DrawCircle(vh, center, dot * 0.5f, dotColor, 14);
-            }
         }
 
         private void ApplyLabelLayout()
@@ -191,7 +174,7 @@ namespace TimingShow.HUD
 
         private float TextInset
         {
-            get { return (PaddingBase + CheckboxSizeBase + CheckGapBase + DotSizeBase + TextGapBase) * _scale; }
+            get { return (PaddingBase + CheckboxSizeBase + TextGapBase) * _scale; }
         }
 
         private void ApplyLabelColor()

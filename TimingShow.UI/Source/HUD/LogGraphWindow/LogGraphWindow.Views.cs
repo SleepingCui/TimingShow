@@ -119,8 +119,8 @@ namespace TimingShow.HUD.LogGraphWindow
             RefreshStats();
             UpdateChartButtonLabel();
             SyncSettingsInteraction();
-            SyncRangeFilterVisible();
             SyncJudgeLegendVisible();
+            SyncScatterSearchVisible();
 
             if (_windowRect != null)
             {
@@ -284,7 +284,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             UpdateChartButtonLabel();
             UpdatePlayerButtonLabel();
-            CreateRangeFilter(font);
+            CreateScatterSearch(font);
             CreateJudgeLegend(font);
         }
 

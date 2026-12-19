@@ -185,8 +185,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 _panel.MarkDirty();
             }
 
-            SyncRangeFilterVisible();
             SyncJudgeLegendVisible();
+            SyncScatterSearchVisible();
         }
         
         private void ApplyHeaderLayout(Vector2 size)

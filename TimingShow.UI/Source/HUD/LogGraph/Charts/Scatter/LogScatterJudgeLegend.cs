@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace TimingShow.HUD
 {
     internal static class LogScatterJudgeLegend
@@ -29,11 +27,6 @@ namespace TimingShow.HUD
             return index >= 0 && index < LabelKeys.Length ? LabelKeys[index] : string.Empty;
         }
 
-        internal static Color SwatchColor(int index)
-        {
-            return JColors.GetColor(RepresentativeJudge(index), false, true);
-        }
-
         internal static int Classify(HitMan judge, bool isXPerfect)
         {
             if (judge == HitMan.XPerfect) return XPerfect;
@@ -57,19 +50,6 @@ namespace TimingShow.HUD
         internal static bool IsVisible(int mask, HitMan judge, bool isXPerfect)
         {
             return (mask & (1 << Classify(judge, isXPerfect))) != 0;
-        }
-
-        private static HitMan RepresentativeJudge(int index)
-        {
-            switch (index)
-            {
-                case XPerfect: return HitMan.XPerfect;
-                case Perfect: return HitMan.EarlyPerfect;
-                case Early: return HitMan.TooEarly;
-                case Late: return HitMan.TooLate;
-                case Miss: return HitMan.FailMiss;
-                default: return HitMan.Multipress;
-            }
         }
     }
 }

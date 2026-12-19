@@ -824,7 +824,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             UpdateOpenAnimation();
             InputGate.SetWindowArea(new Rect(_windowRect.anchoredPosition, _windowRect.sizeDelta), WindowCapturesKeys());
-            TickRangeFilter();
+            TickScatterSearch();
             TickLogList();
 
             if (_dialogOpen && Input.GetKeyDown(KeyCode.Escape))

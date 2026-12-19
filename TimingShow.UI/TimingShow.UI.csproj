@@ -116,9 +116,11 @@
     <Compile Include="Source\HUD\LogGraph\Charts\Rolling\LogRollingDrawer.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterDrawer.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterJudgeLegend.cs" />
+    <Compile Include="Source\HUD\LogGraph\Charts\Scatter\LogScatterQuery.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccData.cs" />
     <Compile Include="Source\HUD\LogGraph\Charts\Xacc\LogXaccDrawer.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogChartUi.cs" />
+    <Compile Include="Source\HUD\LogGraph\UI\LogGraphIconTextures.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogJudgeLegendChip.cs" />
     <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.Colors.cs" />
     <Compile Include="Source\HUD\LogGraphSettingsUI\LogGraphSettingsUI.cs" />
@@ -134,8 +136,8 @@
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Filter.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Input.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Layout.cs" />
-    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.LogList.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Legend.cs" />
+    <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.LogList.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Pane.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Stats.cs" />
     <Compile Include="Source\HUD\LogGraphWindow\LogGraphWindow.Views.cs" />

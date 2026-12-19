@@ -126,10 +126,11 @@ namespace TimingShow.HUD
                 "Label_MaxRenderPoints", "Label_BandThresholdBpm",
                 "Toggle_ShowBorder", "Label_GridColor", "Label_PointColor", "Label_ZeroLineColor", "Label_AvgLineColor",
                 "Label_AxisTextColor", "Label_BandPerfectColor", "Label_BandElPerfectColor",
-                "Label_BandEarlyLateColor", "Label_BandXpColor", "Btn_ResetColor", "LogGraph_RangeFilter",
-                "LogGraph_RangeMinHint", "LogGraph_RangeMaxHint",
+                "Label_BandEarlyLateColor", "Label_BandXpColor", "Btn_ResetColor",
                 "LogGraph_LegendXPerfect", "LogGraph_LegendPerfect", "LogGraph_LegendEarly",
-                "LogGraph_LegendLate", "LogGraph_LegendMiss", "LogGraph_LegendOther"
+                "LogGraph_LegendLate", "LogGraph_LegendMiss", "LogGraph_LegendOther",
+                "LogGraph_SearchHint", "LogGraph_SearchCount", "LogGraph_SearchInvalid",
+                "LogGraph_SearchHelpTitle", "LogGraph_SearchHelpBody"
             };
 
             System.Text.StringBuilder characters = new System.Text.StringBuilder("0123456789.-+%: ");
