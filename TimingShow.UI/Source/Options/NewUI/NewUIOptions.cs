@@ -192,8 +192,12 @@ namespace TimingShow.Options
             string windowKey = windowOpen ? "Btn_CloseLogWindow" : "Btn_OpenLogWindow";
 
             Rect actions = NewUIWidgets.Row(30f);
-            Rect windowButton = new Rect(actions.x, actions.y, 200f, actions.height);
-            Rect resetButton = new Rect(windowButton.xMax + 8f, actions.y, 200f, actions.height);
+            const float ActionGap = 8f;
+            float actionWidth = (actions.width - ActionGap * 3f) / 4f;
+            Rect windowButton = new Rect(actions.x, actions.y, actionWidth, actions.height);
+            Rect resetButton = new Rect(actions.x + actionWidth + ActionGap, actions.y, actionWidth, actions.height);
+            Rect cacheButton = new Rect(actions.x + (actionWidth + ActionGap) * 2f, actions.y, actionWidth, actions.height);
+            Rect configButton = new Rect(actions.x + (actionWidth + ActionGap) * 3f, actions.y, actionWidth, actions.height);
             if (NewUIWidgets.ButtonAt(windowButton, i18n.T(windowKey), false, canToggleWindow))
             {
                 if (windowOpen) TimingShow.SessionReport.LastSessionReport.CloseWindow();
@@ -202,14 +206,9 @@ namespace TimingShow.Options
 
             if (NewUIWidgets.ButtonAt(resetButton, i18n.T("Btn_Reset"))) Players.ResetAll();
 
-            Rect cacheRow = NewUIWidgets.Row(30f);
-            Rect cacheButton = new Rect(cacheRow.x, cacheRow.y, 200f, cacheRow.height);
             if (NewUIWidgets.ButtonAt(cacheButton, i18n.T("Btn_ClearCache"))) _cacheStatus = CacheCleaner.Clear();
-            if (!string.IsNullOrEmpty(_cacheStatus))
-            {
-                float statusWidth = Mathf.Max(10f, cacheRow.xMax - cacheButton.xMax - 10f);
-                GUI.Label(new Rect(cacheButton.xMax + 10f, cacheRow.y, statusWidth, cacheRow.height), _cacheStatus, NewUISkin.DimLabelStyle);
-            }
+            if (NewUIWidgets.ButtonAt(configButton, i18n.T("Btn_OpenConfig"))) OptionLogList.OpenDirectory(ModContext.DataDirectory);
+            if (!string.IsNullOrEmpty(_cacheStatus)) NewUIWidgets.Hint(_cacheStatus);
 
             NewUIWidgets.Divider();
             DrawUpdateRows(s);

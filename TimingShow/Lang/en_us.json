@@ -11,6 +11,7 @@
     "Btn_Reset": "Reset Statistics",
     "Btn_ResetColor": "Reset",
     "Btn_ClearCache": "Clear Cache",
+    "Btn_OpenConfig": "Open Config Folder",
     "Hint_CacheCleared": "Cleared {0} cache file(s) ({1})",
     "Hint_CacheEmpty": "No cache files to clear",
     "Avg_Timing": "Average Offset: ",

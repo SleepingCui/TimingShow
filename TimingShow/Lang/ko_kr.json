@@ -12,6 +12,7 @@
     "Btn_Reset": "통계 초기화",
     "Btn_ResetColor": "초기화",
     "Btn_ClearCache": "캐시 지우기",
+    "Btn_OpenConfig": "설정 폴더 열기",
     "Hint_CacheCleared": "캐시 파일 {0}개를 지웠습니다 ({1})",
     "Hint_CacheEmpty": "지울 캐시가 없습니다",
     "Avg_Timing": "평균 오프셋: ",

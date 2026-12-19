@@ -619,6 +619,9 @@ namespace TimingShow.Options
                 if (!string.IsNullOrEmpty(_cacheStatus))
                     GUILayout.Label(_cacheStatus);
 
+                if (GUILayout.Button(i18n.T("Btn_OpenConfig"), GUILayout.Width(200)))
+                    OptionLogList.OpenDirectory(ModContext.DataDirectory);
+
                 UpdateBridge.DrawSettings();
             }
             GUILayout.EndVertical();

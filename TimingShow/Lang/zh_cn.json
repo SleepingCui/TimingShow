@@ -11,6 +11,7 @@
     "Btn_Reset": "重置统计数据",
     "Btn_ResetColor": "重置",
     "Btn_ClearCache": "清除缓存",
+    "Btn_OpenConfig": "打开配置目录",
     "Hint_CacheCleared": "已清除 {0} 个缓存文件（{1}）",
     "Hint_CacheEmpty": "没有可清除的缓存",
     "Avg_Timing": "平均偏移: ",

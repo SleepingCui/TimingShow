@@ -399,9 +399,11 @@ namespace TimingShow
                         }
                         int loadedVersion = settings.SettingsVersion;
                         bool isLegacyConfig = json.IndexOf("settingsVersion", StringComparison.OrdinalIgnoreCase) < 0;
+                        bool needsRewrite = loadedVersion != CurrentSettingsVersion || !SettingsJsonConverter.HasCurrentLayout(json);
+                        if (needsRewrite) BackupSettingsBeforeMigration(filePath);
                         settings.Migrate(isLegacyConfig);
                         settings.Sanitize();
-                        if (loadedVersion != CurrentSettingsVersion || !SettingsJsonConverter.HasCurrentLayout(json)) settings.Save(modPath);
+                        if (needsRewrite) settings.Save(modPath);
                         return settings;
                     }
                 }
@@ -415,6 +417,19 @@ namespace TimingShow
                 SettingsVersion = CurrentSettingsVersion,
                 Ratio_Mode = RatioMode_NormalPerfect
             };
+        }
+
+        private static void BackupSettingsBeforeMigration(string filePath)
+        {
+            try
+            {
+                File.Copy(filePath, filePath + ".bak", true);
+                ModContext.Logger?.Log("Backed up settings to " + filePath + ".bak");
+            }
+            catch (Exception e)
+            {
+                ModContext.Logger?.Warning($"Failed to back up settings: {e.Message}");
+            }
         }
         
         private void Migrate(bool isLegacyConfig)

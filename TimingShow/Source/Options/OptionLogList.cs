@@ -295,15 +295,21 @@ namespace TimingShow.Options
 
         internal static void OpenLogDirectory(string logDir)
         {
+            if (string.IsNullOrEmpty(logDir)) logDir = GetLogDirectory();
+            OpenDirectory(logDir);
+        }
+
+        internal static void OpenDirectory(string directory)
+        {
             try
             {
-                if (string.IsNullOrEmpty(logDir)) logDir = GetLogDirectory();
-                if (!Directory.Exists(logDir)) Directory.CreateDirectory(logDir);
-                Process.Start(new ProcessStartInfo { FileName = logDir, UseShellExecute = true, Verb = "open" });
+                if (string.IsNullOrEmpty(directory)) return;
+                if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
+                Process.Start(new ProcessStartInfo { FileName = directory, UseShellExecute = true, Verb = "open" });
             }
             catch (Exception e)
             {
-                ModContext.Logger.Error(e.Message);
+                ModContext.Logger?.Error(e.Message);
             }
         }
 
