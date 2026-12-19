@@ -64,15 +64,15 @@ namespace TimingShow.Bootstrap
 
         public static bool IsEnabled(string settingsPath)
         {
-            return ReadBool(settingsPath, SettingKey, GroupedSettingKey);
+            return ReadBool(settingsPath, SettingKey, GroupedSettingKey, GroupedSettingKey);
         }
 
         public static bool IsRuntimeGuardEnabled(string settingsPath)
         {
-            return ReadBool(settingsPath, RuntimeGuardKey, RuntimeGuardGroupedKey);
+            return ReadBool(settingsPath, RuntimeGuardKey, RuntimeGuardGroupedKey, RuntimeGuardGroupedKey);
         }
 
-        private static bool ReadBool(string settingsPath, string flatKey, string groupedKey)
+        private static bool ReadBool(string settingsPath, string flatKey, string groupedKey, string nestedKey)
         {
             if (string.IsNullOrEmpty(settingsPath) || !File.Exists(settingsPath)) return true;
 
@@ -80,6 +80,10 @@ namespace TimingShow.Bootstrap
             {
                 Dictionary<string, object> settings = JsonText.ParseObject(File.ReadAllText(settingsPath));
                 object value;
+                Dictionary<string, object> advanced = GetObject(settings, "Advanced");
+                Dictionary<string, object> startup = GetObject(advanced, "Startup");
+                if (startup != null && startup.TryGetValue(nestedKey, out value) && value is bool) return (bool)value;
+
                 if (!settings.TryGetValue(flatKey, out value))
                 {
                     object group;
@@ -93,6 +97,13 @@ namespace TimingShow.Bootstrap
             {
                 return true;
             }
+        }
+
+        private static Dictionary<string, object> GetObject(Dictionary<string, object> values, string key)
+        {
+            object value;
+            if (values == null || !values.TryGetValue(key, out value)) return null;
+            return value as Dictionary<string, object>;
         }
 
         public static string ResolveLoaderFileName(string modPath, string fallback)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -381,8 +382,13 @@ namespace TimingShow.Melon
             try
             {
                 if (!File.Exists(path)) return KeyCode.None;
+                Dictionary<string, object> settings = JsonText.ParseObject(File.ReadAllText(path));
                 object value;
-                if (!JsonText.ParseObject(File.ReadAllText(path)).TryGetValue(ConfigKeyName, out value)) return KeyCode.None;
+                object section;
+                Dictionary<string, object> general = settings.TryGetValue("General", out section) ? section as Dictionary<string, object> : null;
+                Dictionary<string, object> hotkeys = general != null && general.TryGetValue("Hotkeys", out section) ? section as Dictionary<string, object> : null;
+                if (hotkeys != null && hotkeys.TryGetValue("Config", out value)) return ParseKeyCode(value);
+                if (!settings.TryGetValue(ConfigKeyName, out value)) return KeyCode.None;
                 return ParseKeyCode(value);
             }
             catch (Exception)

@@ -363,7 +363,7 @@ namespace TimingShow
         
         
         
-        public const int CurrentSettingsVersion = 15;
+        public const int CurrentSettingsVersion = 16;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";
@@ -392,10 +392,11 @@ namespace TimingShow
                             settings.ConfigKey = KeyCode.F9;
                             settings.ConfigKeyModifiers = HotkeyModifiers.None;
                         }
+                        int loadedVersion = settings.SettingsVersion;
                         bool isLegacyConfig = json.IndexOf("settingsVersion", StringComparison.OrdinalIgnoreCase) < 0;
                         settings.Migrate(isLegacyConfig);
                         settings.Sanitize();
-                        if (!SettingsJsonConverter.HasGroupedLayout(json)) settings.Save(modPath);
+                        if (loadedVersion != CurrentSettingsVersion || !SettingsJsonConverter.HasCurrentLayout(json)) settings.Save(modPath);
                         return settings;
                     }
                 }

@@ -138,8 +138,19 @@ namespace TimingShow.Bootstrap
             try
             {
                 Dictionary<string, object> values = JsonText.ParseObject(File.ReadAllText(settingsPath));
-                Dictionary<string, object> update = GetObject(values, "Update");
-                Dictionary<string, object> debug = GetObject(values, "Debug");
+                Dictionary<string, object> update = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                CopySection(update, GetObject(values, "Update"));
+                Dictionary<string, object> updates = GetObject(values, "Updates");
+                OverlayValue(update, updates, "Channel", "Channel");
+                OverlayValue(update, updates, "SourceUrl", "SourceUrl");
+                Dictionary<string, object> proxy = GetObject(updates, "Proxy");
+                OverlayValue(update, proxy, "Enabled", "UseProxy");
+                OverlayValue(update, proxy, "Url", "ProxyUrl");
+                Dictionary<string, object> debug = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                CopySection(debug, GetObject(values, "Debug"));
+                Dictionary<string, object> currentDebug = GetObject(GetObject(values, "Advanced"), "Debug");
+                OverlayValue(debug, currentDebug, "SkipUpdateChecksum", "SkipUpdateChecksum");
+                OverlayValue(debug, currentDebug, "SkipTlsValidation", "SkipTlsValidation");
                 string channel = GetNestedString(values, update, "Channel", "Update_Channel").Trim();
                 string source = GetNestedString(values, update, "SourceUrl", "Update_SourceUrl").Trim();
                 if (string.IsNullOrEmpty(channel))
@@ -857,7 +868,19 @@ namespace TimingShow.Bootstrap
         private static Dictionary<string, object> GetObject(Dictionary<string, object> values, string key)
         {
             object value;
-            return values.TryGetValue(key, out value) ? value as Dictionary<string, object> : null;
+            return values != null && values.TryGetValue(key, out value) ? value as Dictionary<string, object> : null;
+        }
+
+        private static void CopySection(Dictionary<string, object> target, Dictionary<string, object> source)
+        {
+            if (source == null) return;
+            foreach (KeyValuePair<string, object> pair in source) target[pair.Key] = pair.Value;
+        }
+
+        private static void OverlayValue(Dictionary<string, object> target, Dictionary<string, object> source, string sourceKey, string targetKey)
+        {
+            object value;
+            if (source != null && source.TryGetValue(sourceKey, out value)) target[targetKey] = value;
         }
 
         private static string GetNestedString(Dictionary<string, object> values, Dictionary<string, object> section, string nestedKey, string flatKey)
