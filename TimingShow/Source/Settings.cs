@@ -169,7 +169,8 @@ namespace TimingShow
         public float TimingScatter_Height = 140f;
         public float TimingScatter_Scale = 1.0f;
         public int TimingScatter_SampleCount = 200;
-        public int TimingScatter_MaxRenderPoints = 800;
+        public bool TimingScatter_ShowAllPoints;
+        public int TimingScatter_MaxRenderPoints = DefaultScatterRenderPoints;
         public float TimingScatter_PointSize = 4f;
         public bool TimingScatter_UseHitAxis;
         public bool TimingScatter_AutoScroll;
@@ -226,7 +227,8 @@ namespace TimingShow
         public bool LogGraph_BandUseLogDifficulty = true;
         public float LogGraph_BandThresholdBpm = 310f;
         public bool LogGraph_IgnoreOutliers;
-        public int LogGraph_MaxRenderPoints = 800;
+        public bool LogGraph_ShowAllPoints;
+        public int LogGraph_MaxRenderPoints = DefaultScatterRenderPoints;
         public float LogGraph_PointSize = 4f;
         public static readonly Color LogGraph_DefaultBgColor = new Color(0.106f, 0.106f, 0.106f, 1f);
         public static readonly Color LogGraph_DefaultGridColor = new Color(1f, 1f, 1f, 0.16f);
@@ -363,7 +365,10 @@ namespace TimingShow
         
         
         
-        public const int CurrentSettingsVersion = 16;
+        public const int MinScatterRenderPoints = 20;
+        public const int DefaultScatterRenderPoints = 3000;
+        public const int MaxScatterRenderPoints = 6000;
+        public const int CurrentSettingsVersion = 17;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";
@@ -497,6 +502,13 @@ namespace TimingShow
                 migrated = true;
             }
 
+            if (SettingsVersion < 17)
+            {
+                if (TimingScatter_MaxRenderPoints == 800) TimingScatter_MaxRenderPoints = DefaultScatterRenderPoints;
+                if (LogGraph_MaxRenderPoints == 800) LogGraph_MaxRenderPoints = DefaultScatterRenderPoints;
+                migrated = true;
+            }
+
             if (SettingsVersion < CurrentSettingsVersion)
             {
                 SettingsVersion = CurrentSettingsVersion;
@@ -574,7 +586,7 @@ namespace TimingShow
             TimingScatter_Height = Mathf.Clamp(TimingScatter_Height, 40f, 600f);
             TimingScatter_Scale = Mathf.Clamp(TimingScatter_Scale, 0.2f, 3f);
             TimingScatter_SampleCount = Mathf.Clamp(TimingScatter_SampleCount, 10, 20000);
-            TimingScatter_MaxRenderPoints = Mathf.Clamp(TimingScatter_MaxRenderPoints, 20, 8000);
+            TimingScatter_MaxRenderPoints = Mathf.Clamp(TimingScatter_MaxRenderPoints, MinScatterRenderPoints, MaxScatterRenderPoints);
             TimingScatter_PointSize = Mathf.Clamp(TimingScatter_PointSize, 1f, 12f);
             TimingScatter_BandThresholdBpm = Mathf.Clamp(TimingScatter_BandThresholdBpm, 100f, 600f);
 
@@ -591,7 +603,7 @@ namespace TimingShow
 
             WindowScale = Mathf.Clamp(WindowScale, MinWindowScale, MaxWindowScale);
             ConfigKeyModifiers &= HotkeyModifiers.Ctrl | HotkeyModifiers.Shift | HotkeyModifiers.Alt;
-            LogGraph_MaxRenderPoints = Mathf.Clamp(LogGraph_MaxRenderPoints, 20, 8000);
+            LogGraph_MaxRenderPoints = Mathf.Clamp(LogGraph_MaxRenderPoints, MinScatterRenderPoints, MaxScatterRenderPoints);
             LogGraph_PointSize = Mathf.Clamp(LogGraph_PointSize, 1f, 12f);
             LogGraph_BandThresholdBpm = Mathf.Clamp(LogGraph_BandThresholdBpm, 100f, 600f);
             LogGraph_UIScale = Mathf.Clamp(LogGraph_UIScale, 0.75f, 3f);

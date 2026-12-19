@@ -36,7 +36,10 @@ namespace TimingShow.HUD
         private int _offsetRangeKept;
         private int _offsetRangeHidden;
         private int _visibleSampleCount;
-        private readonly List<int> _sampleOffsets = new List<int>(1024);
+        private readonly List<int> _visibleCandidates = new List<int>(1024);
+        private readonly List<int> _selectedSourceIndices = new List<int>(1024);
+        private ulong[] _sampleHeapPriorities = new ulong[1024];
+        private int[] _sampleHeapSources = new int[1024];
 
         private float _smoothMinY;
         private float _smoothMaxY;
@@ -478,6 +481,7 @@ namespace TimingShow.HUD
         {
             _renderPoints.Clear();
             _visibleSampleCount = 0;
+            _visibleCandidates.Clear();
 
             int limit = EffectivePointLimit;
             float viewSpan = _viewXMax - _viewXMin;
@@ -488,37 +492,23 @@ namespace TimingShow.HUD
             {
                 int sourceIndex = _visibleIndices[i];
                 TimingScatterSample sample = samples[sourceIndex];
-                if (IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid)) _visibleSampleCount++;
+                if (IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid)) _visibleCandidates.Add(sourceIndex);
             }
 
+            _visibleSampleCount = _visibleCandidates.Count;
             if (_visibleSampleCount == 0) return;
             if (_visibleSampleCount <= limit)
             {
-                for (int i = 0; i < count; i++)
-                {
-                    int sourceIndex = _visibleIndices[i];
-                    TimingScatterSample sample = samples[sourceIndex];
-                    if (IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid))
-                        _renderPoints.Add(ToRenderPoint(samples, sourceIndex));
-                }
+                for (int i = 0; i < _visibleCandidates.Count; i++)
+                    _renderPoints.Add(ToRenderPoint(samples, _visibleCandidates[i]));
                 RecordRenderedPoints(_visibleSampleCount);
                 return;
             }
 
-            FillStratifiedSampleOffsets(_visibleSampleCount, limit, _sampleOffsets);
-            int visibleOrdinal = 0;
-            int sampleCursor = 0;
-            for (int i = 0; i < count && sampleCursor < _sampleOffsets.Count; i++)
-            {
-                int sourceIndex = _visibleIndices[i];
-                TimingScatterSample sample = samples[sourceIndex];
-                if (!IsSampleVisible(sample, sourceIndex, viewXValid, viewYValid)) continue;
-                if (visibleOrdinal++ != _sampleOffsets[sampleCursor]) continue;
-
-                _renderPoints.Add(ToRenderPoint(samples, sourceIndex));
-                sampleCursor++;
-            }
-
+            EnsureSampleHeapCapacity(limit);
+            SelectStableSampleCore(_visibleCandidates, limit, _selectedSourceIndices, _sampleHeapPriorities, _sampleHeapSources);
+            for (int i = 0; i < _selectedSourceIndices.Count; i++)
+                _renderPoints.Add(ToRenderPoint(samples, _selectedSourceIndices[i]));
             RecordRenderedPoints(_visibleSampleCount);
         }
 
@@ -544,36 +534,106 @@ namespace TimingShow.HUD
             };
         }
 
-        internal static void FillStratifiedSampleOffsets(int total, int limit, List<int> offsets)
+        private void EnsureSampleHeapCapacity(int limit)
         {
-            offsets.Clear();
-            if (total <= 0 || limit <= 0) return;
-            if (limit >= total)
+            if (_sampleHeapPriorities.Length >= limit) return;
+
+            int size = _sampleHeapPriorities.Length;
+            while (size < limit) size *= 2;
+            _sampleHeapPriorities = new ulong[size];
+            _sampleHeapSources = new int[size];
+        }
+
+        internal static void SelectStableSample(List<int> candidates, int limit, List<int> selected)
+        {
+            selected.Clear();
+            if (candidates == null || candidates.Count == 0 || limit <= 0) return;
+            if (limit >= candidates.Count)
             {
-                for (int i = 0; i < total; i++) offsets.Add(i);
+                selected.AddRange(candidates);
+                selected.Sort();
                 return;
             }
 
-            for (int i = 0; i < limit; i++)
-            {
-                int start = (int)((long)i * total / limit);
-                int end = (int)((long)(i + 1) * total / limit);
-                int span = end - start;
-                offsets.Add(start + (int)(StratumHash((uint)i) % (uint)span));
-            }
+            SelectStableSampleCore(candidates, limit, selected, new ulong[limit], new int[limit]);
         }
 
-        private static uint StratumHash(uint value)
+        private static void SelectStableSampleCore(List<int> candidates, int limit, List<int> selected, ulong[] heapPriorities, int[] heapSources)
+        {
+            selected.Clear();
+            int heapCount = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int sourceIndex = candidates[i];
+                ulong priority = StableSamplePriority(sourceIndex);
+                if (heapCount < limit)
+                {
+                    PushSampleHeap(heapPriorities, heapSources, heapCount, priority, sourceIndex);
+                    heapCount++;
+                    continue;
+                }
+
+                if (!IsWorseSamplePriority(heapPriorities[0], heapSources[0], priority, sourceIndex)) continue;
+                ReplaceSampleHeapRoot(heapPriorities, heapSources, heapCount, priority, sourceIndex);
+            }
+
+            for (int i = 0; i < heapCount; i++) selected.Add(heapSources[i]);
+            selected.Sort();
+        }
+
+        internal static ulong StableSamplePriority(int sourceIndex)
         {
             unchecked
             {
-                value ^= value >> 16;
-                value *= 0x7feb352du;
-                value ^= value >> 15;
-                value *= 0x846ca68bu;
-                value ^= value >> 16;
-                return value;
+                ulong value = (ulong)(uint)sourceIndex + 0x9E3779B97F4A7C15UL;
+                value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+                value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+                return value ^ (value >> 31);
             }
+        }
+
+        private static bool IsWorseSamplePriority(ulong priority, int sourceIndex, ulong otherPriority, int otherSourceIndex)
+        {
+            return priority > otherPriority || (priority == otherPriority && sourceIndex > otherSourceIndex);
+        }
+
+        private static void PushSampleHeap(ulong[] heapPriorities, int[] heapSources, int count, ulong priority, int sourceIndex)
+        {
+            int index = count;
+            while (index > 0)
+            {
+                int parent = (index - 1) >> 1;
+                if (!IsWorseSamplePriority(priority, sourceIndex, heapPriorities[parent], heapSources[parent])) break;
+
+                heapPriorities[index] = heapPriorities[parent];
+                heapSources[index] = heapSources[parent];
+                index = parent;
+            }
+
+            heapPriorities[index] = priority;
+            heapSources[index] = sourceIndex;
+        }
+
+        private static void ReplaceSampleHeapRoot(ulong[] heapPriorities, int[] heapSources, int count, ulong priority, int sourceIndex)
+        {
+            int index = 0;
+            while (true)
+            {
+                int child = index * 2 + 1;
+                if (child >= count) break;
+
+                int right = child + 1;
+                if (right < count && IsWorseSamplePriority(heapPriorities[right], heapSources[right], heapPriorities[child], heapSources[child]))
+                    child = right;
+                if (!IsWorseSamplePriority(heapPriorities[child], heapSources[child], priority, sourceIndex)) break;
+
+                heapPriorities[index] = heapPriorities[child];
+                heapSources[index] = heapSources[child];
+                index = child;
+            }
+
+            heapPriorities[index] = priority;
+            heapSources[index] = sourceIndex;
         }
 
         protected override int GetDataCount() => _renderPoints.Count;

@@ -178,8 +178,12 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             rows.Add(Section("LogGraph_SectionDrawing"));
             rows.Add(Slider("Label_PointSize", 1f, 12f, false, "F1",
                 () => _draft.PointSize, v => _draft.PointSize = v));
-            rows.Add(Slider("Label_MaxRenderPoints", 20f, 8000f, true, "F0",
-                () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v)));
+            rows.Add(Toggle("Toggle_ShowAllPoints",
+                () => _draft.ShowAllPoints, v => _draft.ShowAllPoints = v));
+            Row maxRenderPointsRow = Slider("Label_MaxRenderPoints", Settings.MinScatterRenderPoints, Settings.MaxScatterRenderPoints, true, "F0",
+                () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v));
+            maxRenderPointsRow.IsEnabled = () => !_draft.ShowAllPoints;
+            rows.Add(maxRenderPointsRow);
             rows.Add(Toggle("Toggle_IgnoreOutliers",
                 () => _draft.IgnoreOutliers, v => _draft.IgnoreOutliers = v));
             rows.Add(Toggle("Toggle_UseHitAxis",

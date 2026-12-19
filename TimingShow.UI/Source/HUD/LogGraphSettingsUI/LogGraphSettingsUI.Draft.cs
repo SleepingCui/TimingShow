@@ -10,7 +10,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public float UiScale = 1.25f;
             public float CornerScale = 0.4f;
             public float PointSize = 4f;
-            public int MaxRenderPoints = 800;
+            public bool ShowAllPoints;
+            public int MaxRenderPoints = Settings.DefaultScatterRenderPoints;
             public bool IgnoreOutliers;
             public bool UseHitAxis;
             public bool UseJudgeColor = true;
@@ -45,6 +46,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 d.UiScale = s.LogGraph_UIScale;
                 d.CornerScale = s.LogGraph_CornerScale;
                 d.PointSize = s.LogGraph_PointSize;
+                d.ShowAllPoints = s.LogGraph_ShowAllPoints;
                 d.MaxRenderPoints = s.LogGraph_MaxRenderPoints;
                 d.IgnoreOutliers = s.LogGraph_IgnoreOutliers;
                 d.UseHitAxis = s.LogGraph_UseHitAxis;
@@ -81,6 +83,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 s.LogGraph_UIScale = UiScale;
                 s.LogGraph_CornerScale = CornerScale;
                 s.LogGraph_PointSize = PointSize;
+                s.LogGraph_ShowAllPoints = ShowAllPoints;
                 s.LogGraph_MaxRenderPoints = MaxRenderPoints;
                 s.LogGraph_IgnoreOutliers = IgnoreOutliers;
                 s.LogGraph_UseHitAxis = UseHitAxis;
@@ -180,6 +183,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             settings.LogGraph_UIScale = defaults.LogGraph_UIScale;
             settings.LogGraph_CornerScale = defaults.LogGraph_CornerScale;
             settings.LogGraph_PointSize = defaults.LogGraph_PointSize;
+            settings.LogGraph_ShowAllPoints = defaults.LogGraph_ShowAllPoints;
             settings.LogGraph_MaxRenderPoints = defaults.LogGraph_MaxRenderPoints;
             settings.LogGraph_IgnoreOutliers = defaults.LogGraph_IgnoreOutliers;
             settings.LogGraph_UseHitAxis = defaults.LogGraph_UseHitAxis;

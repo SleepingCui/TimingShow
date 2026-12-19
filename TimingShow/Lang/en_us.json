@@ -225,6 +225,7 @@
     "Toggle_ShowAvgLine": "Show Average Line",
     "Toggle_ShowBorder": "Show Border",
     "Toggle_ShowGrid": "Show Grid Lines",
+    "Toggle_ShowAllPoints": "Show All Points",
     "Toggle_IgnoreOutliers": "Ignore Outliers in Overview",
     "Toggle_ShowPerfInfo": "Show Performance Info",
     "Toggle_ShowJudgeBands": "Show Judgment Window Bands",

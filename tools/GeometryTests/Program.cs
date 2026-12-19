@@ -21,7 +21,7 @@ namespace TimingShow.GeometryTests
         private static int _colorClampedLabels;
         private static int _chromeCases;
         private static int _chromeSelectorOverflows;
-        private static int _stratifiedCases;
+        private static int _stableSampleCases;
         private static readonly List<string> Failures = new List<string>();
         private static readonly List<string> Clipped = new List<string>();
 
@@ -112,7 +112,7 @@ namespace TimingShow.GeometryTests
             RunGridChecks();
             RunColorPanelChecks();
             RunChromeChecks();
-            RunStratifiedSampleChecks();
+            RunStableSampleChecks();
 
             Console.WriteLine();
             Console.WriteLine("cases             : " + cases);
@@ -123,7 +123,7 @@ namespace TimingShow.GeometryTests
             Console.WriteLine("color item geom   : " + _colorCases + " sets (extreme combinations clamping label width to 1px: " + _colorClampedLabels + ")");
             Console.WriteLine("window chrome     : " + _chromeCases + " window/scale combinations (header, sidebar, stats rows, chart selector, clamp)");
             Console.WriteLine("selector overflow : " + _chromeSelectorOverflows + " selector layouts wider than the header room (SelectorRects has no hide/clamp fallback)");
-            Console.WriteLine("stratified sample : " + _stratifiedCases + " budget combinations (order, quota, determinism, density across ordinal intervals)");
+            Console.WriteLine("stable sample     : " + _stableSampleCases + " cases (order, count, determinism, differential, bounded churn)");
 
             if (Failures.Count > 0)
             {
@@ -208,10 +208,11 @@ namespace TimingShow.GeometryTests
             }
         }
 
-        private static void RunStratifiedSampleChecks()
+        private static void RunStableSampleChecks()
         {
             Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase");
-            MethodInfo fill = Require(drawer, "FillStratifiedSampleOffsets");
+            MethodInfo select = Require(drawer, "SelectStableSample");
+            MethodInfo priority = Require(drawer, "StableSamplePriority");
             int[][] cases =
             {
                 new[] { -1, 10 }, new[] { 0, 10 }, new[] { 10, 0 }, new[] { -5, -1 },
@@ -222,81 +223,113 @@ namespace TimingShow.GeometryTests
 
             foreach (int[] pair in cases)
             {
-                int total = pair[0];
+                int total = Math.Max(0, pair[0]);
                 int limit = pair[1];
-                string id = "stratified sample total " + total + " limit " + limit;
-                List<int> offsets = SampleOffsets(fill, total, limit);
+                string id = "stable sample total " + pair[0] + " limit " + limit;
+                List<int> candidates = Enumerable.Range(0, total).ToList();
+                List<int> snapshot = new List<int>(candidates);
+                List<int> selected = StableSample(select, candidates, limit);
                 int expected = Math.Max(0, Math.Min(total, limit));
-                _stratifiedCases++;
+                _stableSampleCases++;
 
-                Check(offsets.Count == expected, id + " : count " + offsets.Count + " != " + expected);
-                if (expected == 0) continue;
+                Check(selected.Count == expected, id + " : count " + selected.Count + " != " + expected);
+                Check(candidates.SequenceEqual(snapshot), id + " : input candidates were modified");
+                Check(StableSample(select, candidates, limit).SequenceEqual(selected), id + " : result is not deterministic");
 
                 bool ordered = true;
-                for (int i = 0; i < offsets.Count; i++)
+                for (int i = 0; i < selected.Count; i++)
                 {
-                    if (offsets[i] < 0 || offsets[i] >= total || (i > 0 && offsets[i] <= offsets[i - 1])) ordered = false;
+                    if (selected[i] < 0 || selected[i] >= total || (i > 0 && selected[i] <= selected[i - 1])) ordered = false;
                 }
-                Check(ordered, id + " : offsets are not strictly increasing or are out of bounds");
-                Check(SampleOffsets(fill, total, limit).SequenceEqual(offsets), id + " : offsets are not deterministic");
-
-                if (limit >= total)
-                {
-                    bool complete = true;
-                    for (int i = 0; i < total; i++) complete &= offsets[i] == i;
-                    Check(complete, id + " : complete output is not every ordinal");
-                    continue;
-                }
-
-                bool stratified = true;
-                for (int i = 0; i < limit; i++)
-                {
-                    int start = (int)((long)i * total / limit);
-                    int end = (int)((long)(i + 1) * total / limit);
-                    if (offsets[i] < start || offsets[i] >= end) stratified = false;
-                }
-                Check(stratified, id + " : more than one offset in a stratum or an empty stratum");
-
-                bool density = true;
-                foreach (int length in new[] { 1, 7, 61, 499, Math.Max(1, total / 10), total })
-                {
-                    int stride = Math.Max(1, length / 11);
-                    for (int start = 0; start + length <= total; start += stride)
-                    {
-                        double expectedInWindow = (double)length * limit / total;
-                        int actual = CountOffsets(offsets, start, start + length);
-                        if (Math.Abs(actual - expectedInWindow) > 2.01) density = false;
-                    }
-                }
-                Check(density, id + " : sampled density differs from source density by more than two points in a contiguous interval");
-
-                if (limit >= 100)
-                {
-                    HashSet<int> relative = new HashSet<int>();
-                    for (int i = 0; i < limit; i++)
-                    {
-                        int start = (int)((long)i * total / limit);
-                        relative.Add(offsets[i] - start);
-                    }
-                    Check(relative.Count > 1, id + " : every stratum selects the same relative position");
-                }
+                Check(ordered, id + " : sample is not strictly increasing or is out of bounds");
+                if (limit >= total) Check(selected.SequenceEqual(candidates), id + " : complete output is not every candidate");
             }
+
+            List<int> sparse = new List<int> { 5, 1, 900, 42, 1000, 99999, 7 };
+            sparse.Sort();
+            Dictionary<int, ulong> priorities = sparse.ToDictionary(i => i, i => (ulong)priority.Invoke(null, new object[] { i }));
+            List<int> expectedSparse = sparse.OrderBy(i => priorities[i]).ThenBy(i => i).Take(3).OrderBy(i => i).ToList();
+            Check(StableSample(select, sparse, 3).SequenceEqual(expectedSparse), "stable sample : selected candidates do not match the lowest priorities");
+
+            ulong[] knownPriorities = new ulong[5000];
+            for (int i = 0; i < knownPriorities.Length; i++) knownPriorities[i] = (ulong)priority.Invoke(null, new object[] { i });
+            Random random = new Random(20261219);
+            for (int round = 0; round < 200; round++)
+            {
+                int total = random.Next(1, knownPriorities.Length + 1);
+                int limit = random.Next(1, total + 20);
+                List<int> candidates = Enumerable.Range(0, total).ToList();
+                for (int i = candidates.Count - 1; i > 0; i--)
+                {
+                    int j = random.Next(i + 1);
+                    int value = candidates[i];
+                    candidates[i] = candidates[j];
+                    candidates[j] = value;
+                }
+
+                List<int> expected = candidates.OrderBy(i => knownPriorities[i]).ThenBy(i => i).Take(limit).OrderBy(i => i).ToList();
+                List<int> selected = StableSample(select, candidates, limit);
+                _stableSampleCases++;
+                Check(selected.SequenceEqual(expected), "stable sample : random case " + round + " total " + total + " limit " + limit + " did not match the ordered priorities");
+            }
+
+            CheckStableSampleChurn(select);
         }
 
-        private static List<int> SampleOffsets(MethodInfo fill, int total, int limit)
+        private static void CheckStableSampleChurn(MethodInfo select)
         {
-            List<int> offsets = new List<int>();
-            fill.Invoke(null, new object[] { total, limit, offsets });
-            return offsets;
+            const int total = 5000;
+            const int limit = 800;
+            List<int> candidates = Enumerable.Range(0, total).ToList();
+            List<int> baseline = StableSample(select, candidates, limit);
+            HashSet<int> baselineSet = new HashSet<int>(baseline);
+
+            List<int> appended = new List<int>(candidates) { total };
+            List<int> afterAppend = StableSample(select, appended, limit);
+            Check(afterAppend.Count == limit, "stable sample : appending one candidate changed the sample count");
+            Check(SampleDifference(baseline, afterAppend) <= 2, "stable sample : appending one candidate changed more than one selected index");
+
+            List<int> shifted = Enumerable.Range(1, total).ToList();
+            List<int> afterShift = StableSample(select, shifted, limit);
+            Check(afterShift.Count == limit, "stable sample : sliding the window changed the sample count");
+            Check(SampleDifference(baseline, afterShift) <= 2, "stable sample : sliding the window by one changed more than two selected indices");
+
+            int unselected = candidates.First(i => !baselineSet.Contains(i));
+            List<int> withoutUnselected = new List<int>(candidates);
+            withoutUnselected.Remove(unselected);
+            List<int> afterRemoveUnselected = StableSample(select, withoutUnselected, limit);
+            Check(afterRemoveUnselected.SequenceEqual(baseline), "stable sample : removing one unselected candidate changed the sample");
+
+            int removed = baseline[limit / 2];
+            List<int> withoutSelected = new List<int>(candidates);
+            withoutSelected.Remove(removed);
+            List<int> afterRemoveSelected = StableSample(select, withoutSelected, limit);
+            Check(afterRemoveSelected.Count == limit && !afterRemoveSelected.Contains(removed), "stable sample : removing one selected candidate did not refill the sample");
+            Check(afterRemoveSelected.Except(baseline).Count() == 1, "stable sample : removing one selected candidate added more than one replacement");
+            Check(baseline.Except(afterRemoveSelected).SequenceEqual(new[] { removed }), "stable sample : removing one selected candidate changed another selected index");
+
+            List<int> atLimit = Enumerable.Range(0, limit).ToList();
+            List<int> atLimitSample = StableSample(select, atLimit, limit);
+            Check(atLimitSample.SequenceEqual(atLimit), "stable sample : M == limit did not render every candidate");
+
+            List<int> overLimit = Enumerable.Range(0, limit + 1).ToList();
+            List<int> overLimitSample = StableSample(select, overLimit, limit);
+            Check(overLimitSample.Count == limit, "stable sample : crossing the limit did not produce exactly limit points");
+            Check(SampleDifference(atLimitSample, overLimitSample) <= 2, "stable sample : crossing the limit replaced more than one point");
         }
 
-        private static int CountOffsets(List<int> sorted, int start, int end)
+        private static List<int> StableSample(MethodInfo select, List<int> candidates, int limit)
         {
-            int first = sorted.BinarySearch(start);
-            int last = sorted.BinarySearch(end);
-            if (first < 0) first = ~first;
-            if (last < 0) last = ~last;
-            return last - first;
+            List<int> selected = new List<int>();
+            select.Invoke(null, new object[] { candidates, limit, selected });
+            return selected;
+        }
+
+        private static int SampleDifference(List<int> first, List<int> second)
+        {
+            HashSet<int> difference = new HashSet<int>(first);
+            difference.SymmetricExceptWith(second);
+            return difference.Count;
         }
 
         private static void RunChromeChecks()

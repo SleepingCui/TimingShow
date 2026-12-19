@@ -243,6 +243,7 @@ namespace TimingShow
             Map("Graphs.TimingScatter.Height", nameof(Settings.TimingScatter_Height));
             Map("Graphs.TimingScatter.Scale", nameof(Settings.TimingScatter_Scale));
             Map("Graphs.TimingScatter.SampleCount", nameof(Settings.TimingScatter_SampleCount));
+            Map("Graphs.TimingScatter.ShowAllPoints", nameof(Settings.TimingScatter_ShowAllPoints));
             Map("Graphs.TimingScatter.MaxRenderPoints", nameof(Settings.TimingScatter_MaxRenderPoints));
             Map("Graphs.TimingScatter.PointSize", nameof(Settings.TimingScatter_PointSize));
             Map("Graphs.TimingScatter.UseHitAxis", nameof(Settings.TimingScatter_UseHitAxis));
@@ -287,6 +288,7 @@ namespace TimingShow
             Map("Graphs.Log.BandUseLogDifficulty", nameof(Settings.LogGraph_BandUseLogDifficulty));
             Map("Graphs.Log.BandThresholdBpm", nameof(Settings.LogGraph_BandThresholdBpm));
             Map("Graphs.Log.IgnoreOutliers", nameof(Settings.LogGraph_IgnoreOutliers));
+            Map("Graphs.Log.ShowAllPoints", nameof(Settings.LogGraph_ShowAllPoints));
             Map("Graphs.Log.MaxRenderPoints", nameof(Settings.LogGraph_MaxRenderPoints));
             Map("Graphs.Log.PointSize", nameof(Settings.LogGraph_PointSize));
             Map("Graphs.Log.Colors.Background", nameof(Settings.LogGraph_BgColor));

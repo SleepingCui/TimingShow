@@ -16,10 +16,10 @@ namespace TimingShow.HUD
         {
         }
 
-        protected const int MinRenderPoints = 20;
-        protected const int MaxRenderPoints = 8000;
-        private const int DefaultRenderPoints = 800;
-        private const int FixedVertexBudget = 128;
+        protected const int MinRenderPoints = Settings.MinScatterRenderPoints;
+        protected const int MaxRenderPoints = Settings.MaxScatterRenderPoints;
+        protected const int DefaultRenderPoints = Settings.DefaultScatterRenderPoints;
+        private const int FixedVertexBudget = 2048;
         private const int MaxMeshVertexCount = 65535;
         private const int MinCircleSegments = 6;
         private const int MaxCircleSegments = 16;
@@ -28,7 +28,7 @@ namespace TimingShow.HUD
         private const int MaxAvgLineJoints = 512;
         private const int JointSegments = 12;
         private const float CircleFeatherPx = 0.6f;
-        protected static readonly int MaxSafePointCount = (MaxMeshVertexCount - FixedVertexBudget) / (MinCircleSegments + 4);
+        protected const int MaxSafePointCount = MaxRenderPoints;
 
         private static readonly Color DefaultPointColor = new Color(0.30f, 0.76f, 1f, 1f);
         private const float DefaultPointSize = 4f;
@@ -102,7 +102,8 @@ namespace TimingShow.HUD
 
             bool colorByPlayer = ColorPointsByPlayer;
             bool antiAliasPoints = count <= MaxAntiAliasPointCount;
-            int circleSegments = CircleSegmentsFor(count, radius, antiAliasPoints);
+            int remainingVertexBudget = MaxMeshVertexCount - vh.currentVertCount - FixedVertexBudget;
+            int circleSegments = CircleSegmentsFor(count, radius, antiAliasPoints, remainingVertexBudget);
 
             if (PerfStatsRecorder.IsRecording)
             {
@@ -446,10 +447,10 @@ namespace TimingShow.HUD
 
         private const float MaxCircleSagittaPx = 0.14f;
 
-        private static int CircleSegmentsFor(int pointCount, float radius, bool antiAlias)
+        private static int CircleSegmentsFor(int pointCount, float radius, bool antiAlias, int remainingVertexBudget)
         {
-            int budgetPerPoint = (MaxMeshVertexCount - FixedVertexBudget) / Mathf.Max(1, pointCount);
-            int byBudget = budgetPerPoint / (antiAlias ? 2 : 1) - 3;
+            int verticesPerSegment = Mathf.Max(1, pointCount) * (antiAlias ? 2 : 1);
+            int byBudget = Mathf.Max(0, remainingVertexBudget) / verticesPerSegment;
 
             int byRoundness = MaxCircleSegments;
             if (radius > MaxCircleSagittaPx)

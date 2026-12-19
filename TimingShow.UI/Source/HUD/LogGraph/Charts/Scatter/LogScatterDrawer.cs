@@ -243,6 +243,7 @@ namespace TimingShow.HUD
         protected override bool ScatterUseHitAxis => LogSettings != null && LogSettings.LogGraph_UseHitAxis;
         protected override bool ScatterShowZeroLine => LogSettings != null && LogSettings.LogGraph_ShowZeroLine;
         protected override bool ScatterShowAvgLine => LogSettings != null && LogSettings.LogGraph_ShowAvgLine;
+        protected override bool ScatterShowAllPoints => LogSettings != null && LogSettings.LogGraph_ShowAllPoints;
         protected override float ScatterPointSize => LogSettings != null ? LogSettings.LogGraph_PointSize : 4f;
         protected override bool ScatterShowHitDetails => LogSettings != null && LogSettings.LogGraph_ShowHitDetails;
         protected override Color ScatterPointColor => LogSettings != null ? LogSettings.LogGraph_PointColor : new Color(0.30f, 0.76f, 1f, 1f);
@@ -325,7 +326,7 @@ namespace TimingShow.HUD
         {
             get
             {
-                int configured = 800;
+                int configured = DefaultRenderPoints;
                 if (LogSettings != null)
                     configured = Mathf.Clamp(LogSettings.LogGraph_MaxRenderPoints, MinRenderPoints, MaxRenderPoints);
 

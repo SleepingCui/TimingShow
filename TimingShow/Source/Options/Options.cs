@@ -386,8 +386,12 @@ namespace TimingShow.Options
                 SliderFloat("Label_GraphWidth", ref ModContext.Settings.TimingScatter_Width, 80f, 1200f);
                 SliderFloat("Label_GraphHeight", ref ModContext.Settings.TimingScatter_Height, 40f, 600f);
                 SliderFloat("Label_Scale", ref ModContext.Settings.TimingScatter_Scale, 0.2f, 3.0f);
-                IntField("Label_SampleCount", ref _scatterSampleCountText, ref ModContext.Settings.TimingScatter_SampleCount, 10, 20000, 200);
-                IntField("Label_MaxRenderPoints", ref _scatterMaxPointsText, ref ModContext.Settings.TimingScatter_MaxRenderPoints, 20, 8000, 800);
+                Toggle(ref ModContext.Settings.TimingScatter_ShowAllPoints, "Toggle_ShowAllPoints");
+                if (!ModContext.Settings.TimingScatter_ShowAllPoints)
+                {
+                    IntField("Label_SampleCount", ref _scatterSampleCountText, ref ModContext.Settings.TimingScatter_SampleCount, 10, 20000, 200);
+                    IntField("Label_MaxRenderPoints", ref _scatterMaxPointsText, ref ModContext.Settings.TimingScatter_MaxRenderPoints, Settings.MinScatterRenderPoints, Settings.MaxScatterRenderPoints, Settings.DefaultScatterRenderPoints);
+                }
                 SliderFloat("Label_PointSize", ref ModContext.Settings.TimingScatter_PointSize, 1.0f, 12.0f);
 
                 Toggle(ref ModContext.Settings.TimingScatter_UseHitAxis, "Toggle_UseHitAxis");

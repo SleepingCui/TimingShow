@@ -219,6 +219,7 @@
     "Toggle_ShowAvgLine": "显示平均值曲线",
     "Toggle_ShowBorder": "显示边框",
     "Toggle_ShowGrid": "显示网格线",
+    "Toggle_ShowAllPoints": "显示所有点",
     "Toggle_IgnoreOutliers": "总览图忽略离群点",
     "Toggle_ShowJudgeBands": "显示判定窗口色带",
     "Toggle_BandAutoWindow": "按游戏难度与BPM自动计算窗口",

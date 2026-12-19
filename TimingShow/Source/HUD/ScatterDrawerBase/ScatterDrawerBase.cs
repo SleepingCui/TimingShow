@@ -8,7 +8,8 @@ namespace TimingShow.HUD
     {
         protected virtual bool LevelFinished => ModContext.IsLevelFinished;
         protected virtual bool GamePaused => false;
-        protected virtual bool FullRangeMode => LevelFinished || GamePaused;
+        protected virtual bool ScatterShowAllPoints => ModContext.Settings != null && ModContext.Settings.TimingScatter_ShowAllPoints;
+        protected virtual bool FullRangeMode => ScatterShowAllPoints || LevelFinished || GamePaused;
         protected virtual string YUnitSuffix => "ms";
         protected virtual bool ExternalPointerInput => false;
         protected virtual bool ResetViewOnSizeChange => true;
@@ -94,7 +95,7 @@ namespace TimingShow.HUD
             }
         }
 
-        protected virtual int EffectivePointLimit => Mathf.Min(ScatterMaxRenderPoints, MaxSafePointCount);
+        protected virtual int EffectivePointLimit => ScatterShowAllPoints ? MaxSafePointCount : Mathf.Min(ScatterMaxRenderPoints, MaxSafePointCount);
 
         protected override int ComputeSettingsHash()
         {
@@ -115,6 +116,7 @@ namespace TimingShow.HUD
                 hash = hash * 31 + (ScatterIgnoreOutliers ? 1 : 0);
                 hash = hash * 31 + ScatterPointSize.GetHashCode();
                 hash = hash * 31 + ScatterMaxRenderPoints;
+                hash = hash * 31 + (ScatterShowAllPoints ? 1 : 0);
                 hash = hash * 31 + ScatterPointColor.GetHashCode();
                 hash = hash * 31 + ScatterZeroLineColor.GetHashCode();
                 hash = hash * 31 + ScatterAvgLineColor.GetHashCode();

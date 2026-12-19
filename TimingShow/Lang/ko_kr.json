@@ -220,6 +220,7 @@
     "Toggle_ShowAvgLine": "평균선 표시",
     "Toggle_ShowBorder": "테두리 표시",
     "Toggle_ShowGrid": "격자선 표시",
+    "Toggle_ShowAllPoints": "모든 점 표시",
     "Toggle_IgnoreOutliers": "총괄 그래프에서 이상치 무시",
     "Toggle_ShowPerfInfo": "Show Performance Info",
     "Toggle_ShowJudgeBands": "판정 구간 색띠 표시",
