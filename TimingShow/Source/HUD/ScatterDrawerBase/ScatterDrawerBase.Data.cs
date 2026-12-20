@@ -35,6 +35,8 @@ namespace TimingShow.HUD
         private int _ignoredOutlierCount;
         private int _filterKept;
         private int _filterHidden;
+        private int _highlightedSourceIndex = -1;
+        private bool _highlightFocusPending;
         private int _visibleSampleCount;
         private readonly List<int> _visibleCandidates = new List<int>(1024);
         private readonly List<int> _selectedSourceIndices = new List<int>(1024);
@@ -56,8 +58,15 @@ namespace TimingShow.HUD
 
         protected virtual bool HasSampleFilter => false;
         protected virtual bool IsSampleIncluded(int sourceIndex, float offset) => true;
+        protected virtual bool HighlightSingleFilteredSample => false;
         protected int SampleFilterKept => _filterKept;
         protected int SampleFilterHidden => _filterHidden;
+        protected int HighlightedSourceIndex => _highlightedSourceIndex;
+
+        protected void RequestHighlightFocus()
+        {
+            _highlightFocusPending = true;
+        }
 
         protected override void UpdateData()
         {
@@ -70,6 +79,7 @@ namespace TimingShow.HUD
                 return;
             }
             _lastDataSignature = dataSignature;
+            int previousHighlight = _highlightedSourceIndex;
 
             _visibleIndices.Clear();
             _renderPoints.Clear();
@@ -93,6 +103,7 @@ namespace TimingShow.HUD
             _ignoredOutlierCount = 0;
             _filterKept = 0;
             _filterHidden = 0;
+            _highlightedSourceIndex = -1;
 
             List<TimingScatterSample> samples = ScatterSamples;
             int total = samples.Count;
@@ -137,6 +148,21 @@ namespace TimingShow.HUD
                 _filterKept++;
                 _visibleIndices.Add(i);
                 collected++;
+            }
+            if (_filterKept == 1 && collected == 1 && HighlightSingleFilteredSample)
+            {
+                _highlightedSourceIndex = _visibleIndices[0];
+                _visibleIndices.Clear();
+                collected = 0;
+                scanned = 0;
+                for (int i = total - 1; i >= 0 && scanned < take; i--)
+                {
+                    if (!samples[i].HasJudge) continue;
+                    scanned++;
+                    if (_playerFilter >= 0 && samples[i].PlayerId != _playerFilter) continue;
+                    _visibleIndices.Add(i);
+                    collected++;
+                }
             }
             PerfPhases.Record(PerfPhase.DataFilter, PerfPhases.Since(mark));
             if (collected == 0)
@@ -230,6 +256,12 @@ namespace TimingShow.HUD
             {
                 mark = PerfPhases.Mark();
                 ComputeRobustYBounds(samples, collected, ref viewLow, ref viewHigh);
+                if (_highlightedSourceIndex >= 0)
+                {
+                    float highlightedOffset = samples[_highlightedSourceIndex].OffsetMs;
+                    if (highlightedOffset < viewLow) viewLow = highlightedOffset;
+                    if (highlightedOffset > viewHigh) viewHigh = highlightedOffset;
+                }
                 PerfPhases.Record(PerfPhase.DataRobustBounds, PerfPhases.Since(mark));
             }
 
@@ -258,6 +290,12 @@ namespace TimingShow.HUD
                 _viewXMin = _autoXMin;
                 _viewXMax = _autoXMax;
             }
+            if (_highlightedSourceIndex >= 0)
+            {
+                if (_highlightFocusPending || previousHighlight != _highlightedSourceIndex) ResetManualView();
+                if (!_manualViewActive) CenterViewOnSample(samples[_highlightedSourceIndex], _highlightedSourceIndex);
+            }
+            _highlightFocusPending = false;
 
             mark = PerfPhases.Mark();
             BuildAverageSeries(samples, collected);
@@ -304,6 +342,8 @@ namespace TimingShow.HUD
                 _viewXMin = _autoXMin;
                 _viewXMax = _autoXMax;
             }
+            if (_highlightedSourceIndex >= 0 && !_manualViewActive)
+                CenterViewOnSample(ScatterSamples[_highlightedSourceIndex], _highlightedSourceIndex);
 
             BuildRenderPoints(ScatterSamples, _visibleIndices.Count);
         }
@@ -334,7 +374,7 @@ namespace TimingShow.HUD
             for (int i = 0; i < count; i++)
             {
                 float value = samples[_visibleIndices[i]].OffsetMs;
-                if (value >= lowerBound && value <= upperBound)
+                if ((value >= lowerBound && value <= upperBound) || _visibleIndices[i] == _highlightedSourceIndex)
                 {
                     _visibleIndices[kept++] = _visibleIndices[i];
                 }
@@ -505,10 +545,22 @@ namespace TimingShow.HUD
                 return;
             }
 
-            EnsureSampleHeapCapacity(limit);
-            SelectStableSampleCore(_visibleCandidates, limit, _selectedSourceIndices, _sampleHeapPriorities, _sampleHeapSources);
-            for (int i = 0; i < _selectedSourceIndices.Count; i++)
-                _renderPoints.Add(ToRenderPoint(samples, _selectedSourceIndices[i]));
+            bool reservedHighlight = _highlightedSourceIndex >= 0 && _visibleCandidates.Remove(_highlightedSourceIndex);
+            int sampleLimit = reservedHighlight ? limit - 1 : limit;
+            if (sampleLimit > 0)
+            {
+                EnsureSampleHeapCapacity(sampleLimit);
+                SelectStableSampleCore(_visibleCandidates, sampleLimit, _selectedSourceIndices, _sampleHeapPriorities, _sampleHeapSources);
+                for (int i = 0; i < _selectedSourceIndices.Count; i++)
+                    _renderPoints.Add(ToRenderPoint(samples, _selectedSourceIndices[i]));
+            }
+            if (reservedHighlight)
+            {
+                RenderPoint highlighted = ToRenderPoint(samples, _highlightedSourceIndex);
+                int insertAt = _renderPoints.Count;
+                while (insertAt > 0 && _renderPoints[insertAt - 1].SourceIndex > highlighted.SourceIndex) insertAt--;
+                _renderPoints.Insert(insertAt, highlighted);
+            }
             RecordRenderedPoints(_visibleSampleCount);
         }
 

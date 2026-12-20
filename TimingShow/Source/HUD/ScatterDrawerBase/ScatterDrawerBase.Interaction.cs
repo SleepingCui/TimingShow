@@ -406,6 +406,31 @@ namespace TimingShow.HUD
             GetYViewLimits(out hardMin, out hardMax, out minSpan, out maxSpan);
             ClampViewRange(ref _minY, ref _maxY, hardMin, hardMax, minSpan, maxSpan);
         }
+
+        private void CenterViewOnSample(TimingScatterSample sample, int sourceIndex)
+        {
+            float x = _useTimeAxis ? sample.TimeMs : sourceIndex;
+            float y = sample.OffsetMs;
+            float hardXMin, hardXMax, minXSpan, maxXSpan;
+            float hardYMin, hardYMax, minYSpan, maxYSpan;
+            GetXViewLimits(out hardXMin, out hardXMax, out minXSpan, out maxXSpan);
+            GetYViewLimits(out hardYMin, out hardYMax, out minYSpan, out maxYSpan);
+
+            float spanX = CenteredViewSpan(x, _viewXMax - _viewXMin, hardXMin, hardXMax, minXSpan, maxXSpan);
+            float spanY = CenteredViewSpan(y, _maxY - _minY, hardYMin, hardYMax, minYSpan, maxYSpan);
+            _viewXMin = x - spanX * 0.5f;
+            _viewXMax = x + spanX * 0.5f;
+            _minY = y - spanY * 0.5f;
+            _maxY = y + spanY * 0.5f;
+        }
+
+        private static float CenteredViewSpan(float center, float currentSpan, float hardMin, float hardMax, float minSpan, float maxSpan)
+        {
+            float span = Mathf.Clamp(currentSpan, minSpan, maxSpan);
+            float available = 2f * Mathf.Min(center - hardMin, hardMax - center);
+            if (available > 0f) span = Mathf.Min(span, available);
+            return Mathf.Max(minSpan, span);
+        }
         
         private static void ClampViewRange(ref float min, ref float max, float hardMin, float hardMax, float minSpan, float maxSpan)
         {

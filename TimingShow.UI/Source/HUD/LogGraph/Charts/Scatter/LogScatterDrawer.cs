@@ -96,10 +96,12 @@ namespace TimingShow.HUD
             if (_query.Equals(query)) return;
             _query = query;
             _dataVersion++;
+            RequestHighlightFocus();
             SetVerticesDirty();
         }
 
         protected override bool HasSampleFilter => _query.HasFilter;
+        protected override bool HighlightSingleFilteredSample => true;
 
         protected override bool IsSampleIncluded(int sourceIndex, float offset)
         {
@@ -129,6 +131,7 @@ namespace TimingShow.HUD
                 if (_samples[i].HasJudge) _hitOrdinals[i] = ++hitOrdinal;
             }
             _dataVersion++;
+            RequestHighlightFocus();
 
             ResetPlayerFilter();
             ResetManualView();

@@ -35,6 +35,8 @@ namespace TimingShow.HUD
         private static readonly Color DefaultZeroLineColor = new Color(1f, 1f, 1f, 0.65f);
         private static readonly Color DefaultAvgLineColor = new Color(1f, 0.85f, 0.20f, 0.95f);
         private static readonly Color DefaultAxisTextColor = new Color(0.80f, 0.80f, 0.80f, 1f);
+        private static readonly Color SingleMatchHighlightColor = LogGraphTheme.Accent;
+        private const float SingleMatchBackgroundAlpha = 0.30f;
 
         private struct RenderPoint
         {
@@ -109,6 +111,16 @@ namespace TimingShow.HUD
             bool antiAliasPoints = count <= MaxAntiAliasPointCount;
             int remainingVertexBudget = MaxMeshVertexCount - vh.currentVertCount - FixedVertexBudget;
             int circleSegments = CircleSegmentsFor(count, radius, antiAliasPoints, remainingVertexBudget);
+            int highlightedSourceIndex = -1;
+            if (_highlightedSourceIndex >= 0)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (_renderPoints[i].SourceIndex != _highlightedSourceIndex) continue;
+                    highlightedSourceIndex = _highlightedSourceIndex;
+                    break;
+                }
+            }
 
             if (PerfStatsRecorder.IsRecording)
             {
@@ -152,6 +164,19 @@ namespace TimingShow.HUD
                     color = runColor;
                 }
 
+                if (highlightedSourceIndex >= 0)
+                {
+                    if (point.SourceIndex != highlightedSourceIndex)
+                    {
+                        color.a *= SingleMatchBackgroundAlpha;
+                        DrawCircle(vh, center, radius, circleSegments, color, antiAliasPoints);
+                    }
+                    else
+                    {
+                        DrawHighlightedPoint(vh, center, radius, circleSegments, color, scale);
+                    }
+                    continue;
+                }
                 DrawCircle(vh, center, radius, circleSegments, color, antiAliasPoints);
             }
             PerfPhases.Record(PerfPhase.DrawPoints, PerfPhases.Since(mark));
@@ -496,6 +521,19 @@ namespace TimingShow.HUD
         private void DrawCircle(VertexHelper vh, Vector2 center, float radius, int segments, Color color)
         {
             DrawCircle(vh, center, radius, segments, color, true);
+        }
+
+        private void DrawHighlightedPoint(VertexHelper vh, Vector2 center, float radius, int segments, Color color, float scale)
+        {
+            segments = Mathf.Clamp(Mathf.Max(segments, MaxCircleSegments), MinCircleSegments, MaxCircleSegments);
+            float haloRadius = radius + 5f * scale;
+            DrawCircle(vh, center, haloRadius, segments, FadeAlpha(SingleMatchHighlightColor, 0.22f), true);
+
+            float ringRadius = radius + Mathf.Max(3.2f, 3.2f * scale);
+            DrawCircle(vh, center, ringRadius, segments, SingleMatchHighlightColor, true);
+
+            float pointRadius = Mathf.Max(radius + scale, radius * 1.35f);
+            DrawCircle(vh, center, pointRadius, segments, color, true);
         }
 
         private void AddCirclePolygon(VertexHelper vh, Vector2 center, float radius, int segments, Color color)
