@@ -152,7 +152,17 @@ namespace TimingShow.HUD
         protected override bool ShowGraph => true;
 
         protected override float Scale => LogSettings != null ? Mathf.Clamp(LogSettings.LogGraph_UIScale, 0.75f, 3f) : 1.25f;
-        protected override bool ShowPerfInfo => false;
+        protected override bool ShowPerfInfo => LogSettings != null && LogSettings.LogGraph_ShowPerfInfo;
+
+        protected override float PerfTextOffsetX(float scale)
+        {
+            return Mathf.Max(2f * scale, AxisBandLeft + 4f * scale);
+        }
+
+        protected override float PerfTextOffsetY(float scale, int fontSize)
+        {
+            return rectTransform.rect.height - AxisBandTop - 16f * (fontSize / 12f) - 4f * scale;
+        }
         
         protected override bool ExternalPointerInput => true;
         protected override bool ResetViewOnSizeChange => false;

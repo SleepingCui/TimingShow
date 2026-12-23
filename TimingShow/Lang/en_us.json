@@ -228,6 +228,7 @@
     "Toggle_ShowBorder": "Show Border",
     "Toggle_ShowGrid": "Show Grid Lines",
     "Toggle_ShowAllPoints": "Show All Points",
+    "Warning_ShowAllPoints": "Warning: Drawing all points may cause frame drops, stutter, or misaligned graphics. Turn this off if issues occur.",
     "Toggle_IgnoreOutliers": "Ignore Outliers in Overview",
     "Toggle_ShowPerfInfo": "Show Performance Info",
     "Toggle_ShowJudgeBands": "Show Judgment Window Bands",

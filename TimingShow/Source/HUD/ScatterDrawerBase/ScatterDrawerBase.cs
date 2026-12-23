@@ -77,9 +77,11 @@ namespace TimingShow.HUD
         {
             get
             {
-                if (!ScatterIgnoreOutliers) return null;
-                if (!LevelFinished) return null;
-                return "Ignored " + _ignoredOutlierCount;
+                string extra = null;
+                if (ScatterIgnoreOutliers && LevelFinished) extra = "Ignored " + _ignoredOutlierCount;
+                if (!_usesLayeredPoints) return extra;
+                string layers = "Layers " + _layerUsedCount + " | Seg " + LayeredCircleSegmentsFor(_renderPoints.Count);
+                return string.IsNullOrEmpty(extra) ? layers : extra + " | " + layers;
             }
         }
 
@@ -95,7 +97,7 @@ namespace TimingShow.HUD
             }
         }
 
-        protected virtual int EffectivePointLimit => ScatterShowAllPoints ? MaxSafePointCount : Mathf.Min(ScatterMaxRenderPoints, MaxSafePointCount);
+        protected virtual int EffectivePointLimit => ScatterShowAllPoints ? int.MaxValue : Mathf.Min(ScatterMaxRenderPoints, MaxSafePointCount);
 
         protected override int ComputeSettingsHash()
         {

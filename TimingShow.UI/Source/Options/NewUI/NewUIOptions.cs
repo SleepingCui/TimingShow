@@ -509,6 +509,7 @@ namespace TimingShow.Options
                     s.TimingScatter_Scale = NewUIWidgets.Slider("Label_Scale", s.TimingScatter_Scale, 0.2f, 3f, Defaults.TimingScatter_Scale);
                     s.TimingScatter_PointSize = NewUIWidgets.Slider("Label_PointSize", s.TimingScatter_PointSize, 1f, 12f, Defaults.TimingScatter_PointSize);
                     s.TimingScatter_ShowAllPoints = NewUIWidgets.Toggle("Toggle_ShowAllPoints", s.TimingScatter_ShowAllPoints);
+                    if (s.TimingScatter_ShowAllPoints) NewUIWidgets.WarningText(i18n.T("Warning_ShowAllPoints"));
                     if (!s.TimingScatter_ShowAllPoints)
                     {
                         s.TimingScatter_SampleCount = NewUIWidgets.IntField("Label_SampleCount", ref _scatterSampleCountText, s.TimingScatter_SampleCount, 10, 20000, Defaults.TimingScatter_SampleCount);

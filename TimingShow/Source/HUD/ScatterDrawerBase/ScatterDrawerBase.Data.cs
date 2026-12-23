@@ -119,6 +119,7 @@ namespace TimingShow.HUD
                 _dataXMax = 0f;
                 _autoYMin = 0f;
                 _autoYMax = 0f;
+                PrepareRenderLayers(0);
                 return;
             }
 
@@ -177,6 +178,7 @@ namespace TimingShow.HUD
                 _dataXMax = 0f;
                 _autoYMin = 0f;
                 _autoYMax = 0f;
+                PrepareRenderLayers(0);
                 return;
             }
             _visibleIndices.Reverse();
@@ -518,6 +520,13 @@ namespace TimingShow.HUD
         }
 
         private void BuildRenderPoints(List<TimingScatterSample> samples, int count)
+        {
+            BuildRenderPointsCore(samples, count);
+            _pointLayerDataSerial++;
+            PrepareRenderLayers(_renderPoints.Count);
+        }
+
+        private void BuildRenderPointsCore(List<TimingScatterSample> samples, int count)
         {
             _renderPoints.Clear();
             _visibleSampleCount = 0;

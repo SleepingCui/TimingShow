@@ -141,6 +141,7 @@
     <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Interaction.cs" />
     <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Detail.cs" />
     <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Players.cs" />
+    <Compile Include="Source\HUD\ScatterDrawerBase\ScatterDrawerBase.Layers.cs" />
     <Compile Include="Source\HUD\TimingScatterDrawer.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogGraphTheme.cs" />
     <Compile Include="Source\HUD\LogGraph\UI\LogRoundedRect.cs" />

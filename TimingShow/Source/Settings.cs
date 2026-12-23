@@ -224,6 +224,7 @@ namespace TimingShow
         public bool LogGraph_ShowJudgeBands = true;
         public bool LogGraph_ShowXpBand = true;
         public bool LogGraph_ShowHitDetails;
+        public bool LogGraph_ShowPerfInfo;
         public bool LogGraph_BandUseLogDifficulty = true;
         public float LogGraph_BandThresholdBpm = 310f;
         public bool LogGraph_IgnoreOutliers;

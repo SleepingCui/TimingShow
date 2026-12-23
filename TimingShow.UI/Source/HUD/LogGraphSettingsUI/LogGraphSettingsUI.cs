@@ -20,6 +20,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private const float BaseFieldHeight = 26f;
         private const float BaseTextHeight = 20f;
         private const float BaseHintHeight = 36f;
+        private const float BaseWarningHeight = 60f;
         private const float BaseRowGap = 2f;
         private const float BaseFontSize = 12f;
         private const float BaseTrackHeight = 6f;
@@ -40,6 +41,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private static readonly Color AccentColor = LogGraphTheme.Accent;
         private static readonly Color TextColor = LogGraphTheme.TextMuted;
         private static readonly Color ValueColor = LogGraphTheme.TextMain;
+        private static readonly Color WarningColor = LogGraphTheme.Rgb(255, 199, 87);
 
         private ILogGraphSettingsHost _host;
         private TMP_FontAsset _font;
@@ -382,6 +384,13 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                     bool value = !(row.GetToggle != null && row.GetToggle());
                     row.SetToggle?.Invoke(value);
                     CommitDraft();
+                    if (row.RebuildOnToggle)
+                    {
+                        _activeRow = null;
+                        _activeBar = -1;
+                        _hoverRow = null;
+                        RebuildRows();
+                    }
                     MarkDirty();
                     return;
                 case RowKind.ColorPick:

@@ -107,6 +107,7 @@ namespace TimingShow.HUD
             }
 
             TogglePlayerLegend(active);
+            UpdateRenderLayerVisibility(active);
         }
 
         protected override void UpdateTextLayoutAndValues()

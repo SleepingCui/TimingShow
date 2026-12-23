@@ -37,6 +37,8 @@ namespace TimingShow.HUD
         protected virtual int PerfDataCount => GetDataCount();
         protected virtual string PerfExtraInfo => null;
         protected virtual Color PerfTextColor => new Color32(0, 255, 0, 255);   
+        protected virtual int PerfVertexCount => _perfVertexCount;
+        protected virtual float PerfMeshMs => _perfMeshMs;
 
         protected abstract void UpdateData();
         protected abstract int GetDataCount();
@@ -595,12 +597,13 @@ namespace TimingShow.HUD
         }
 
         protected virtual float PerfTextOffsetY(float scale, int fontSize) => -3f * scale;
+        protected virtual float PerfTextOffsetX(float scale) => 2f * scale;
 
         protected virtual string BuildPerfText()
         {
             string text = string.Format(
                 "Pts {0}/{1} | Vtx {2} | Upd {3:F2}ms | Mesh {4:F2}ms | Text {5:F2}ms | Rb {6:F0}/s | {7:F0} FPS",
-                PerfDataCount, GetDataCount(), _perfVertexCount, _perfUpdateMs, _perfMeshMs, _perfTextMs, _perfRedrawsPerSec, _perfFps);
+                PerfDataCount, GetDataCount(), PerfVertexCount, _perfUpdateMs, PerfMeshMs, _perfTextMs, _perfRedrawsPerSec, _perfFps);
 
             string extra = PerfExtraInfo;
             if (!string.IsNullOrEmpty(extra)) text += " | " + extra;
@@ -650,7 +653,7 @@ namespace TimingShow.HUD
 
             RectTransform rt = _perfText.rectTransform;
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(2f * scale, PerfTextOffsetY(scale, fontSize));
+            rt.anchoredPosition = new Vector2(PerfTextOffsetX(scale), PerfTextOffsetY(scale, fontSize));
             rt.sizeDelta = new Vector2(560f * (fontSize / 12f), lineHeight);
 
             if (!_perfText.gameObject.activeSelf) _perfText.gameObject.SetActive(true);
@@ -789,8 +792,8 @@ namespace TimingShow.HUD
             {
                 PerfStatsRecorder.DrawerStats ds = PerfStatsRecorder.GetDrawer(PerfName);
                 ds.LastMeshFrameId = PerfStatsRecorder.CurrentFrameId;
-                ds.LastMeshMs = _perfMeshMs;
-                ds.LastVertices = _perfVertexCount;
+                ds.LastMeshMs = PerfMeshMs;
+                ds.LastVertices = PerfVertexCount;
                 ds.LastRenderPoints = GetDataCount();
             }
         }

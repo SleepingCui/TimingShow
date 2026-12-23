@@ -37,6 +37,7 @@ namespace TimingShow.Options
         internal static Color WarningFill;
 
         internal static readonly Color Warning = new Color(0.9686f, 0.5647f, 0.0353f, 1f);
+        internal static readonly Color WarningTextColor = new Color(1f, 0.7804f, 0.3412f, 1f);
         internal static readonly Color WarningBorder = new Color(0.8627f, 0.4078f, 0.0118f, 1f);
         internal static readonly Color Error = new Color(0.851f, 0.1255f, 0.1255f, 1f);
         internal static readonly Color ErrorBorder = new Color(0.7059f, 0.0941f, 0.0941f, 1f);
@@ -54,6 +55,7 @@ namespace TimingShow.Options
         internal static GUIStyle CenterMutedStyle;
         internal static GUIStyle FieldStyle;
         internal static GUIStyle WarningStyle;
+        internal static GUIStyle WarningTextStyle;
         internal static GUIStyle WarningBoxStyle;
         internal static GUIStyle WarningDismissibleBoxStyle;
         internal static Texture2D CloseIcon;
@@ -191,6 +193,9 @@ namespace TimingShow.Options
             WarningStyle = TextStyle(_fontSize, Text, TextAnchor.MiddleLeft);
             WarningStyle.wordWrap = true;
             WarningStyle.clipping = TextClipping.Clip;
+            WarningTextStyle = TextStyle(_fontSize, WarningTextColor, TextAnchor.MiddleLeft);
+            WarningTextStyle.wordWrap = true;
+            WarningTextStyle.clipping = TextClipping.Clip;
 
             WarningIcon = EnsureWarningIcon();
             StatusInfoIcon = BuildStatusIcon(StatusIconResolution, false);

@@ -22,6 +22,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public bool ShowJudgeBands = true;
             public bool ShowXpBand = true;
             public bool ShowHitDetails;
+            public bool ShowPerfInfo;
             public bool BandUseLogDifficulty = true;
             public float BandThresholdBpm = 310f;
             public bool UseCustomFont;
@@ -58,6 +59,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 d.ShowJudgeBands = s.LogGraph_ShowJudgeBands;
                 d.ShowXpBand = s.LogGraph_ShowXpBand;
                 d.ShowHitDetails = s.LogGraph_ShowHitDetails;
+                d.ShowPerfInfo = s.LogGraph_ShowPerfInfo;
                 d.BandUseLogDifficulty = s.LogGraph_BandUseLogDifficulty;
                 d.BandThresholdBpm = s.LogGraph_BandThresholdBpm;
                 d.UseCustomFont = s.LogGraph_UseCustomFont;
@@ -95,6 +97,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 s.LogGraph_ShowJudgeBands = ShowJudgeBands;
                 s.LogGraph_ShowXpBand = ShowXpBand;
                 s.LogGraph_ShowHitDetails = ShowHitDetails;
+                s.LogGraph_ShowPerfInfo = ShowPerfInfo;
                 s.LogGraph_BandUseLogDifficulty = BandUseLogDifficulty;
                 s.LogGraph_BandThresholdBpm = BandThresholdBpm;
                 s.LogGraph_UseCustomFont = UseCustomFont;
@@ -195,6 +198,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             settings.LogGraph_ShowJudgeBands = defaults.LogGraph_ShowJudgeBands;
             settings.LogGraph_ShowXpBand = defaults.LogGraph_ShowXpBand;
             settings.LogGraph_ShowHitDetails = defaults.LogGraph_ShowHitDetails;
+            settings.LogGraph_ShowPerfInfo = defaults.LogGraph_ShowPerfInfo;
             settings.LogGraph_BandUseLogDifficulty = defaults.LogGraph_BandUseLogDifficulty;
             settings.LogGraph_BandThresholdBpm = defaults.LogGraph_BandThresholdBpm;
             settings.LogGraph_UseCustomFont = defaults.LogGraph_UseCustomFont;

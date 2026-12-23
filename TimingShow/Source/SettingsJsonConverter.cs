@@ -285,6 +285,7 @@ namespace TimingShow
             Map("Graphs.Log.ShowJudgeBands", nameof(Settings.LogGraph_ShowJudgeBands));
             Map("Graphs.Log.ShowXPerfectBand", nameof(Settings.LogGraph_ShowXpBand));
             Map("Graphs.Log.ShowHitDetails", nameof(Settings.LogGraph_ShowHitDetails));
+            Map("Graphs.Log.ShowPerfInfo", nameof(Settings.LogGraph_ShowPerfInfo));
             Map("Graphs.Log.BandUseLogDifficulty", nameof(Settings.LogGraph_BandUseLogDifficulty));
             Map("Graphs.Log.BandThresholdBpm", nameof(Settings.LogGraph_BandThresholdBpm));
             Map("Graphs.Log.IgnoreOutliers", nameof(Settings.LogGraph_IgnoreOutliers));

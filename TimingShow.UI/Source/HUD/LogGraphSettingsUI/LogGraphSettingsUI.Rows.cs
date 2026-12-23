@@ -47,6 +47,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public Action OnPress;
             public Func<bool> IsEnabled;
             public bool WrapText;
+            public bool RebuildOnToggle;
+            public Color? LabelColor;
             public LogRangeField Field;
         }
 
@@ -178,8 +180,11 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             rows.Add(Section("LogGraph_SectionDrawing"));
             rows.Add(Slider("Label_PointSize", 1f, 12f, false, "F1",
                 () => _draft.PointSize, v => _draft.PointSize = v));
-            rows.Add(Toggle("Toggle_ShowAllPoints",
-                () => _draft.ShowAllPoints, v => _draft.ShowAllPoints = v));
+            Row showAllPointsRow = Toggle("Toggle_ShowAllPoints",
+                () => _draft.ShowAllPoints, v => _draft.ShowAllPoints = v);
+            showAllPointsRow.RebuildOnToggle = true;
+            rows.Add(showAllPointsRow);
+            if (_draft.ShowAllPoints) rows.Add(WarningText("Warning_ShowAllPoints"));
             Row maxRenderPointsRow = Slider("Label_MaxRenderPoints", Settings.MinScatterRenderPoints, Settings.MaxScatterRenderPoints, true, "F0",
                 () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v));
             maxRenderPointsRow.IsEnabled = () => !_draft.ShowAllPoints;
@@ -216,6 +221,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             rows.Add(Section("LogGraph_SectionDetails"));
             rows.Add(Toggle("Toggle_ShowHitDetails",
                 () => _draft.ShowHitDetails, v => _draft.ShowHitDetails = v));
+            rows.Add(Toggle("Toggle_ShowPerfInfo",
+                () => _draft.ShowPerfInfo, v => _draft.ShowPerfInfo = v));
 
             rows.Add(Section("LogGraph_SectionColors"));
             for (int i = 0; i < ColorSlotCount; i++) rows.Add(ColorChip(i));
@@ -294,6 +301,18 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 LabelKey = key,
                 Height = BaseHintHeight * UiScale,
                 WrapText = true
+            };
+        }
+
+        private Row WarningText(string key)
+        {
+            return new Row
+            {
+                Kind = RowKind.Text,
+                LabelKey = key,
+                Height = BaseWarningHeight * UiScale,
+                WrapText = true,
+                LabelColor = WarningColor
             };
         }
 
@@ -391,7 +410,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 row.Label = CreateText("RowText" + _rows.Count,
                     row.LabelText ?? (row.LabelKey != null ? i18n.T(row.LabelKey) : ""),
                     row.WrapText ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft,
-                    Mathf.Max(8f, fontSize * 0.85f), TextColor);
+                    Mathf.Max(8f, fontSize * 0.85f), row.LabelColor ?? TextColor);
                 if (row.WrapText)
                 {
                     row.Label.textWrappingMode = TextWrappingModes.Normal;

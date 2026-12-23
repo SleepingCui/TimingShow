@@ -26,6 +26,7 @@ namespace TimingShow.HUD
         private const int MaxAntiAliasPointCount = 1200;
         private const int MaxAvgLineAntialiasPoints = 2400;
         private const int MaxAvgLineJoints = 512;
+        private const int MaxLayeredAvgLinePoints = 8000;
         private const int JointSegments = 12;
         private const float CircleFeatherPx = 0.6f;
         protected const int MaxSafePointCount = MaxRenderPoints;
@@ -95,8 +96,6 @@ namespace TimingShow.HUD
             int count = _renderPoints.Count;
 
             Settings settings = ModContext.Settings;
-            bool judgeColor = ScatterUseJudgeColor;
-            Color uniformColor = ScatterPointColor;
             float scale = Mathf.Max(0.01f, Scale);
             float radius = Mathf.Max(0.5f, (ScatterPointSize) * scale * 0.5f);
             float rangeY = Mathf.Max(0.01f, _maxY - _minY);
@@ -107,20 +106,23 @@ namespace TimingShow.HUD
             DrawAverageLine(vh, w, h, settings, scale, rangeY);
             PerfPhases.Record(PerfPhase.DrawAverageLine, PerfPhases.Since(mark));
 
-            bool colorByPlayer = ColorPointsByPlayer;
+            if (_usesLayeredPoints && count > MaxRenderPoints)
+            {
+                if (PerfStatsRecorder.IsRecording)
+                {
+                    PerfStatsRecorder.DrawerStats ds = PerfStatsRecorder.GetDrawer(PerfName);
+                    int layeredSegments = LayeredCircleSegmentsFor(count);
+                    ds.LastSegments = layeredSegments;
+                    ds.SegmentSum += layeredSegments;
+                    ds.SegmentSamples++;
+                }
+                return;
+            }
+
             bool antiAliasPoints = count <= MaxAntiAliasPointCount;
             int remainingVertexBudget = MaxMeshVertexCount - vh.currentVertCount - FixedVertexBudget;
             int circleSegments = CircleSegmentsFor(count, radius, antiAliasPoints, remainingVertexBudget);
-            int highlightedSourceIndex = -1;
-            if (_highlightedSourceIndex >= 0)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    if (_renderPoints[i].SourceIndex != _highlightedSourceIndex) continue;
-                    highlightedSourceIndex = _highlightedSourceIndex;
-                    break;
-                }
-            }
+            int highlightedSourceIndex = FindHighlightedSourceIndex();
 
             if (PerfStatsRecorder.IsRecording)
             {
@@ -129,14 +131,49 @@ namespace TimingShow.HUD
                 ds.SegmentSum += circleSegments;
                 ds.SegmentSamples++;
             }
-            
+
+            mark = PerfPhases.Mark();
+            DrawPointRange(vh, 0, count, w, h, circleSegments, antiAliasPoints, highlightedSourceIndex);
+            PerfPhases.Record(PerfPhase.DrawPoints, PerfPhases.Since(mark));
+
+            DrawPlayerLegendSwatches(vh, w, h);
+
+            mark = PerfPhases.Mark();
+            if (ShowOutOfRangeIndicators) DrawOutOfRangeMarkers(vh, w, h);
+            PerfPhases.Record(PerfPhase.DrawOutOfRange, PerfPhases.Since(mark));
+
+            mark = PerfPhases.Mark();
+            DrawDetailPanel(vh, scale);
+            PerfPhases.Record(PerfPhase.DrawDetail, PerfPhases.Since(mark));
+        }
+
+        private int FindHighlightedSourceIndex()
+        {
+            if (_highlightedSourceIndex < 0) return -1;
+            for (int i = 0; i < _renderPoints.Count; i++)
+            {
+                if (_renderPoints[i].SourceIndex != _highlightedSourceIndex) continue;
+                return _highlightedSourceIndex;
+            }
+            return -1;
+        }
+
+        private void DrawPointRange(VertexHelper vh, int startIndex, int endIndex, float w, float h, int circleSegments, bool antiAliasPoints, int highlightedSourceIndex)
+        {
+            if (startIndex < 0) startIndex = 0;
+            int count = Mathf.Min(endIndex, _renderPoints.Count);
+            bool judgeColor = ScatterUseJudgeColor;
+            Color uniformColor = ScatterPointColor;
+            float scale = Mathf.Max(0.01f, Scale);
+            float radius = Mathf.Max(0.5f, (ScatterPointSize) * scale * 0.5f);
+            bool colorByPlayer = ColorPointsByPlayer;
+
             HitMan runJudge = HitMan.Unknown;
             bool runXp = false;
             bool runValid = false;
             Color runColor = uniformColor;
 
-            mark = PerfPhases.Mark();
-            for (int i = 0; i < count; i++)
+            for (int i = startIndex; i < count; i++)
             {
                 RenderPoint point = _renderPoints[i];
                 if (!IsJudgeVisible(point.Judge, point.IsXPerfect)) continue;
@@ -179,17 +216,6 @@ namespace TimingShow.HUD
                 }
                 DrawCircle(vh, center, radius, circleSegments, color, antiAliasPoints);
             }
-            PerfPhases.Record(PerfPhase.DrawPoints, PerfPhases.Since(mark));
-
-            DrawPlayerLegendSwatches(vh, w, h);
-
-            mark = PerfPhases.Mark();
-            if (ShowOutOfRangeIndicators) DrawOutOfRangeMarkers(vh, w, h);
-            PerfPhases.Record(PerfPhase.DrawOutOfRange, PerfPhases.Since(mark));
-
-            mark = PerfPhases.Mark();
-            DrawDetailPanel(vh, scale);
-            PerfPhases.Record(PerfPhase.DrawDetail, PerfPhases.Since(mark));
         }
 
         protected void DrawBand(VertexHelper vh, float w, float h, float rangeY, float minY, float fromMs, float toMs, Color color)
@@ -569,8 +595,11 @@ namespace TimingShow.HUD
             Vector2 prev = Vector2.zero;
             Vector2 first = Vector2.zero;
             Vector2 lastDir = Vector2.zero;
+            int step = 1;
+            if (_usesLayeredPoints && count > MaxRenderPoints)
+                step = Mathf.Max(1, Mathf.CeilToInt(count / (float)MaxLayeredAvgLinePoints));
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count; i += step)
             {
                 RenderPoint point = _renderPoints[i];
                 while (cursor < _avgValues.Count - 1 && _visibleIndices[cursor] < point.SourceIndex) cursor++;

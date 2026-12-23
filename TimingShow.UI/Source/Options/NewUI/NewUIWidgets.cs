@@ -556,6 +556,15 @@ namespace TimingShow.Options
             GUI.color = previous;
         }
 
+        internal static void WarningText(string text)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(8f);
+            GUILayout.Label(text, NewUISkin.WarningTextStyle, GUILayout.ExpandWidth(true));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(RowGap);
+        }
+
         internal static Color ColorRow(string labelKey, Color color, Color defaultColor)
         {
             int index = _colorIndex++;
