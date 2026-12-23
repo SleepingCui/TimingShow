@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using TimingShow.HUD.LogGraphWindow;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +12,13 @@ namespace TimingShow.HUD
         private const int YTickCount = 5;
         private const int XTickCount = 5;
         private const int GridDivisions = 4;
+        private const int DefaultWindowSize = 50;
+        private const int MinimumWindowSize = 5;
+        private const int MaximumWindowSize = 500;
+        private const float WindowSliderStep = 5f;
+        private const float WindowControlHeight = 20f;
+        private const float WindowControlGap = 4f;
+        private const float WindowRowGap = 3f;
 
         private static readonly Color BandColor = new Color(0.31f, 0.76f, 0.97f, 0.14f);
         private static readonly Color BandEdgeColor = new Color(0.31f, 0.76f, 0.97f, 0.45f);
@@ -18,7 +26,7 @@ namespace TimingShow.HUD
 
         private RollingData _data;
         private bool _isAngle;
-        private int _windowSize = 50;
+        private int _windowSize = DefaultWindowSize;
         private int _hoverIndex = -1;
         private bool _tipLayoutDirty = true;
         private Vector2 _tipMin;
@@ -34,8 +42,12 @@ namespace TimingShow.HUD
         private TextMeshProUGUI _emptyLabel;
         private TextMeshProUGUI _tipLabel;
         private TextMeshProUGUI _windowLabel;
-        private TextMeshProUGUI _windowValueLabel;
         private LogSlider _windowSlider;
+        private LogRangeField _windowValueField;
+        private LogPillButton _windowResetButton;
+        private RectTransform _windowControlHost;
+        private Rect _windowControlArea;
+        private bool _windowControlsRequested;
         private readonly List<int> _renderIndices = new List<int>();
 
         public System.Action<int> WindowSizeChanged;
@@ -62,18 +74,67 @@ namespace TimingShow.HUD
             if (_tipLabel != null) _tipLabel.gameObject.SetActive(false);
 
             _windowLabel = CreateText("WindowLabel", TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f));
-            _windowValueLabel = CreateText("WindowValue", TextAlignmentOptions.MidlineRight, new Vector2(1f, 0.5f));
+            Transform controlHost = _windowControlHost != null ? _windowControlHost : transform;
+            if (_windowControlHost != null) _windowLabel.rectTransform.SetParent(_windowControlHost, false);
 
             GameObject sliderGo = new GameObject("WindowSlider", typeof(RectTransform));
-            sliderGo.transform.SetParent(transform, false);
+            sliderGo.transform.SetParent(controlHost, false);
             _windowSlider = sliderGo.AddComponent<LogSlider>();
-            _windowSlider.Initialize(5f, 500f, 5f, _windowSize, OnSliderChanged);
+            _windowSlider.Initialize(MinimumWindowSize, MaximumWindowSize, WindowSliderStep, _windowSize, OnSliderChanged);
+
+            GameObject valueGo = new GameObject("WindowValue", typeof(RectTransform));
+            valueGo.transform.SetParent(controlHost, false);
+            _windowValueField = valueGo.AddComponent<LogRangeField>();
+            _windowValueField.Initialize(Font, WindowControlFontSize(), "", null, OnWindowValueCommitted);
+            _windowValueField.SetDoubleClickOnly();
+
+            GameObject resetGo = new GameObject("WindowReset", typeof(RectTransform));
+            resetGo.transform.SetParent(controlHost, false);
+            _windowResetButton = resetGo.AddComponent<LogPillButton>();
+            _windowResetButton.Initialize(Font, ResetWindowSize);
+            _windowResetButton.SetLabel("R");
+            _windowResetButton.SetFontSize(WindowControlFontSize());
+            LogGraphFont.EnsureGlyphs(Font != null ? Font : TMP_Settings.defaultFontAsset, "R");
+        }
+
+        internal void SetWindowControlHost(RectTransform host)
+        {
+            if (host == null || _windowControlHost == host) return;
+
+            _windowControlHost = host;
+            if (_windowLabel != null) _windowLabel.rectTransform.SetParent(host, false);
+            if (_windowSlider != null) _windowSlider.transform.SetParent(host, false);
+            if (_windowValueField != null) _windowValueField.transform.SetParent(host, false);
+            if (_windowResetButton != null) _windowResetButton.transform.SetParent(host, false);
+        }
+
+        internal void LayoutWindowControls(Rect area, bool visible)
+        {
+            _windowControlArea = area;
+            _windowControlsRequested = visible;
+            PlaceWindowControls(_data != null && _data.HasData && HasPlot);
         }
 
         internal override void ReloadAppearance()
         {
             base.ReloadAppearance();
             if (_windowSlider != null) _windowSlider.SetVerticesDirty();
+            if (_windowValueField != null) _windowValueField.SetFont(Font);
+            if (_windowResetButton != null)
+            {
+                _windowResetButton.SetFont(Font);
+                _windowResetButton.SetFontSize(WindowControlFontSize());
+                _windowResetButton.RefreshLabel();
+            }
+            PlaceWindowControls(_data != null && _data.HasData && HasPlot);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            _windowControlsRequested = false;
+            CancelWindowValueEdit();
+            PlaceWindowControls(false);
         }
 
         internal void SetData(RollingData data, bool isAngle)
@@ -100,7 +161,7 @@ namespace TimingShow.HUD
 
         internal void SetWindowSize(int size, bool notify)
         {
-            if (size < 1) size = 1;
+            size = Mathf.Clamp(size, MinimumWindowSize, MaximumWindowSize);
             if (_windowSize == size) return;
 
             _windowSize = size;
@@ -115,10 +176,65 @@ namespace TimingShow.HUD
             SetWindowSize(Mathf.RoundToInt(value), true);
         }
 
+        private float WindowControlFontSize()
+        {
+            return Mathf.Max(8f, Mathf.Round(FontSize * 0.9f));
+        }
+
+        private void OnWindowValueCommitted(LogRangeField field)
+        {
+            ApplyWindowValue(field != null ? field.Value : null);
+        }
+
+        internal static bool TryParseWindowSize(string text, out int size)
+        {
+            return int.TryParse((text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out size)
+                && size >= MinimumWindowSize && size <= MaximumWindowSize;
+        }
+
+        private void ApplyWindowValue(string text)
+        {
+            int size;
+            if (TryParseWindowSize(text, out size)) SetWindowSize(size, true);
+            UpdateWindowLabels();
+            SetVerticesDirty();
+        }
+
+        private void ResetWindowSize()
+        {
+            CancelWindowValueEdit();
+            SetWindowSize(DefaultWindowSize, true);
+            UpdateWindowLabels();
+        }
+
+        private void CancelWindowValueEdit()
+        {
+            if (_windowValueField != null && _windowValueField.IsEditing) _windowValueField.EndEdit();
+            UpdateWindowLabels();
+        }
+
+        private void TickWindowValueEdit()
+        {
+            LogRangeField field = _windowValueField;
+            if (field == null || !field.IsEditing) return;
+
+            if (Input.GetMouseButtonDown(0)
+                && !RectTransformUtility.RectangleContainsScreenPoint(field.rectTransform, Input.mousePosition, null))
+            {
+                field.EndEdit();
+                ApplyWindowValue(field.Value);
+                return;
+            }
+
+            field.Tick();
+            if (!field.IsEditing) UpdateWindowLabels();
+        }
+
         private void UpdateWindowLabels()
         {
             SetText(_windowLabel, i18n.T("LogGraph_RollingWindow"));
-            SetText(_windowValueLabel, _windowSize.ToString(CultureInfo.InvariantCulture));
+            if (_windowValueField != null && !_windowValueField.IsEditing)
+                _windowValueField.SetValueSilent(_windowSize.ToString(CultureInfo.InvariantCulture));
         }
 
         protected override void ComputeLayout(float width, float height)
@@ -126,7 +242,6 @@ namespace TimingShow.HUD
             float pad = 6f * UiScale;
             float gap = 6f * UiScale;
             float margin = 3f * UiScale;
-            float topTools = 22f * UiScale;
 
             ComputeYRange();
 
@@ -135,6 +250,7 @@ namespace TimingShow.HUD
                 labelWidth = Mathf.Max(labelWidth, EstimateTextWidth(YLabelContent(i), FontSize * 0.95f));
 
             float left = labelWidth + gap + margin;
+            float topTools = 22f * UiScale;
             float bottom = FontSize * 1.30f + FontSize * 1.30f + margin * 2f;
             float topPad = FontSize * 1.85f + topTools;
             float right = gap + margin;
@@ -196,7 +312,7 @@ namespace TimingShow.HUD
             for (int i = 0; i < XTickCount; i++) SetActive(_xLabels[i], hasData);
             SetActive(_tipLabel, hasData && _hoverIndex >= 0);
 
-            PlaceWindowControls(width, height, hasData);
+            PlaceWindowControls(hasData);
 
             if (!hasData)
             {
@@ -252,48 +368,93 @@ namespace TimingShow.HUD
             UpdateLegend();
         }
 
-        private void PlaceWindowControls(float width, float height, bool visible)
+        private void PlaceWindowControls(bool hasData)
         {
+            float controlFont = WindowControlFontSize();
+            float gap = WindowControlGap * UiScale;
+            float rowGap = WindowRowGap * UiScale;
+            float rowHeight = WindowControlHeight * UiScale;
+            string windowText = i18n.T("LogGraph_RollingWindow");
+            float labelWidth = Mathf.Max(24f * UiScale, EstimateWindowLabelWidth(windowText, controlFont) + 4f * UiScale);
+            float valueWidth = Mathf.Max(34f * UiScale, EstimateTextWidth("500", controlFont) + 24f);
+            float resetWidth = Mathf.Max(22f * UiScale, EstimateTextWidth("R", controlFont) + 26f);
+            float width = _windowControlArea.width;
+            float height = _windowControlArea.height;
+            bool visible = _windowControlsRequested && hasData && width > 1f && height > 1f;
+            bool twoRows = visible && labelWidth + gap + valueWidth + gap + resetWidth <= width;
+            int rowCount = twoRows ? 2 : 3;
+            if (visible && rowCount * rowHeight + (rowCount - 1) * rowGap > height) visible = false;
+
+            if (!visible && _windowValueField != null && _windowValueField.IsEditing)
+                _windowValueField.EndEdit();
             UpdateWindowLabels();
-            float top = height - 6f * UiScale;
-            float labelWidth = 44f * UiScale;
-            float valueWidth = 42f * UiScale;
-            float rowHeight = 18f * UiScale;
-            float padding = 6f * UiScale;
 
             if (_windowLabel != null)
             {
                 SetActive(_windowLabel, visible);
-                _windowLabel.fontSize = FontSize * 0.9f;
+                _windowLabel.fontSize = controlFont;
                 _windowLabel.color = AxisTextColor;
-                Place(_windowLabel, new Vector2(padding, top),
-                    new Vector2(labelWidth, rowHeight), new Vector2(0f, 1f));
             }
 
-            if (_windowValueLabel != null)
+            if (_windowSlider != null) _windowSlider.gameObject.SetActive(visible);
+            if (_windowValueField != null) _windowValueField.gameObject.SetActive(visible);
+            if (_windowResetButton != null) _windowResetButton.gameObject.SetActive(visible);
+            if (!visible) return;
+
+            if (_windowValueField != null)
             {
-                SetActive(_windowValueLabel, visible);
-                _windowValueLabel.fontSize = FontSize * 0.9f;
-                _windowValueLabel.color = AxisTextColor;
-                Place(_windowValueLabel, new Vector2(width - padding, top),
-                    new Vector2(valueWidth, rowHeight), new Vector2(1f, 1f));
+                _windowValueField.SetFont(Font);
+                _windowValueField.SetFontSize(controlFont);
             }
 
-            if (_windowSlider != null)
+            if (_windowResetButton != null)
             {
-                _windowSlider.gameObject.SetActive(visible);
-                if (!visible) return;
-
-                float sliderX = padding + labelWidth + 4f * UiScale;
-                float sliderWidth = Mathf.Max(60f * UiScale,
-                    width - sliderX - valueWidth - padding * 2f);
-                RectTransform rect = _windowSlider.rectTransform;
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.zero;
-                rect.pivot = new Vector2(0f, 1f);
-                rect.anchoredPosition = new Vector2(sliderX, top);
-                rect.sizeDelta = new Vector2(sliderWidth, rowHeight);
+                _windowResetButton.SetFont(Font);
+                _windowResetButton.SetFontSize(controlFont);
             }
+
+            float areaLeft = _windowControlArea.xMin;
+            float areaRight = _windowControlArea.xMax;
+            float areaBottom = _windowControlArea.yMin;
+            float topY = areaBottom + (rowCount - 1) * (rowHeight + rowGap);
+            float sliderY = twoRows ? areaBottom : areaBottom + rowHeight + rowGap;
+            float valueY = twoRows ? topY : areaBottom;
+            float resetX = areaRight - resetWidth;
+            float valueX = areaLeft;
+            if (twoRows)
+            {
+                valueX = resetX - gap - valueWidth;
+            }
+            else
+            {
+                valueWidth = Mathf.Min(valueWidth, Mathf.Max(1f, resetX - gap - areaLeft));
+            }
+
+            if (_windowLabel != null)
+            {
+                Place(_windowLabel, new Vector2(areaLeft, topY), new Vector2(labelWidth, rowHeight), Vector2.zero);
+            }
+
+            if (_windowSlider != null) SetWindowControlRect(_windowSlider.rectTransform, areaLeft, sliderY, width, rowHeight);
+            if (_windowValueField != null) SetWindowControlRect(_windowValueField.rectTransform, valueX, valueY, valueWidth, rowHeight);
+            if (_windowResetButton != null) SetWindowControlRect(_windowResetButton.rectTransform, resetX, valueY, resetWidth, rowHeight);
+        }
+
+        private static void SetWindowControlRect(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private static float EstimateWindowLabelWidth(string text, float fontSize)
+        {
+            if (string.IsNullOrEmpty(text)) return 0f;
+            float width = 0f;
+            for (int i = 0; i < text.Length; i++) width += text[i] >= '\u2E80' ? fontSize : fontSize * 0.62f;
+            return width;
         }
 
         private void UpdateLegend()
@@ -326,6 +487,8 @@ namespace TimingShow.HUD
 
         protected override void UpdateInteraction()
         {
+            TickWindowValueEdit();
+
             int index = -1;
             if (Initialized && HasPlot && _data != null && _data.HasData && rectTransform != null)
             {

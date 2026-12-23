@@ -723,6 +723,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (window._distributionDrawer != null) window._distributionDrawer.Initialize(graphFont);
             if (window._xaccDrawer != null) window._xaccDrawer.Initialize(graphFont);
             if (window._deltaDrawer != null) window._deltaDrawer.Initialize(graphFont);
+            if (window._rollingDrawer != null) window._rollingDrawer.SetWindowControlHost(windowRect);
             if (window._rollingDrawer != null) window._rollingDrawer.Initialize(graphFont);
             if (window._returnDrawer != null) window._returnDrawer.Initialize(graphFont);
             if (window._comboDrawer != null) window._comboDrawer.Initialize(graphFont);

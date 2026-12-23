@@ -187,6 +187,48 @@ namespace TimingShow.HUD.LogGraphWindow
 
             SyncJudgeLegendVisible();
             SyncScatterSearchVisible();
+            ApplyRollingControlsLayout(size, settingsOpen);
+        }
+
+        private void ApplyRollingControlsLayout(Vector2 size, bool settingsOpen)
+        {
+            if (_rollingDrawer == null) return;
+            if (_view != GraphView.Rolling || settingsOpen)
+            {
+                _rollingDrawer.LayoutWindowControls(new Rect(), false);
+                return;
+            }
+
+            float scale = UiScale;
+            if (StatsVisible)
+            {
+                Rect sidebar = SidebarRect(size.x, size.y, true);
+                float headerHeight, rowsTop, rowHeight, labelHeight, valueHeight;
+                StatsRowMetrics(sidebar.height, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
+                    out valueHeight);
+                Rect[] actions = StatsActionRects(sidebar, scale, StatsActionCount(false));
+                if (actions == null || actions.Length == 0)
+                {
+                    _rollingDrawer.LayoutWindowControls(new Rect(), false);
+                    return;
+                }
+
+                float rowsBottom = sidebar.yMax - rowsTop - StatsRowCount * rowHeight;
+                float top = rowsBottom - StatsActionTopGap;
+                float bottom = actions[0].yMax + StatsActionTopGap;
+                float inset = StatsActionInset;
+                Rect area = new Rect(sidebar.x + inset, bottom, Mathf.Max(0f, sidebar.width - inset * 2f),
+                    Mathf.Max(0f, top - bottom));
+                _rollingDrawer.LayoutWindowControls(area, true);
+                return;
+            }
+
+            Rect container = _resolvedContainerRect;
+            float margin = 6f * scale;
+            float width = Mathf.Min(280f * scale, Mathf.Max(0f, container.width - margin * 2f));
+            float height = Mathf.Min(96f * scale, Mathf.Max(0f, container.height - margin * 2f));
+            Rect fallback = new Rect(container.xMax - margin - width, container.yMin + margin, width, height);
+            _rollingDrawer.LayoutWindowControls(fallback, true);
         }
         
         private void ApplyHeaderLayout(Vector2 size)

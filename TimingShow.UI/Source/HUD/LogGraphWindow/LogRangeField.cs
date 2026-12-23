@@ -50,6 +50,7 @@ namespace TimingShow.HUD.LogGraphWindow
         private string _metricsText;
         private int _maxLength = MaxLength;
         private bool _textMode;
+        private bool _doubleClickOnly;
         private bool _editing;
         private static int _editingCount;
         private bool _hover;
@@ -96,6 +97,12 @@ namespace TimingShow.HUD.LogGraphWindow
             System.Action<LogRangeField> onCommit)
         {
             InitializeCore(font, fontSize, hint, MaxTextLength, true, onChanged, onCommit);
+        }
+
+        internal void SetDoubleClickOnly()
+        {
+            _doubleClickOnly = true;
+            SetVerticesDirty();
         }
 
         private void InitializeCore(TMP_FontAsset font, float fontSize, string hint, int maxLength, bool textMode,
@@ -238,6 +245,7 @@ namespace TimingShow.HUD.LogGraphWindow
         public void OnPointerDown(PointerEventData eventData)
         {
             if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
+            if (!_editing && _doubleClickOnly && (eventData == null || eventData.clickCount < 2)) return;
 
             bool extend = _editing && IsShiftHeld();
             if (!_editing) BeginEdit();
@@ -766,6 +774,7 @@ namespace TimingShow.HUD.LogGraphWindow
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            if (_doubleClickOnly && !_editing) return;
 
             Rect rect = rectTransform != null ? rectTransform.rect : new Rect(0f, 0f, 0f, 0f);
             if (rect.width <= 0f || rect.height <= 0f) return;
