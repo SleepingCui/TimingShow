@@ -12,10 +12,17 @@ namespace TimingShow.UMM
         private static UnityModManager.ModEntry _modEntry;
         private static string _settingsPath;
         private static string _details;
+        private static string _uiDetails;
         internal static bool CoreLoaded;
+        internal static bool UiRepairActive;
 
         public static void Install(UnityModManager.ModEntry modEntry)
         {
+            if (_modEntry == modEntry)
+            {
+                modEntry.OnUpdate = (entry, delta) => Tick();
+                return;
+            }
             if (_modEntry != null) return;
             _modEntry = modEntry;
             _settingsPath = Path.Combine(modEntry.Path, "Settings.json");
@@ -27,6 +34,12 @@ namespace TimingShow.UMM
         {
             if (_details != null || IsGuardDisabled()) return;
             _details = "TimingShow reported an error at runtime:\n" + e;
+        }
+
+        public static void ReportUiException(Exception e)
+        {
+            if (_details != null || _uiDetails != null || UiRepairActive || IsGuardDisabled()) return;
+            _uiDetails = "TimingShow UI reported an error at runtime:\n" + e;
         }
 
         private static bool IsGuardDisabled()
@@ -45,19 +58,33 @@ namespace TimingShow.UMM
             _details = "TimingShow reported an error at runtime:\n" + condition + "\n" + stackTrace;
         }
 
-        private static void Tick()
+        internal static void Tick()
         {
-            if (_details == null) return;
-            UnityModManager.ModEntry modEntry = _modEntry;
-            string details = _details;
-            _details = null;
-            _modEntry = null;
-            if (modEntry == null) return;
+            if (_details != null)
+            {
+                UnityModManager.ModEntry modEntry = _modEntry;
+                string details = _details;
+                _details = null;
+                _uiDetails = null;
+                _modEntry = null;
+                UiRepairActive = false;
+                if (modEntry == null) return;
 
-            Application.logMessageReceived -= OnGameLog;
-            modEntry.Logger.Error("[Repair] TimingShow stopped after a runtime error; entering the repair page.");
-            StopCore(modEntry);
-            RepairPage.StartAfterRuntimeFailure(modEntry, details);
+                Application.logMessageReceived -= OnGameLog;
+                modEntry.Logger.Error("[Repair] TimingShow stopped after a runtime error; entering the repair page.");
+                StopCore(modEntry);
+                RepairPage.StartAfterRuntimeFailure(modEntry, details);
+                return;
+            }
+
+            if (_uiDetails == null) return;
+            UnityModManager.ModEntry uiModEntry = _modEntry;
+            string uiDetails = _uiDetails;
+            _uiDetails = null;
+            if (uiModEntry == null || UiRepairActive) return;
+
+            uiModEntry.Logger.Error("[Repair] TimingShow UI stopped after a runtime error; entering the repair page.");
+            RepairPage.StartForUi(uiModEntry, uiDetails, true);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

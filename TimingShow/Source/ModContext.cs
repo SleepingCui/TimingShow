@@ -43,12 +43,26 @@ namespace TimingShow
         public static bool IsMelon;
         public static Settings Settings;
         public static Action<Exception> RuntimeErrorReporter;
+        public static Action<Exception> UiRuntimeErrorReporter;
         // Set once the exception-object hook is installed; loaders can then skip their text-based crash watcher.
         public static bool PreciseFailureDetection;
 
         public static void ReportRuntimeError(Exception e)
         {
             Action<Exception> reporter = RuntimeErrorReporter;
+            if (reporter == null) return;
+            try
+            {
+                reporter(e);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public static void ReportUiRuntimeError(Exception e)
+        {
+            Action<Exception> reporter = UiRuntimeErrorReporter;
             if (reporter == null) return;
             try
             {

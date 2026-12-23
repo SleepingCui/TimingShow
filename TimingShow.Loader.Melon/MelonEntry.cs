@@ -21,8 +21,8 @@ namespace TimingShow.Melon
         private ResolveEventHandler _coreResolver;
         private bool _crashWatcherInstalled;
         private string _crashDetails;
+        private string _uiCrashDetails;
         private RepairPage _repair;
-        private UiNoticePage _uiNotice;
 
         public override void OnInitializeMelon()
         {
@@ -48,7 +48,7 @@ namespace TimingShow.Melon
                 LoadCoreAssembly();
                 InitializeCore(_corePath);
                 InstallCrashWatcher();
-                StartUiNoticeIfMissing();
+                StartUiRepairIfNeeded();
             }
             catch (TypeLoadException e)
             {
@@ -76,10 +76,19 @@ namespace TimingShow.Melon
             _repair = new RepairPage(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, null, details, runtimeFailure);
         }
 
-        private void StartUiNoticeIfMissing()
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void StartUiRepairIfNeeded()
         {
-            if (TimingShow.ModEntry.UiAvailable) return;
-            _uiNotice = new UiNoticePage(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, Info.Name);
+            if (ModEntry.UiAvailable) return;
+            Settings settings = ModContext.Settings;
+            if (settings != null && !settings.NewSettingsUI) return;
+
+            bool missing = !File.Exists(Path.Combine(_corePath, RepairInstaller.UiFileName));
+            if (missing && settings != null && settings.SuppressUiMissingNotice) return;
+
+            string error = ModEntry.UiLastError ?? (RepairInstaller.UiFileName + " not found");
+            MelonLogger.Warning("[TimingShow] [ui] " + RepairInstaller.UiFileName + " needs repair: " + error);
+            _repair = RepairPage.CreateForUi(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, error, false);
         }
 
         private void InstallCrashWatcher()
@@ -93,6 +102,12 @@ namespace TimingShow.Melon
         {
             if (_crashDetails != null || IsGuardDisabled()) return;
             _crashDetails = "TimingShow reported an error at runtime:\n" + e;
+        }
+
+        private void ReportUiException(Exception e)
+        {
+            if (_crashDetails != null || _uiCrashDetails != null || _repair != null || IsGuardDisabled()) return;
+            _uiCrashDetails = "TimingShow UI reported an error at runtime:\n" + e;
         }
 
         private void OnGameLog(string condition, string stackTrace, LogType type)
@@ -116,16 +131,29 @@ namespace TimingShow.Melon
         {
             string details = _crashDetails;
             _crashDetails = null;
+            _uiCrashDetails = null;
             if (_crashWatcherInstalled)
             {
                 Application.logMessageReceived -= OnGameLog;
                 _crashWatcherInstalled = false;
             }
 
+            _repair?.Dispose();
+            _repair = null;
             _coreReady = false;
             _coreLoadAttempted = false;
             StopCrashedCore();
             BeginFailedRepair("TimingShow stopped after a runtime error; repair it manually from the window.", details, true);
+        }
+
+        private void EnterUiFailurePage()
+        {
+            string details = _uiCrashDetails;
+            _uiCrashDetails = null;
+            if (_repair != null) return;
+
+            MelonLogger.Error("[TimingShow] TimingShow UI stopped after a runtime error; opening the repair page.");
+            _repair = RepairPage.CreateForUi(_modPath, _corePath, MelonEnvironment.UserDataDirectory, MelonEnvironment.PluginsDirectory, details, true);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -167,6 +195,7 @@ namespace TimingShow.Melon
             ModContext.IsMelon = true;
             ModContext.LoaderPath = _modPath;
             ModContext.RuntimeErrorReporter = ReportCoreException;
+            ModContext.UiRuntimeErrorReporter = ReportUiException;
 
             string dataPath = Path.Combine(MelonEnvironment.UserDataDirectory, "TimingShow");
             Directory.CreateDirectory(dataPath);
@@ -200,8 +229,27 @@ namespace TimingShow.Melon
                 return;
             }
 
+            if (_uiCrashDetails != null)
+            {
+                EnterUiFailurePage();
+                return;
+            }
+
             if (_repair != null)
             {
+                if (_repair.IsUiMode)
+                {
+                    if (_repair.ContinueRequested || _repair.UiReloaded)
+                    {
+                        _repair.Dispose();
+                        _repair = null;
+                        return;
+                    }
+
+                    _repair.Tick();
+                    return;
+                }
+
                 if (_repair.ContinueRequested)
                 {
                     ResumeCore();
@@ -218,7 +266,6 @@ namespace TimingShow.Melon
             }
 
             if (!_coreReady) return;
-            if (_uiNotice != null) return;
             UpdateCore();
         }
 
@@ -258,7 +305,7 @@ namespace TimingShow.Melon
                 _repair.Dispose();
                 _repair = null;
                 MelonLogger.Msg("[TimingShow] Loaded after the core download.");
-                StartUiNoticeIfMissing();
+                StartUiRepairIfNeeded();
             }
             catch (Exception e)
             {
@@ -293,12 +340,6 @@ namespace TimingShow.Melon
             }
 
             if (!_coreReady) return;
-            if (_uiNotice != null)
-            {
-                _uiNotice.OnGUI();
-                if (_uiNotice.Finished) _uiNotice = null;
-                return;
-            }
 
             try
             {

@@ -89,7 +89,6 @@
     <Compile Include="MelonHotkeys.cs" />
     <Compile Include="MelonPaths.cs" />
     <Compile Include="RepairPage.cs" />
-    <Compile Include="UiNoticePage.cs" />
     <Compile Include="..\TimingShow.Loader.Shared\RepairInstaller.cs">
       <Link>RepairInstaller.cs</Link>
     </Compile>
@@ -107,9 +106,6 @@
     </Compile>
     <Compile Include="..\TimingShow.Loader.Shared\CoreFailureDetector.cs">
       <Link>CoreFailureDetector.cs</Link>
-    </Compile>
-    <Compile Include="..\TimingShow.Loader.Shared\UiNoticeText.cs">
-      <Link>UiNoticeText.cs</Link>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

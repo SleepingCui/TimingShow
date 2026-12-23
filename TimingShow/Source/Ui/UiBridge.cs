@@ -309,13 +309,15 @@ namespace TimingShow.Ui
         {
             // An error thrown by the core itself while the module called into it is a core fault, not a module fault.
             ITimingShowUiModule module = _module;
-            if (runtimeError && Diagnostics.CrashInspector.OriginOf(e) == Diagnostics.FailureOrigin.Core) ModContext.ReportRuntimeError(e);
+            bool coreFault = runtimeError && Diagnostics.CrashInspector.OriginOf(e) == Diagnostics.FailureOrigin.Core;
+            if (coreFault) ModContext.ReportRuntimeError(e);
             _lastError = operation + " failed: " + e.GetType().Name + ": " + e.Message;
             _module = null;
             _state = UiBridgeState.Failed;
             _failureCount++;
             LogError("UI module " + _lastError);
             if (module != null && operation != "disable") ShutdownModule(module, operation);
+            if (runtimeError && !coreFault) ModContext.ReportUiRuntimeError(e);
         }
 
         private static bool FailLoad(string message, UiBridgeState state)

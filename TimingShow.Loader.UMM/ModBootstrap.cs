@@ -57,6 +57,7 @@ namespace TimingShow.UMM
             CoreCrashWatcher.Install(modEntry);
             CoreCrashWatcher.CoreLoaded = true;
             ModContext.RuntimeErrorReporter = CoreCrashWatcher.ReportException;
+            ModContext.UiRuntimeErrorReporter = CoreCrashWatcher.ReportUiException;
         }
 
         private static void ApplyDisplayName(UnityModManager.ModEntry modEntry)

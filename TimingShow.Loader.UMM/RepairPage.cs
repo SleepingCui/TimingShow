@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using TimingShow.Bootstrap;
 using UnityModManagerNet;
@@ -17,21 +18,25 @@ namespace TimingShow.UMM
         private readonly RepairInstaller _installer;
         private readonly StartupIntegrityReport _integrity;
         private readonly string _baseDisplayName;
+        private readonly bool _uiMode;
         private bool _loadAttempted;
         private bool _loaded;
         private bool _restartRequired;
         private bool _loadFailed;
         private bool _runtimeFailure;
+        private bool _uiReloadTried;
+        private bool _uiLoadFailed;
         private string _failureDetails;
         private GUIStyle _detailStyle;
         private Vector2 _scroll;
 
-        private RepairPage(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure)
+        private RepairPage(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure, bool uiMode)
         {
             _modEntry = modEntry;
             _integrity = integrity;
+            _uiMode = uiMode;
             _baseDisplayName = string.IsNullOrEmpty(modEntry.Info.DisplayName) ? CoreAssemblyName : modEntry.Info.DisplayName;
-            _loadFailed = failureDetails != null;
+            _loadFailed = !uiMode && failureDetails != null;
             _runtimeFailure = runtimeFailure;
             _failureDetails = failureDetails ?? string.Empty;
             string repository = string.IsNullOrEmpty(modEntry.Info.Repository) ? RepairInstaller.DefaultRepositoryUrl : modEntry.Info.Repository;
@@ -45,34 +50,95 @@ namespace TimingShow.UMM
                 Path.Combine(modEntry.Path, "Settings.json"),
                 Path.Combine(modEntry.Path, "Update"),
                 "TimingShow.Loader.UMM.dll",
-                message => modEntry.Logger.Log("[Repair] " + message),
-                message => modEntry.Logger.Error("[Repair] " + message));
+                uiMode ? RepairInstaller.UiFileName : null,
+                message => modEntry.Logger.Log((uiMode ? "[ui] " : "[Repair] ") + message),
+                message => modEntry.Logger.Error((uiMode ? "[ui] " : "[Repair] ") + message));
         }
 
         public static bool Start(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity)
         {
-            return Create(modEntry, integrity, null, false);
+            return Create(modEntry, integrity, null, false, false);
         }
 
         public static bool StartAfterLoadFailure(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity, Exception failure)
         {
-            return Create(modEntry, integrity, failure == null ? string.Empty : failure.ToString(), false);
+            return Create(modEntry, integrity, failure == null ? string.Empty : failure.ToString(), false, false);
         }
 
         public static bool StartAfterRuntimeFailure(UnityModManager.ModEntry modEntry, string details)
         {
-            return Create(modEntry, null, details, true);
+            return Create(modEntry, null, details, true, false);
         }
 
-        private static bool Create(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void StartForUiIfNeeded(UnityModManager.ModEntry modEntry)
         {
-            RepairPage page = new RepairPage(modEntry, integrity, failureDetails, runtimeFailure);
+            if (TimingShow.ModEntry.UiAvailable) return;
+            TimingShow.Settings settings = TimingShow.ModContext.Settings;
+            if (settings != null && !settings.NewSettingsUI) return;
+
+            bool missing = !File.Exists(Path.Combine(modEntry.Path, RepairInstaller.UiFileName));
+            if (missing && settings != null && settings.SuppressUiMissingNotice) return;
+
+            string error = TimingShow.ModEntry.UiLastError ?? (RepairInstaller.UiFileName + " not found");
+            StartForUi(modEntry, error, false);
+        }
+
+        public static void StartForUi(UnityModManager.ModEntry modEntry, string details, bool runtimeFailure)
+        {
+            Create(modEntry, null, details, runtimeFailure, true);
+        }
+
+        private static bool Create(UnityModManager.ModEntry modEntry, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure, bool uiMode)
+        {
+            RepairPage page = new RepairPage(modEntry, integrity, failureDetails, runtimeFailure, uiMode);
             page.Begin();
             return true;
         }
 
         private void Begin()
         {
+            if (_uiMode)
+            {
+                CoreCrashWatcher.UiRepairActive = true;
+                _modEntry.Logger.Warning("[ui] " + RepairInstaller.UiFileName + " needs repair: " + _failureDetails);
+                _modEntry.Info.DisplayName = DisplayNameFor(_installer.State);
+                _modEntry.OnToggle = (entry, value) =>
+                {
+                    if (value)
+                    {
+                        try
+                        {
+                            TimingShow.ModEntry.Enable();
+                        }
+                        catch (Exception e)
+                        {
+                            _modEntry.Logger.Error("[ui] Failed to enable TimingShow: " + e.Message);
+                        }
+                    }
+                    else
+                    {
+                        try
+                        {
+                            TimingShow.ModEntry.Disable();
+                        }
+                        catch (Exception e)
+                        {
+                            _modEntry.Logger.Error("[ui] Failed to disable TimingShow: " + e.Message);
+                        }
+                    }
+                    return true;
+                };
+                _modEntry.OnGUI = entry => Draw();
+                _modEntry.OnSaveGUI = entry => TimingShow.ModEntry.SaveSettings();
+                _modEntry.OnUpdate = (entry, delta) =>
+                {
+                    CoreCrashWatcher.Tick();
+                    UpdateDisplayName(_installer.State);
+                };
+                return;
+            }
+
             if (_integrity != null) _modEntry.Logger.Warning("[Integrity] Repairing TimingShow: " + _integrity.Summary);
             _modEntry.Info.DisplayName = DisplayNameFor(_installer.State);
             _modEntry.OnToggle = (entry, value) => true;
@@ -84,7 +150,7 @@ namespace TimingShow.UMM
 
         private void Tick()
         {
-            if (_loaded) return;
+            if (_loaded || _uiMode) return;
 
             RepairState state = _installer.State;
             if (!_loadAttempted && (state == RepairState.ReadyToLoad || CanLoadUsableCore(state)))
@@ -97,6 +163,36 @@ namespace TimingShow.UMM
             UpdateDisplayName(state);
         }
 
+        private void TryReloadUiOnRepaint()
+        {
+            if (_loaded || _uiReloadTried || _installer.State != RepairState.ReadyToLoad) return;
+            // Load on Repaint so the new UI's first DrawSettingsPage starts on the next Layout.
+            if (Event.current.type != EventType.Repaint) return;
+
+            _uiReloadTried = true;
+            if (!TimingShow.ModEntry.ReloadUi())
+            {
+                _uiLoadFailed = true;
+                _failureDetails = TimingShow.ModEntry.UiLastError ?? (RepairInstaller.UiFileName + " failed to load");
+                UpdateDisplayName(_installer.State);
+                return;
+            }
+
+            _modEntry.Logger.Log("[ui] " + RepairInstaller.UiFileName + " loaded.");
+            CloseUiMode();
+        }
+
+        private void CloseUiMode()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            _runtimeFailure = false;
+            _uiLoadFailed = false;
+            CoreCrashWatcher.UiRepairActive = false;
+            _modEntry.Info.DisplayName = _baseDisplayName;
+            ModBootstrap.Attach(_modEntry);
+        }
+
         private bool CanLoadUsableCore(RepairState state)
         {
             return _integrity != null && _integrity.CoreUsable && (state == RepairState.Failed || state == RepairState.Cancelled);
@@ -104,11 +200,12 @@ namespace TimingShow.UMM
 
         private bool RestartPending(RepairState state)
         {
-            return _restartRequired || state == RepairState.RestartRequired;
+            return !_uiMode && (_restartRequired || state == RepairState.RestartRequired);
         }
 
         private void UpdateDisplayName(RepairState state)
         {
+            if (_loaded) return;
             string name = DisplayNameFor(state);
             if (!string.Equals(_modEntry.Info.DisplayName, name, StringComparison.Ordinal)) _modEntry.Info.DisplayName = name;
         }
@@ -117,6 +214,7 @@ namespace TimingShow.UMM
         {
             string name = _baseDisplayName;
             if (_installer.IsRunning) return name + " " + ProgressSuffix();
+            if (_uiMode) return name + (_runtimeFailure || _uiLoadFailed ? " [UI error]" : " [UI missing]");
             if (_runtimeFailure) return name + " [Runtime error]";
             if (RestartPending(state)) return name + " [Restart required]";
             if (state == RepairState.Failed) return name + " [Repair failed]";
@@ -168,7 +266,7 @@ namespace TimingShow.UMM
                 _loadFailed = false;
                 _failureDetails = string.Empty;
                 _modEntry.Logger.Log("[Repair] TimingShow was loaded after the core download.");
-                UiNoticePage.Start(_modEntry);
+                StartForUiIfNeeded(_modEntry);
             }
             catch (Exception e)
             {
@@ -192,6 +290,8 @@ namespace TimingShow.UMM
         private void Draw()
         {
             if (_loaded) return;
+            if (_uiMode) TryReloadUiOnRepaint();
+            if (_loaded) return;
 
             RepairState state = _installer.State;
             GUILayout.Label(HeaderText(), DetailStyle);
@@ -212,11 +312,19 @@ namespace TimingShow.UMM
                 Repair();
             }
 
-            if (_runtimeFailure && GUILayout.Button("Continue anyway", GUILayout.Width(150f))) Continue();
+            if (_uiMode && !_installer.IsRunning && GUILayout.Button("Keep using legacy", GUILayout.Width(150f))) SkipUi();
+            else if (!_uiMode && _runtimeFailure && GUILayout.Button("Continue anyway", GUILayout.Width(150f))) Continue();
 
             GUILayout.FlexibleSpace();
             if (HasDiagnosticError() && GUILayout.Button("Copy error", GUILayout.Width(120f))) CopyError();
             GUILayout.EndHorizontal();
+        }
+
+        private void SkipUi()
+        {
+            _installer.Cancel();
+            _modEntry.Logger.Log("[ui] Skipped for this session. TimingShow keeps running with the legacy settings UI.");
+            CloseUiMode();
         }
 
         private void Continue()
@@ -251,30 +359,35 @@ namespace TimingShow.UMM
 
         private string HeaderText()
         {
+            if (_uiMode) return _runtimeFailure ? "TimingShow UI was stopped after a runtime error." : "TimingShow UI is unavailable.";
             return _runtimeFailure ? "TimingShow was stopped after a runtime error." : "TimingShow is not running.";
         }
 
         private string StatusText(RepairState state)
         {
-            if (_runtimeFailure) return "Repair it, continue anyway, or restart the game.";
+            if (_uiMode && _uiLoadFailed) return "The UI component was installed, but failed to load.";
+            if (!_uiMode && _runtimeFailure) return "Repair it, continue anyway, or restart the game.";
             if (RestartPending(state)) return "Restart the game to finish repairing.";
             switch (state)
             {
                 case RepairState.Checking:
                     return "Checking the latest release.";
                 case RepairState.Downloading:
-                    return "Downloading the latest package (" + FormatPercent() + ").";
+                    return "Downloading " + (_uiMode ? RepairInstaller.UiFileName : "the latest package") + " (" + FormatPercent() + ").";
                 case RepairState.Verifying:
                     return "Verifying the downloaded package.";
                 case RepairState.Installing:
-                    return "Installing the downloaded files.";
+                    return _uiMode ? "Installing " + RepairInstaller.UiFileName + "." : "Installing the downloaded files.";
                 case RepairState.ReadyToLoad:
-                    return "Starting the downloaded core.";
+                    return _uiMode ? "Loading " + RepairInstaller.UiFileName + "." : "Starting the downloaded core.";
                 case RepairState.Failed:
                     return "The repair download failed.";
                 case RepairState.Cancelled:
                     return "The repair download was cancelled.";
                 default:
+                    if (_uiMode) return _runtimeFailure
+                        ? "Repair the UI component, keep using the legacy settings page, or restart the game."
+                        : "The new settings page needs " + RepairInstaller.UiFileName + ". Download it to repair, or keep using the legacy settings page.";
                     return _loadFailed ? "The installed core could not be started." : "The core is not loaded.";
             }
         }
@@ -309,6 +422,8 @@ namespace TimingShow.UMM
             _loadAttempted = false;
             _restartRequired = false;
             _loadFailed = false;
+            _uiReloadTried = false;
+            _uiLoadFailed = false;
             _runtimeFailure = false;
             _failureDetails = string.Empty;
             _installer.Start();

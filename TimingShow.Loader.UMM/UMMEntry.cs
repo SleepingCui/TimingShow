@@ -23,7 +23,7 @@ namespace TimingShow.UMM
             try
             {
                 if (!StartCore(modEntry)) return false;
-                UiNoticePage.Start(modEntry);
+                RepairPage.StartForUiIfNeeded(modEntry);
                 return true;
             }
             catch (TypeLoadException e)

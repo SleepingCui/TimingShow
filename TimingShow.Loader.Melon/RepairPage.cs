@@ -32,10 +32,14 @@ namespace TimingShow.Melon
         private readonly RepairInstaller _installer;
         private readonly StartupIntegrityReport _integrity;
         private readonly KeyCode _configKey;
+        private readonly bool _uiMode;
         private bool _readyToLoad;
         private bool _repairAbandoned;
         private bool _loadFailed;
         private bool _runtimeFailure;
+        private bool _uiReloadTried;
+        private bool _uiReloaded;
+        private bool _uiLoadFailed;
         private string _failureDetails = string.Empty;
         private string _loadFailureMessage;
         private GameObject _hintObject;
@@ -50,8 +54,19 @@ namespace TimingShow.Melon
         private GUIStyle _detailStyle;
 
         public RepairPage(string modPath, string corePath, string userDataDirectory, string pluginsDirectory, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure)
+            : this(modPath, corePath, userDataDirectory, pluginsDirectory, integrity, failureDetails, runtimeFailure, false)
+        {
+        }
+
+        public static RepairPage CreateForUi(string modPath, string corePath, string userDataDirectory, string pluginsDirectory, string details, bool runtimeFailure)
+        {
+            return new RepairPage(modPath, corePath, userDataDirectory, pluginsDirectory, null, details ?? string.Empty, runtimeFailure, true);
+        }
+
+        private RepairPage(string modPath, string corePath, string userDataDirectory, string pluginsDirectory, StartupIntegrityReport integrity, string failureDetails, bool runtimeFailure, bool uiMode)
         {
             _integrity = integrity;
+            _uiMode = uiMode;
             _configKey = ReadConfigKey(modPath, userDataDirectory);
             _runtimeFailure = runtimeFailure;
             _failureDetails = failureDetails ?? string.Empty;
@@ -66,28 +81,40 @@ namespace TimingShow.Melon
                 Path.Combine(userDataDirectory, "TimingShow", SettingsFileName),
                 updateRoot,
                 LoaderFileName,
-                message => MelonLogger.Msg("[TimingShow] " + message),
-                message => MelonLogger.Error("[TimingShow] " + message));
-            if (failureDetails == null) _installer.Start();
+                uiMode ? RepairInstaller.UiFileName : null,
+                message => MelonLogger.Msg((uiMode ? "[TimingShow] [ui] " : "[TimingShow] ") + message),
+                message => MelonLogger.Error((uiMode ? "[TimingShow] [ui] " : "[TimingShow] ") + message));
+            if (!uiMode && failureDetails == null) _installer.Start();
+        }
+
+        public bool IsUiMode
+        {
+            get { return _uiMode; }
+        }
+
+        public bool UiReloaded
+        {
+            get { return _uiReloaded; }
         }
 
         public bool IsReadyToLoad
         {
-            get { return _readyToLoad && !_loadFailed; }
+            get { return !_uiMode && _readyToLoad && !_loadFailed; }
         }
 
         public bool ContinueRequested { get; private set; }
 
         public bool ShouldLoadCore
         {
-            get { return IsReadyToLoad || (_repairAbandoned && !_loadFailed && _integrity != null && _integrity.CoreUsable); }
+            get { return !_uiMode && (IsReadyToLoad || (_repairAbandoned && !_loadFailed && _integrity != null && _integrity.CoreUsable)); }
         }
 
         public void Tick()
         {
+            if (_uiReloaded) return;
             ShowHint();
             if (Input.GetKeyDown(_configKey)) _detailsVisible = !_detailsVisible;
-            if (_readyToLoad || _loadFailed) return;
+            if (_uiMode || _readyToLoad || _loadFailed) return;
 
             RepairState state = _installer.State;
             _repairAbandoned = state == RepairState.Failed || state == RepairState.Cancelled;
@@ -103,11 +130,31 @@ namespace TimingShow.Melon
 
         public void OnGUI()
         {
-            if (!_detailsVisible) return;
+            if (_uiMode) TryReloadUiOnRepaint();
+            if (_uiReloaded || !_detailsVisible) return;
 
             _windowRect.x = Mathf.Clamp(_windowRect.x, 0f, Mathf.Max(0f, Screen.width - _windowRect.width));
             _windowRect.y = Mathf.Clamp(_windowRect.y, 0f, Mathf.Max(0f, Screen.height - _windowRect.height));
             _windowRect = GUILayout.Window(WindowId, _windowRect, DrawWindow, "TimingShow", GUILayout.Width(WindowWidth), GUILayout.Height(WindowHeight));
+        }
+
+        private void TryReloadUiOnRepaint()
+        {
+            if (_uiReloaded || _uiReloadTried || _installer.State != RepairState.ReadyToLoad) return;
+            // Load on Repaint so the new UI's first DrawSettingsPage starts on the next Layout.
+            if (Event.current.type != EventType.Repaint) return;
+
+            _uiReloadTried = true;
+            if (!TimingShow.ModEntry.ReloadUi())
+            {
+                _uiLoadFailed = true;
+                _loadFailureMessage = TimingShow.ModEntry.UiLastError ?? (RepairInstaller.UiFileName + " failed to load");
+                return;
+            }
+
+            MelonLogger.Msg("[TimingShow] [ui] " + RepairInstaller.UiFileName + " loaded.");
+            _uiReloaded = true;
+            _detailsVisible = false;
         }
 
         public void Dispose()
@@ -158,7 +205,8 @@ namespace TimingShow.Melon
                 Repair();
             }
 
-            if (_runtimeFailure && !_installer.IsRunning && GUILayout.Button("Continue anyway", GUILayout.Width(150f))) Continue();
+            if (_uiMode && !_installer.IsRunning && GUILayout.Button("Keep using legacy", GUILayout.Width(150f))) Continue();
+            else if (!_uiMode && _runtimeFailure && !_installer.IsRunning && GUILayout.Button("Continue anyway", GUILayout.Width(150f))) Continue();
             GUILayout.FlexibleSpace();
             if (HasDiagnosticError() && GUILayout.Button("Copy error", GUILayout.Width(120f))) CopyError();
             if (GUILayout.Button("Close", GUILayout.Width(120f))) _detailsVisible = false;
@@ -167,6 +215,11 @@ namespace TimingShow.Melon
 
         private void Continue()
         {
+            if (_uiMode)
+            {
+                _installer.Cancel();
+                MelonLogger.Msg("[TimingShow] [ui] Skipped for this session. TimingShow keeps running with the legacy settings UI.");
+            }
             ContinueRequested = true;
             _detailsVisible = false;
         }
@@ -174,6 +227,7 @@ namespace TimingShow.Melon
         private bool HasDiagnosticError()
         {
             if (_failureDetails.Length > 0) return true;
+            if (!string.IsNullOrEmpty(_loadFailureMessage)) return true;
             if (!string.IsNullOrEmpty(_installer.ErrorMessage)) return true;
             return _integrity != null && _integrity.Problems.Count > 0;
         }
@@ -186,7 +240,7 @@ namespace TimingShow.Melon
 
         private bool RestartPending(RepairState state)
         {
-            return _loadFailed || state == RepairState.RestartRequired;
+            return !_uiMode && (_loadFailed || state == RepairState.RestartRequired);
         }
 
         private void Repair()
@@ -194,6 +248,8 @@ namespace TimingShow.Melon
             _readyToLoad = false;
             _repairAbandoned = false;
             _loadFailed = false;
+            _uiReloadTried = false;
+            _uiLoadFailed = false;
             _runtimeFailure = false;
             _failureDetails = string.Empty;
             _loadFailureMessage = null;
@@ -202,34 +258,39 @@ namespace TimingShow.Melon
 
         private string HeaderText()
         {
+            if (_uiMode) return _runtimeFailure ? "TimingShow UI was stopped after a runtime error." : "TimingShow UI is unavailable.";
             return _runtimeFailure ? "TimingShow was stopped after a runtime error." : "TimingShow is not running.";
         }
 
         private string StatusText()
         {
             RepairState state = _installer.State;
-            if (_loadFailed) return "TimingShow was updated, but it could not start. Restart the game to load it.";
-            if (_runtimeFailure) return "Repair it, continue anyway, or restart the game.";
-            if (_failureDetails.Length > 0) return "TimingShow could not start. Click Repair to download a fresh copy.";
-            if (state == RepairState.RestartRequired) return "Restart the game to finish repairing.";
+            if (_uiMode && _uiLoadFailed) return "The UI component was installed, but failed to load.";
+            if (!_uiMode && _loadFailed) return "TimingShow was updated, but it could not start. Restart the game to load it.";
+            if (!_uiMode && _runtimeFailure) return "Repair it, continue anyway, or restart the game.";
+            if (!_uiMode && _failureDetails.Length > 0) return "TimingShow could not start. Click Repair to download a fresh copy.";
+            if (!_uiMode && state == RepairState.RestartRequired) return "Restart the game to finish repairing.";
 
             switch (state)
             {
                 case RepairState.Checking:
                     return "Checking the latest release.";
                 case RepairState.Downloading:
-                    return "Downloading the latest package (" + FormatPercent() + ").";
+                    return "Downloading " + (_uiMode ? RepairInstaller.UiFileName : "the latest package") + " (" + FormatPercent() + ").";
                 case RepairState.Verifying:
                     return "Verifying the downloaded package.";
                 case RepairState.Installing:
-                    return "Installing the downloaded files.";
+                    return _uiMode ? "Installing " + RepairInstaller.UiFileName + "." : "Installing the downloaded files.";
                 case RepairState.ReadyToLoad:
-                    return "Starting the downloaded core.";
+                    return _uiMode ? "Loading " + RepairInstaller.UiFileName + "." : "Starting the downloaded core.";
                 case RepairState.Failed:
                     return "The repair download failed: " + _installer.ErrorMessage;
                 case RepairState.Cancelled:
                     return "The repair download was cancelled.";
                 default:
+                    if (_uiMode) return _runtimeFailure
+                        ? "Repair the UI component, keep using the legacy settings page, or restart the game."
+                        : "The new settings page needs " + RepairInstaller.UiFileName + ". Download it to repair, or keep using the legacy settings page.";
                     return _integrity != null ? "The installed files need a repair." : "TimingShow.dll is missing.";
             }
         }
@@ -280,10 +341,20 @@ namespace TimingShow.Melon
 
         private string HintText()
         {
-            string text = "TimingShow is not running.";
-            if (_runtimeFailure) text = "TimingShow core crashed.";
-            else if (_failureDetails.Length > 0) text = "TimingShow core failed to start.";
-            else if (_loadFailed) text = "TimingShow core failed to load.";
+            string text;
+            if (_uiMode)
+            {
+                text = _runtimeFailure ? "TimingShow UI crashed."
+                    : _uiLoadFailed ? "TimingShow UI failed to load."
+                    : "TimingShow UI is unavailable.";
+            }
+            else
+            {
+                text = "TimingShow is not running.";
+                if (_runtimeFailure) text = "TimingShow core crashed.";
+                else if (_failureDetails.Length > 0) text = "TimingShow core failed to start.";
+                else if (_loadFailed) text = "TimingShow core failed to load.";
+            }
             if (_installer.IsRunning) text += " Downloading... " + FormatPercent();
             return text + " Press " + _configKey + " for details.";
         }
