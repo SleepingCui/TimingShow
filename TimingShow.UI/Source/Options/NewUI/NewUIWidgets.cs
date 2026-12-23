@@ -14,6 +14,7 @@ namespace TimingShow.Options
         internal const float SwitchHeight = 18f;
         internal const float LabelWidth = 150f;
         internal const float ResetButtonSize = 20f;
+        private const float SliderTrackValueGap = 12f;
 
         private static readonly Dictionary<string, bool> SectionStates = new Dictionary<string, bool>();
         private static readonly Dictionary<int, string> HexTexts = new Dictionary<int, string>();
@@ -220,11 +221,12 @@ namespace TimingShow.Options
             if (reset) value = defaultValue;
 
             float trackX = row.x + LabelWidth + 16f;
-            float trackWidth = Mathf.Max(40f, row.xMax - 96f - trackX);
+            float fieldX = row.xMax - 92f;
+            float trackWidth = Mathf.Max(40f, fieldX - SliderTrackValueGap - trackX);
             Rect track = new Rect(trackX, row.center.y - 8f, trackWidth, 16f);
             float dragged = SliderCore(track, value, min, max);
 
-            Rect fieldRect = new Rect(row.xMax - 92f, row.y + 2f, 64f, RowHeight - 4f);
+            Rect fieldRect = new Rect(fieldX, row.y + 2f, 64f, RowHeight - 4f);
             return SliderValueField(fieldRect, labelKey, dragged, min, max, format, dragged != value || reset);
         }
 
