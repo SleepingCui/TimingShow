@@ -30,6 +30,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public Rect[] Bars;
             public float Min;
             public float Max;
+            public float DefaultValue;
             public bool LogScale;
             public string Format = "F1";
             public Func<float> Get;
@@ -56,6 +57,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
         private void RebuildRows()
         {
+            FinishSliderNumberEdit(true);
+            ClearSliderValueClick();
             ClearTexts();
             _rows.Clear();
 
@@ -173,20 +176,20 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             rows.Add(Section("LogGraph_SectionAppearance"));
             rows.Add(Slider("LogGraph_UiScale", 0.75f, 3f, false, "F2",
-                () => _draft.UiScale, v => _draft.UiScale = v));
+                DefaultSettings.LogGraph_UIScale, () => _draft.UiScale, v => _draft.UiScale = v));
             rows.Add(Slider("LogGraph_CornerScale", 0f, 2f, false, "F2",
-                () => _draft.CornerScale, v => _draft.CornerScale = v));
+                DefaultSettings.LogGraph_CornerScale, () => _draft.CornerScale, v => _draft.CornerScale = v));
 
             rows.Add(Section("LogGraph_SectionDrawing"));
             rows.Add(Slider("Label_PointSize", 1f, 12f, false, "F1",
-                () => _draft.PointSize, v => _draft.PointSize = v));
+                DefaultSettings.LogGraph_PointSize, () => _draft.PointSize, v => _draft.PointSize = v));
             Row showAllPointsRow = Toggle("Toggle_ShowAllPoints",
                 () => _draft.ShowAllPoints, v => _draft.ShowAllPoints = v);
             showAllPointsRow.RebuildOnToggle = true;
             rows.Add(showAllPointsRow);
             if (_draft.ShowAllPoints) rows.Add(WarningText("Warning_ShowAllPoints"));
             Row maxRenderPointsRow = Slider("Label_MaxRenderPoints", Settings.MinScatterRenderPoints, Settings.MaxScatterRenderPoints, true, "F0",
-                () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v));
+                DefaultSettings.LogGraph_MaxRenderPoints, () => _draft.MaxRenderPoints, v => _draft.MaxRenderPoints = Mathf.RoundToInt(v));
             maxRenderPointsRow.IsEnabled = () => !_draft.ShowAllPoints;
             rows.Add(maxRenderPointsRow);
             rows.Add(Toggle("Toggle_IgnoreOutliers",
@@ -214,7 +217,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             rows.Add(Toggle("Toggle_BandUseLogDifficulty",
                 () => _draft.BandUseLogDifficulty, v => _draft.BandUseLogDifficulty = v));
             Row bandBpmRow = Slider("Label_BandThresholdBpm", 100f, 600f, false, "F0",
-                () => _draft.BandThresholdBpm, v => _draft.BandThresholdBpm = v);
+                DefaultSettings.LogGraph_BandThresholdBpm, () => _draft.BandThresholdBpm, v => _draft.BandThresholdBpm = v);
             bandBpmRow.IsEnabled = () => !_draft.BandUseLogDifficulty;
             rows.Add(bandBpmRow);
 
@@ -236,6 +239,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                     LabelKey = ColorChannelKeys[c],
                     Min = 0f,
                     Max = 1f,
+                    DefaultValue = DefaultColorChannel(_colorIndex, c),
                     Format = "F2",
                     ByteDisplay = true,
                     Height = rowHeight,
@@ -259,7 +263,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             };
         }
 
-        private Row Slider(string key, float min, float max, bool logScale, string format,
+        private Row Slider(string key, float min, float max, bool logScale, string format, float defaultValue,
             Func<float> get, Action<float> set)
         {
             return new Row
@@ -268,6 +272,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 LabelKey = key,
                 Min = min,
                 Max = max,
+                DefaultValue = defaultValue,
                 LogScale = logScale,
                 Format = format,
                 Get = get,
@@ -359,14 +364,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             if (row.Kind == RowKind.Slider)
             {
-                float labelWidth = r.width * BaseLabelRatio;
-                float valueWidth = ValueColumnWidth(scale);
-                float barLeft = r.x + labelWidth;
-                float barRight = r.x + r.width - valueWidth - 4f * scale;
-                float trackHeight = Mathf.Max(6f, Mathf.Min(BaseTrackHeight * scale, r.height * 0.7f));
-                float barY = r.y + (r.height - trackHeight) * 0.5f;
-
-                row.Bars = new[] { new Rect(barLeft, barY, Mathf.Max(1f, barRight - barLeft), trackHeight) };
+                row.ResetRect = SliderResetRect(r, scale);
+                row.Bars = new[] { SliderTrackRect(r, scale) };
             }
             else if (row.Kind == RowKind.Toggle)
             {
@@ -438,15 +437,75 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             {
                 row.Value = CreateText("RowValue" + _rows.Count, FormatValue(row),
                     TextAlignmentOptions.MidlineRight, fontSize, ValueColor);
-                float valueWidth = ValueColumnWidth(UiScale);
-                Rect valueRect = new Rect(row.Rect.xMax - valueWidth, row.Rect.y, valueWidth, row.Rect.height);
+                Rect valueRect = SliderValueRect(row.Rect, UiScale);
                 PlaceText(row.Value, valueRect, true);
+
+                if (row.ResetRect.width > 0f)
+                {
+                    row.ResetLabel = CreateText("RowReset" + _rows.Count, "R",
+                        TextAlignmentOptions.Center, fontSize, TextColor);
+                    PlaceText(row.ResetLabel, row.ResetRect, false);
+                }
             }
         }
 
-        private static float ValueColumnWidth(float scale)
+        internal static float ValueColumnWidth(float scale)
         {
             return 48f * scale;
+        }
+
+        internal static float SliderResetSize(float rowHeight, float scale)
+        {
+            return Mathf.Max(1f, Mathf.Min(BaseResetButtonSize * scale, rowHeight * 0.8f));
+        }
+
+        internal static Rect SliderResetRect(Rect rowRect, float scale)
+        {
+            float size = SliderResetSize(rowRect.height, scale);
+            float inset = BaseResetButtonInset * scale;
+            return new Rect(rowRect.xMax - inset - size, rowRect.y + (rowRect.height - size) * 0.5f, size, size);
+        }
+
+        internal static Rect SliderValueRect(Rect rowRect, float scale)
+        {
+            Rect reset = SliderResetRect(rowRect, scale);
+            float width = ValueColumnWidth(scale);
+            return new Rect(reset.xMin - BaseResetValueGap * scale - width, rowRect.y, width, rowRect.height);
+        }
+
+        internal static Rect SliderTrackRect(Rect rowRect, float scale)
+        {
+            Rect value = SliderValueRect(rowRect, scale);
+            float barLeft = rowRect.x + rowRect.width * BaseLabelRatio;
+            float barRight = value.x - 4f * scale;
+            float trackHeight = Mathf.Max(6f, Mathf.Min(BaseTrackHeight * scale, rowRect.height * 0.7f));
+            float barY = rowRect.y + (rowRect.height - trackHeight) * 0.5f;
+            return new Rect(barLeft, barY, Mathf.Max(1f, barRight - barLeft), trackHeight);
+        }
+
+        internal static bool SliderValueDiffers(float value, float defaultValue)
+        {
+            return Mathf.Abs(value - defaultValue) > Mathf.Max(0.0001f, Mathf.Abs(defaultValue) * 0.0001f);
+        }
+
+        private static bool SliderCanReset(Row row)
+        {
+            if (row == null || row.Kind != RowKind.Slider || row.Get == null) return false;
+            if (row.IsEnabled != null && !row.IsEnabled()) return false;
+            return SliderValueDiffers(row.Get(), row.DefaultValue);
+        }
+
+        private void ResetSlider(Row row)
+        {
+            if (!SliderCanReset(row) || row.Set == null) return;
+
+            row.Set(row.DefaultValue);
+            _activeRow = null;
+            _activeBar = -1;
+            _hoverRow = null;
+            _hoverResetRow = null;
+            CommitDraft();
+            RebuildRows();
         }
 
         private void AddButton(Row row, float fontSize)

@@ -19,6 +19,7 @@ namespace TimingShow.GeometryTests
         private static int _gridCases;
         private static int _colorCases;
         private static int _colorClampedLabels;
+        private static int _sliderResetCases;
         private static int _chromeCases;
         private static int _chromeSelectorOverflows;
         private static int _stableSampleCases;
@@ -111,6 +112,7 @@ namespace TimingShow.GeometryTests
 
             RunGridChecks();
             RunColorPanelChecks();
+            RunSliderResetChecks();
             RunChromeChecks();
             RunStableSampleChecks();
 
@@ -121,6 +123,7 @@ namespace TimingShow.GeometryTests
             Console.WriteLine("labels clipped    : " + _labelClippedByContainer + " / " + _labelCases + " (inside the window but outside graphContainer, entering the RectMask2D clip region)");
             Console.WriteLine("grid line ratios  : " + _gridCases + " sets (all inside the open interval (0,1))");
             Console.WriteLine("color item geom   : " + _colorCases + " sets (extreme combinations clamping label width to 1px: " + _colorClampedLabels + ")");
+            Console.WriteLine("slider reset geom : " + _sliderResetCases + " sets (reset button, value column and track stay inside the row)");
             Console.WriteLine("window chrome     : " + _chromeCases + " window/scale combinations (header, sidebar, stats rows, chart selector, clamp)");
             Console.WriteLine("selector overflow : " + _chromeSelectorOverflows + " selector layouts wider than the header room (SelectorRects has no hide/clamp fallback)");
             Console.WriteLine("stable sample     : " + _stableSampleCases + " cases (order, count, determinism, differential, bounded churn)");
@@ -205,6 +208,39 @@ namespace TimingShow.GeometryTests
                 {
                     _colorClampedLabels++;
                 }
+            }
+        }
+
+        private static void RunSliderResetChecks()
+        {
+            Type ui = FindType("TimingShow.HUD.LogGraphSettingsUI.LogGraphSettingsUI");
+            MethodInfo resetRect = Require(ui, "SliderResetRect");
+            MethodInfo valueRect = Require(ui, "SliderValueRect");
+            MethodInfo trackRect = Require(ui, "SliderTrackRect");
+
+            double[] scales = { 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0 };
+            double[] rowWidths = { 360, 420, 560, 700, 1120, 1680 };
+            Type rectType = resetRect.GetParameters()[0].ParameterType;
+
+            foreach (double scale in scales)
+            foreach (double rowWidth in rowWidths)
+            {
+                string id = string.Format("slider row {0}x{1} UiScale {2}", rowWidth, 22 * scale, scale);
+                BoxF row = new BoxF(0, 0, rowWidth, 22 * scale);
+                object rowRect = MakeRect(rectType, row);
+                BoxF reset = Box(resetRect.Invoke(null, new object[] { rowRect, (float)scale }));
+                BoxF value = Box(valueRect.Invoke(null, new object[] { rowRect, (float)scale }));
+                BoxF track = Box(trackRect.Invoke(null, new object[] { rowRect, (float)scale }));
+
+                _sliderResetCases++;
+                Check(row.Contains(reset, Eps), id + " : reset button escapes the row " + reset + " / " + row);
+                Check(row.Contains(value, Eps), id + " : value column escapes the row " + value + " / " + row);
+                Check(row.Contains(track, Eps), id + " : track escapes the row " + track + " / " + row);
+                Check(reset.Width >= 1 - Eps && reset.Height >= 1 - Eps, id + " : reset button size is invalid " + reset);
+                Check(Math.Abs(reset.Width - reset.Height) < Eps, id + " : reset button is not square " + reset);
+                Check(value.Width >= 1 - Eps && value.Height >= 1 - Eps, id + " : value column size is invalid " + value);
+                Check(reset.X0 >= value.X1 - Eps, id + " : reset button overlaps the value column " + reset + " / " + value);
+                Check(track.X1 <= value.X0 - Eps, id + " : track overlaps the value column " + track + " / " + value);
             }
         }
 

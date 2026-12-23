@@ -179,7 +179,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
         private void ResetChartSettings()
         {
-            Settings defaults = new Settings();
+            Settings defaults = DefaultSettings;
             Settings settings = S;
             if (settings == null) return;
 
@@ -218,6 +218,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             _colorIndex = 0;
             _activeRow = null;
             _hoverRow = null;
+            _hoverResetRow = null;
             CommitDraft();
             RebuildRows();
         }

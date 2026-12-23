@@ -133,7 +133,7 @@ namespace TimingShow.HUD
                 "LogGraph_SearchHelpTitle", "LogGraph_SearchHelpBody"
             };
 
-            System.Text.StringBuilder characters = new System.Text.StringBuilder("0123456789.-+%: ");
+            System.Text.StringBuilder characters = new System.Text.StringBuilder("0123456789.-+%: R");
             for (int i = 0; i < keys.Length; i++) characters.Append(i18n.T(keys[i]));
 
             if (!asset.TryAddCharacters(characters.ToString(), out string missing)

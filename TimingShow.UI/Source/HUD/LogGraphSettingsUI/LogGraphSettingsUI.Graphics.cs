@@ -131,7 +131,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                             break;
 
                         case RowKind.Slider:
-                            DrawSlider(vh, row, scale);
+                            DrawSlider(vh, row, scale, ReferenceEquals(row, _owner._hoverResetRow));
                             break;
 
                         case RowKind.ColorPick:
@@ -155,7 +155,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                     || kind == RowKind.Toggle || kind == RowKind.TextField;
             }
 
-            private static void DrawSlider(VertexHelper vh, Row row, float scale)
+            private static void DrawSlider(VertexHelper vh, Row row, float scale, bool resetHovered)
             {
                 if (row.Bars == null || row.Bars.Length == 0 || row.Get == null) return;
 
@@ -167,7 +167,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 if (row.LogScale && row.Min > 0f && row.Max > row.Min)
                     t = Mathf.Log(Mathf.Max(row.Min, row.Get()) / row.Min) / Mathf.Log(row.Max / row.Min);
 
-                float opacity = row.IsEnabled == null || row.IsEnabled() ? 1f : 0.4f;
+                bool enabled = row.IsEnabled == null || row.IsEnabled();
+                float opacity = enabled ? 1f : 0.4f;
                 t = Mathf.Clamp01(t);
                 float fillRight = bar.x + bar.width * t;
                 if (fillRight > bar.x)
@@ -185,6 +186,18 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 Color knobColor = ValueColor;
                 knobColor.a *= opacity;
                 LogRoundedRect.DrawFilled(vh, knob, 0f, knobColor, knobColor, 4, 0f);
+
+                if (row.ResetRect.width <= 0f) return;
+
+                float value = row.Get();
+                bool resettable = enabled && SliderValueDiffers(value, row.DefaultValue);
+                Rect resetRect = Snap(row.ResetRect);
+                bool resetActive = resetHovered && resettable;
+                DrawButton(vh, row, resetRect, scale, resetActive);
+
+                Color iconColor = resettable ? (resetHovered ? ValueColor : TextColor) : TextColor;
+                if (!resettable) iconColor.a *= 0.35f;
+                if (row.ResetLabel != null) row.ResetLabel.color = iconColor;
             }
 
             private static void DrawColorChip(VertexHelper vh, Row row, float scale, bool selected)

@@ -25,6 +25,9 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private const float BaseFontSize = 12f;
         private const float BaseTrackHeight = 6f;
         private const float BaseToggleSize = 16f;
+        private const float BaseResetButtonSize = 16f;
+        private const float BaseResetButtonInset = 2f;
+        private const float BaseResetValueGap = 2f;
         private const float BaseLabelRatio = 0.40f;
         private const float BaseScrollStep = 52f;
         private const float LineHeightRatio = 1.4f;
@@ -66,6 +69,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private Row _activeRow;
         private int _activeBar = -1;
         private Row _hoverRow;
+        private Row _hoverResetRow;
         private bool _pendingRebuild;
         private float _lastLeft = float.NaN;
         private float _lastBottom = float.NaN;
@@ -83,6 +87,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private float _saveReadyAt;
 
         private static Settings S => ModContext.Settings;
+        private static readonly Settings DefaultSettings = new Settings();
         private RectTransform Rect => (RectTransform)transform;
 
         private static float UiScale
@@ -165,6 +170,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 if (_fields[i] != null) _fields[i].SetFont(target);
             }
 
+            if (_numberField != null) _numberField.SetFont(target);
             MarkDirty();
         }
 
@@ -173,6 +179,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             if (_open == open) return;
 
             _open = open;
+            if (!open) FinishSliderNumberEdit(true);
             gameObject.SetActive(open);
 
             if (open)
@@ -194,6 +201,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 _activeRow = null;
                 _activeBar = -1;
                 _hoverRow = null;
+                _hoverResetRow = null;
                 _pendingRebuild = false;
             }
         }
@@ -283,12 +291,30 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             bool mouseDown = Input.GetMouseButtonDown(0);
             TickFields(mouse, mouseDown);
+            TickSliderNumberField(mouse, mouseDown);
             TickReportKeyCapture();
 
             if (mouseDown)
             {
-                _activeRow = hasLocal ? FindRow(local, out _activeBar) : null;
-                if (_activeRow != null) HandlePress(_activeRow, local);
+                if (IsPointerOnSliderNumberField(mouse))
+                {
+                    _activeRow = null;
+                    _activeBar = -1;
+                    ClearSliderValueClick();
+                }
+                else
+                {
+                    _activeRow = hasLocal ? FindRow(local, out _activeBar) : null;
+                    if (_activeRow != null)
+                    {
+                        if (!IsSliderValueHit(_activeRow, local)) ClearSliderValueClick();
+                        HandlePress(_activeRow, local);
+                    }
+                    else
+                    {
+                        ClearSliderValueClick();
+                    }
+                }
             }
             else if (_activeRow != null && Input.GetMouseButton(0))
             {
@@ -312,6 +338,14 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             if (!ReferenceEquals(hover, _hoverRow))
             {
                 _hoverRow = hover;
+                MarkDirty();
+            }
+
+            Row hoverReset = hover != null && hover.ResetRect.width > 0f
+                && hover.ResetRect.Contains(local) && SliderCanReset(hover) ? hover : null;
+            if (!ReferenceEquals(hoverReset, _hoverResetRow))
+            {
+                _hoverResetRow = hoverReset;
                 MarkDirty();
             }
 
@@ -411,6 +445,29 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
                     return;
                 case RowKind.Slider:
+                    if (row.ResetRect.width > 0f && row.ResetRect.Contains(local))
+                    {
+                        _activeRow = null;
+                        _activeBar = -1;
+                        if (SliderCanReset(row)) ResetSlider(row);
+                        return;
+                    }
+
+                    if (row.IsEnabled != null && !row.IsEnabled())
+                    {
+                        _activeRow = null;
+                        _activeBar = -1;
+                        return;
+                    }
+
+                    if (IsSliderValueHit(row, local))
+                    {
+                        _activeRow = null;
+                        _activeBar = -1;
+                        HandleSliderValueClick(row);
+                        return;
+                    }
+
                     HandleDrag(row, local);
                     return;
             }
@@ -418,6 +475,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
         private void HandleDrag(Row row, Vector2 local)
         {
+            if (row.IsEnabled != null && !row.IsEnabled()) return;
             if (row.Bars == null || row.Bars.Length == 0) return;
 
             int bar = _activeBar;
@@ -488,6 +546,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private void OnDestroy()
         {
             CapturingReportKey = false;
+            FinishSliderNumberEdit(false);
             FlushPendingSave();
         }
     }

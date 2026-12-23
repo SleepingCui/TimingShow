@@ -65,7 +65,16 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
         private float GetColorChannel(int slot, int channel)
         {
-            Color color = GetColorSlot(slot);
+            return ColorChannel(GetColorSlot(slot), channel);
+        }
+
+        private static float DefaultColorChannel(int slot, int channel)
+        {
+            return ColorChannel(DefaultColorSlot(slot), channel);
+        }
+
+        private static float ColorChannel(Color color, int channel)
+        {
             switch (channel)
             {
                 case 0: return color.r;
@@ -98,6 +107,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             CommitDraft();
             _activeRow = null;
             _hoverRow = null;
+            _hoverResetRow = null;
             RebuildRows();
             MarkDirty();
         }
