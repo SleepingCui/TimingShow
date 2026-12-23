@@ -92,7 +92,7 @@ namespace TimingShow.HUD
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.pivot = Vector2.zero;
             rect.localScale = Vector3.one;
             ScatterLayerGraphic layer = go.AddComponent<ScatterLayerGraphic>();
             layer.Configure(this, overlay);

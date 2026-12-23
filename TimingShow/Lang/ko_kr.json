@@ -223,7 +223,7 @@
     "Toggle_ShowBorder": "테두리 표시",
     "Toggle_ShowGrid": "격자선 표시",
     "Toggle_ShowAllPoints": "모든 점 표시",
-    "Warning_ShowAllPoints": "경고: 모든 점을 표시하면 프레임 저하·끊김 등의 성능 문제나 그래픽 표시 어긋남이 발생할 수 있습니다. 문제가 있으면 꺼 주세요.",
+    "Warning_ShowAllPoints": "경고: 모든 점을 표시하면 프레임 저하·끊김 등의 성능 문제가 발생할 수 있습니다. 문제가 있으면 꺼 주세요.",
     "Toggle_IgnoreOutliers": "총괄 그래프에서 이상치 무시",
     "Toggle_ShowPerfInfo": "성능 통계 표시",
     "Toggle_ShowJudgeBands": "판정 구간 색띠 표시",
