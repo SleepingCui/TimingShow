@@ -11,10 +11,18 @@ namespace TimingShow.HUD
         public int Count;
     }
 
+    internal sealed class DistributionSeries
+    {
+        public HitMan Judge;
+        public int Total;
+        public int[] BinCounts;
+    }
+
     internal sealed class DistributionStats
     {
         public const int DefaultBinCount = 60;
         public const int CurveSampleCount = 201;
+        public const float CentralZoneHalfWidthMs = 15f;
 
         private static readonly HistogramBin[] NoBins = new HistogramBin[0];
 
@@ -24,11 +32,21 @@ namespace TimingShow.HUD
         public int ClippedCount;
         public float AxisMin;
         public float AxisMax;
+        public double BinWidth;
         public double Mean;
+        public double Median;
         public double StdDev;
         public double Skewness = double.NaN;
         public double ExcessKurtosis = double.NaN;
         public int MaxBinCount;
+        public int[] BinTotals = new int[0];
+        public DistributionSeries[] Series = new DistributionSeries[0];
+        public int XPerfectCount;
+        public int NonXPerfectEarlyCount;
+        public bool HasCentralZone;
+        public bool IsR150;
+        public int CentralZoneCount;
+        public float CentralZoneHalfWidth;
         public bool HasCurve;
         public float[] CurveX;
         public float[] CurveY;
@@ -37,7 +55,7 @@ namespace TimingShow.HUD
         public bool HasData { get { return ValidCount > 0 && Bins.Length > 0; } }
 
         public static DistributionStats Compute(List<TimingScatterSample> samples, int binCount,
-            bool clipOutliers = true)
+            bool clipOutliers = true, bool isAngle = false, bool isR150 = false)
         {
             if (samples == null || samples.Count == 0)
             {
@@ -48,6 +66,9 @@ namespace TimingShow.HUD
             }
 
             List<double> values = new List<double>(Math.Min(samples.Count, 1 << 16));
+            int xPerfectCount = 0;
+            int nonXPerfectEarlyCount = 0;
+            int centralZoneCount = 0;
             for (int i = 0; i < samples.Count; i++)
             {
                 TimingScatterSample sample = samples[i];
@@ -56,9 +77,53 @@ namespace TimingShow.HUD
                 float value = sample.OffsetMs;
                 if (float.IsNaN(value) || float.IsInfinity(value)) continue;
                 values.Add(value);
+                if (sample.IsXPerfect)
+                    xPerfectCount++;
+                else if (IsEarlyJudge(sample.Judge))
+                    nonXPerfectEarlyCount++;
+                if (!isAngle && Math.Abs(value) <= CentralZoneHalfWidthMs)
+                    centralZoneCount++;
             }
 
-            return ComputeValues(values, binCount, true, clipOutliers);
+            DistributionStats stats = ComputeValues(values, binCount, true, clipOutliers);
+            stats.XPerfectCount = xPerfectCount;
+            stats.NonXPerfectEarlyCount = nonXPerfectEarlyCount;
+            stats.IsR150 = isR150;
+            stats.HasCentralZone = !isAngle && stats.HasData;
+            stats.CentralZoneCount = centralZoneCount;
+            stats.CentralZoneHalfWidth = CentralZoneHalfWidthMs;
+            if (!stats.HasData) return stats;
+
+            int binCountActual = stats.Bins.Length;
+            Dictionary<HitMan, DistributionSeries> seriesByJudge = new Dictionary<HitMan, DistributionSeries>();
+            for (int i = 0; i < samples.Count; i++)
+            {
+                TimingScatterSample sample = samples[i];
+                if (!sample.HasJudge) continue;
+
+                double value = sample.OffsetMs;
+                if (double.IsNaN(value) || double.IsInfinity(value)) continue;
+                if (value < stats.AxisMin || value > stats.AxisMax) continue;
+
+                int index = (int)Math.Floor((value - stats.AxisMin) / stats.BinWidth);
+                if (index < 0) index = 0;
+                if (index >= binCountActual) index = binCountActual - 1;
+
+                HitMan judge = sample.IsXPerfect ? HitMan.XPerfect : sample.Judge;
+                DistributionSeries series;
+                if (!seriesByJudge.TryGetValue(judge, out series))
+                {
+                    series = new DistributionSeries { Judge = judge, BinCounts = new int[binCountActual] };
+                    seriesByJudge.Add(judge, series);
+                }
+                series.BinCounts[index]++;
+                series.Total++;
+            }
+
+            DistributionSeries[] seriesArray = new DistributionSeries[seriesByJudge.Count];
+            seriesByJudge.Values.CopyTo(seriesArray, 0);
+            stats.Series = seriesArray;
+            return stats;
         }
 
         public static DistributionStats ComputeValues(List<double> values, int binCount, bool buildCurve,
@@ -143,6 +208,8 @@ namespace TimingShow.HUD
             double span = extendedMax - extendedMin;
             double binWidth = span == 0.0 ? 1.0 : span / binCount;
             if (!IsFinite(binWidth) || binWidth <= 0.0) binWidth = 1.0;
+            stats.Median = median;
+            stats.BinWidth = binWidth;
 
             HistogramBin[] bins = new HistogramBin[binCount];
             for (int i = 0; i < binCount; i++)
@@ -179,9 +246,17 @@ namespace TimingShow.HUD
 
             stats.ClippedCount = clipped;
             stats.MaxBinCount = maxBinCount;
+            stats.BinTotals = new int[binCount];
+            for (int i = 0; i < binCount; i++) stats.BinTotals[i] = bins[i].Count;
 
             if (buildCurve) BuildCurve(stats, mean, stdDev, maxBinCount);
             return stats;
+        }
+
+        private static bool IsEarlyJudge(HitMan judge)
+        {
+            return judge == HitMan.TooEarly || judge == HitMan.VeryEarly ||
+                judge == HitMan.EarlyPerfect || judge == HitMan.PerfectMinus;
         }
 
         private static void BuildCurve(DistributionStats stats, double mean, double stdDev, int maxBinCount)

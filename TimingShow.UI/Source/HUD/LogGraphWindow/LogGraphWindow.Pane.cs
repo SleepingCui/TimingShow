@@ -29,8 +29,10 @@ namespace TimingShow.HUD.LogGraphWindow
             private bool _statsVisible;
             private bool _statsHovered;
             private int _statsActionCount = 2;
+            private int _statsRowCount = BaseStatsRowCount;
             private int _statsActionHover = -1;
             private bool _statsNoClipActive;
+            private bool _statsNormalFitActive;
             private bool _logListOpen;
             private bool _logListVisible;
             private bool _logListChipHovered;
@@ -85,12 +87,13 @@ namespace TimingShow.HUD.LogGraphWindow
                 SetVerticesDirty();
             }
             
-            internal void SetStatsState(bool available, bool visible)
+            internal void SetStatsState(bool available, bool visible, int rowCount)
             {
-                if (_statsAvailable == available && _statsVisible == visible) return;
+                if (_statsAvailable == available && _statsVisible == visible && _statsRowCount == rowCount) return;
 
                 _statsAvailable = available;
                 _statsVisible = visible;
+                _statsRowCount = rowCount;
                 if (!visible) _statsActionHover = -1;
                 SetVerticesDirty();
             }
@@ -103,12 +106,14 @@ namespace TimingShow.HUD.LogGraphWindow
                 SetVerticesDirty();
             }
 
-            internal void SetStatsActions(int count, bool noClipActive)
+            internal void SetStatsActions(int count, bool noClipActive, bool normalFitActive)
             {
-                if (_statsActionCount == count && _statsNoClipActive == noClipActive) return;
+                if (_statsActionCount == count && _statsNoClipActive == noClipActive &&
+                    _statsNormalFitActive == normalFitActive) return;
 
                 _statsActionCount = count;
                 _statsNoClipActive = noClipActive;
+                _statsNormalFitActive = normalFitActive;
                 SetVerticesDirty();
             }
 
@@ -423,7 +428,7 @@ namespace TimingShow.HUD.LogGraphWindow
                         new Vector2(sidebar.xMin + dividerThickness, sidebar.yMax), StatsPanelBorderColor);
 
                     float rowHeaderHeight, rowsOffset, rowHeight, rowLabelHeight, rowValueHeight;
-                    StatsRowMetrics(sidebar.height, out rowHeaderHeight, out rowsOffset, out rowHeight, out rowLabelHeight, out rowValueHeight);
+                    StatsRowMetrics(sidebar.height, _statsRowCount, out rowHeaderHeight, out rowsOffset, out rowHeight, out rowLabelHeight, out rowValueHeight);
                     
                     float headerLineY = sidebar.yMax - rowHeaderHeight;
                     if (headerLineY > sidebar.yMin + dividerThickness * 2f)
@@ -431,14 +436,14 @@ namespace TimingShow.HUD.LogGraphWindow
                         DrawQuad(vh, new Vector2(sidebar.xMin, headerLineY), new Vector2(sidebar.xMax, headerLineY + dividerThickness), StatsDividerColor);
                     }
                     
-                    for (int i = 1; i < StatsRowCount; i++)
+                    for (int i = 1; i < _statsRowCount; i++)
                     {
                         float lineY = headerLineY - i * rowHeight;
                         if (lineY <= sidebar.yMin + dividerThickness * 2f) break;
                         DrawQuad(vh, new Vector2(sidebar.xMin, lineY), new Vector2(sidebar.xMax, lineY + dividerThickness), StatsDividerColor);
                     }
 
-                    Rect[] actions = StatsActionRects(sidebar, UiScale, _statsActionCount);
+                    Rect[] actions = StatsActionRects(sidebar, UiScale, _statsActionCount, _statsRowCount);
                     if (actions != null)
                     {
                         float actionsLineY = actions[0].yMax + BaseStatsActionTopGap * 0.5f * UiScale;
@@ -450,7 +455,9 @@ namespace TimingShow.HUD.LogGraphWindow
 
                         for (int i = 0; i < actions.Length; i++)
                         {
-                            bool active = i == 2 && _statsNoClipActive;
+                            bool active = _statsActionCount > 2 &&
+                                ((i == DistributionActionNormalFit && _statsNormalFitActive) ||
+                                 (i == DistributionActionNoClip && _statsNoClipActive));
                             bool hovered = i == _statsActionHover;
                             Color fill = active ? LogGraphTheme.AccentSoft
                                 : (hovered ? LogGraphTheme.RowHover : LogGraphTheme.ChipBackground);

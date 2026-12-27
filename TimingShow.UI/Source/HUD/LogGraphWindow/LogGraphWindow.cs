@@ -156,8 +156,17 @@ namespace TimingShow.HUD.LogGraphWindow
             Mathf.Max(0f, windowHeight - HeaderHeight - ContentInset * 2f);
         
 
-        private const int StatsRowCount = 4;
-        private const int StatsActionMax = 3;
+        private const int StatsRowCount = 8;
+        private const int BaseStatsRowCount = 4;
+        private const int StatsActionMax = 4;
+        private const int DistributionActionNormalFit = 0;
+        private const int DistributionActionImport = 1;
+        private const int DistributionActionResetScale = 2;
+        private const int DistributionActionNoClip = 3;
+
+        private static int StatsRowCountFor(GraphView view) => view == GraphView.Distribution ? StatsRowCount : BaseStatsRowCount;
+
+        private int ActiveStatsRowCount => StatsRowCountFor(_view);
         
         private static Rect HeaderRect(float windowWidth, float windowHeight) => new Rect(0f, Mathf.Max(0f, windowHeight - HeaderHeight), Mathf.Max(0f, windowWidth), HeaderHeight);
         private static Rect ContentRect(float windowWidth, float windowHeight) => ContentRectCore(windowWidth, windowHeight, UiScale);
@@ -293,31 +302,31 @@ namespace TimingShow.HUD.LogGraphWindow
             return new Rect(Mathf.Max(0f, windowWidth - ContentInset - width), ContentInset, width, ContentHeight(windowHeight));
         }
         
-        private static void StatsRowMetrics(float contentHeight, out float headerHeight, out float rowsTop,
+        private static void StatsRowMetrics(float contentHeight, int rowCount, out float headerHeight, out float rowsTop,
             out float rowHeight, out float labelHeight, out float valueHeight)
         {
             headerHeight = Mathf.Min(StatsHeaderHeight, Mathf.Max(1f, contentHeight * 0.3f));
             rowsTop = headerHeight;
             float rowsHeight = Mathf.Max(1f, contentHeight - headerHeight);
-            rowHeight = Mathf.Min(StatsRowHeight, rowsHeight / StatsRowCount);
+            rowHeight = Mathf.Min(StatsRowHeight, rowsHeight / Mathf.Max(1, rowCount));
             labelHeight = Mathf.Min(rowHeight * 0.42f, StatsLabelFontSize * 1.55f);
             valueHeight = Mathf.Max(1f, rowHeight - labelHeight);
         }
 
-        private static int StatsActionCount(bool distributionView) => distributionView ? 3 : 2;
+        private static int StatsActionCount(bool distributionView) => distributionView ? 4 : 2;
 
-        private static Rect[] StatsActionRects(Rect sidebar, float uiScale, int count)
+        private static Rect[] StatsActionRects(Rect sidebar, float uiScale, int count, int rowCount)
         {
             if (sidebar.width <= 0f || sidebar.height <= 0f || count <= 0) return null;
 
             float headerHeight, rowsTop, rowHeight, labelHeight, valueHeight;
-            StatsRowMetrics(sidebar.height, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
+            StatsRowMetrics(sidebar.height, rowCount, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
                 out valueHeight);
 
             float inset = BaseStatsActionInset * uiScale;
             float height = BaseStatsActionHeight * uiScale;
             float gap = BaseStatsActionGap * uiScale;
-            float rowsBottom = sidebar.yMax - headerHeight - StatsRowCount * rowHeight;
+            float rowsBottom = sidebar.yMax - headerHeight - rowCount * rowHeight;
             float bottom = sidebar.yMin + inset;
             float block = count * height + (count - 1) * gap;
             float blockTop = bottom + block;
@@ -468,8 +477,8 @@ namespace TimingShow.HUD.LogGraphWindow
         private Vector2 _openAnimTargetPosition;
         private Vector2 _openAnimSize;
         private TextMeshProUGUI _statsTitleText;
-        private readonly TextMeshProUGUI[] _statLabels = new TextMeshProUGUI[4];
-        private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _statLabels = new TextMeshProUGUI[StatsRowCount];
+        private readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[StatsRowCount];
         private readonly TextMeshProUGUI[] _statsActionLabels = new TextMeshProUGUI[StatsActionMax];
         private int _pendingStatsAction = -1;
         private bool _distributionNoClip;

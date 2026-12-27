@@ -181,7 +181,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (_panel != null)
             {
                 _panel.SetSettingsActive(settingsOpen);
-                _panel.SetStatsState(ViewHasStats(_view), statsVisible);
+                _panel.SetStatsState(ViewHasStats(_view), statsVisible, ActiveStatsRowCount);
                 _panel.MarkDirty();
             }
 
@@ -204,16 +204,16 @@ namespace TimingShow.HUD.LogGraphWindow
             {
                 Rect sidebar = SidebarRect(size.x, size.y, true);
                 float headerHeight, rowsTop, rowHeight, labelHeight, valueHeight;
-                StatsRowMetrics(sidebar.height, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
+                StatsRowMetrics(sidebar.height, BaseStatsRowCount, out headerHeight, out rowsTop, out rowHeight, out labelHeight,
                     out valueHeight);
-                Rect[] actions = StatsActionRects(sidebar, scale, StatsActionCount(false));
+                Rect[] actions = StatsActionRects(sidebar, scale, StatsActionCount(false), BaseStatsRowCount);
                 if (actions == null || actions.Length == 0)
                 {
                     _rollingDrawer.LayoutWindowControls(new Rect(), false);
                     return;
                 }
 
-                float rowsBottom = sidebar.yMax - rowsTop - StatsRowCount * rowHeight;
+                float rowsBottom = sidebar.yMax - rowsTop - BaseStatsRowCount * rowHeight;
                 float top = rowsBottom - StatsActionTopGap;
                 float bottom = actions[0].yMax + StatsActionTopGap;
                 float inset = StatsActionInset;
@@ -344,7 +344,8 @@ namespace TimingShow.HUD.LogGraphWindow
             float top = HeaderHeight + ContentInset;
 
             float headerHeight, rowsOffset, rowHeight, labelHeight, valueHeight;
-            StatsRowMetrics(contentHeight, out headerHeight, out rowsOffset, out rowHeight, out labelHeight,
+            int rowCount = ActiveStatsRowCount;
+            StatsRowMetrics(contentHeight, rowCount, out headerHeight, out rowsOffset, out rowHeight, out labelHeight,
                 out valueHeight);
             float rowsTop = top + rowsOffset;
 
@@ -366,7 +367,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 rect.sizeDelta = new Vector2(textWidth, headerHeight);
             }
 
-            for (int i = 0; i < StatsRowCount; i++)
+            for (int i = 0; i < rowCount; i++)
             {
                 if (_statLabels[i] != null)
                 {
@@ -395,7 +396,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             int actionCount = StatsActionCount(_view == GraphView.Distribution);
             Rect sidebar = SidebarRect(size.x, size.y, true);
-            Rect[] actions = StatsActionRects(sidebar, UiScale, actionCount);
+            Rect[] actions = StatsActionRects(sidebar, UiScale, actionCount, rowCount);
             for (int i = 0; i < StatsActionMax; i++)
             {
                 TextMeshProUGUI label = _statsActionLabels[i];
@@ -405,9 +406,15 @@ namespace TimingShow.HUD.LogGraphWindow
                 if (label.gameObject.activeSelf != show) label.gameObject.SetActive(show);
                 if (!show) continue;
 
-                label.text = i18n.T(StatsActionLabelKeys[i]);
+                string labelKey = _view == GraphView.Distribution
+                    ? DistributionStatsActionLabelKeys[i]
+                    : BaseStatsActionLabelKeys[i];
+                label.text = i18n.T(labelKey);
                 LogGraphFont.EnsureGlyphs(label.font, label.text);
-                label.color = i == 2 && _distributionNoClip ? StatsValueColor : StatsLabelColor;
+                bool active = _view == GraphView.Distribution &&
+                    ((i == DistributionActionNormalFit && _distributionDrawer != null && _distributionDrawer.NormalFitActive) ||
+                     (i == DistributionActionNoClip && _distributionNoClip));
+                label.color = active ? StatsValueColor : StatsLabelColor;
 
                 float actionFontSize = Mathf.Clamp(Mathf.Min(StatsLabelFontSize, actions[i].height / TextLineRatio),
                     8f, StatsLabelFontSize);
@@ -421,7 +428,8 @@ namespace TimingShow.HUD.LogGraphWindow
                 rect.sizeDelta = new Vector2(Mathf.Max(1f, actions[i].width - 4f * UiScale), actions[i].height);
             }
 
-            if (_panel != null) _panel.SetStatsActions(actionCount, _distributionNoClip);
+            bool normalFitActive = _view == GraphView.Distribution && _distributionDrawer != null && _distributionDrawer.NormalFitActive;
+            if (_panel != null) _panel.SetStatsActions(actionCount, _distributionNoClip, normalFitActive);
         }
         
         private void OnGraphAxisMetricsChanged()

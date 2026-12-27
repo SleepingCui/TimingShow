@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,31 +12,53 @@ namespace TimingShow.HUD
         private const int YTickCount = 3;
         private const int XTickCount = 3;
         private const int YGridDivisions = 4;
+        private const int LegendLabelMax = 20;
 
         private static readonly Color MeanLineColor = new Color(1f, 0.7176471f, 0.3019608f, 1f);
         private static readonly Color SigmaLineColor = new Color(0.3098039f, 0.7647059f, 0.9686275f, 0.6f);
         private static readonly Color ClipWarningColor = new Color(1f, 0.78f, 0.32f, 0.92f);
         private static readonly Color TipBgColor = new Color(0f, 0f, 0f, 0.90f);
         private static readonly Color TipTextColor = new Color(0.95f, 0.96f, 0.98f, 1f);
+        private static readonly Color CentralZoneColor = new Color(77f / 255f, 204f / 255f, 1f, 0.07f);
+        private static readonly Color MedianLineColor = new Color(0.82f, 0.85f, 0.89f, 0.95f);
+        private static readonly Color MeanTagColor = new Color(230f / 255f, 124f / 255f, 11f / 255f, 0.85f);
+        private static readonly Color MedianTagColor = new Color(100f / 255f, 116f / 255f, 139f / 255f, 0.92f);
+        private static readonly int[] JudgeOrder = { 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15 };
 
         private static readonly Color DeltaBarColor = new Color(0.475f, 0.525f, 0.796f, 1f);
+
+        private sealed class LegendEntry
+        {
+            public HitMan Judge;
+            public string Label;
+            public Color Color;
+            public DistributionSeries Series;
+            public Rect LabelRect;
+            public Rect SwatchRect;
+        }
 
         private DistributionStats _stats;
         private bool _isAngle;
         private bool _isDelta;
         private bool _initialized;
         private TMP_FontAsset _font;
+        private bool _showNormalFit;
 
         private TextMeshProUGUI[] _yLabels;
         private TextMeshProUGUI[] _xLabels;
+        private TextMeshProUGUI[] _legendLabels;
         private TextMeshProUGUI _yAxisTitle;
         private TextMeshProUGUI _xAxisTitle;
         private TextMeshProUGUI _meanLabel;
+        private TextMeshProUGUI _medianLabel;
         private TextMeshProUGUI _sigmaHighLabel;
         private TextMeshProUGUI _sigmaLowLabel;
         private TextMeshProUGUI _clipLabel;
         private TextMeshProUGUI _emptyLabel;
         private TextMeshProUGUI _tipLabel;
+        private readonly List<LegendEntry> _legendEntries = new List<LegendEntry>();
+        private Rect _meanTagRect;
+        private Rect _medianTagRect;
 
         private int _hoverBin = -1;
         private bool _tipLayoutDirty = true;
@@ -119,9 +143,17 @@ namespace TimingShow.HUD
             for (int i = 0; i < XTickCount; i++)
                 _xLabels[i] = CreateText("XLabel" + i, TextAlignmentOptions.Top, new Vector2(0.5f, 1f));
 
+            _legendLabels = new TextMeshProUGUI[LegendLabelMax];
+            for (int i = 0; i < LegendLabelMax; i++)
+            {
+                _legendLabels[i] = CreateText("LegendLabel" + i, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f));
+                _legendLabels[i].gameObject.SetActive(false);
+            }
+
             _yAxisTitle = CreateText("YAxisTitle", TextAlignmentOptions.BottomLeft, new Vector2(0f, 0f));
             _xAxisTitle = CreateText("XAxisTitle", TextAlignmentOptions.Top, new Vector2(0.5f, 1f));
             _meanLabel = CreateText("MeanLabel", TextAlignmentOptions.BottomLeft, new Vector2(0f, 0f));
+            _medianLabel = CreateText("MedianLabel", TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f));
             _sigmaHighLabel = CreateText("SigmaHighLabel", TextAlignmentOptions.TopLeft, new Vector2(0f, 1f));
             _sigmaLowLabel = CreateText("SigmaLowLabel", TextAlignmentOptions.TopLeft, new Vector2(0f, 1f));
             _clipLabel = CreateText("ClipLabel", TextAlignmentOptions.TopRight, new Vector2(1f, 1f));
@@ -139,6 +171,7 @@ namespace TimingShow.HUD
             _stats = stats;
             _isAngle = isAngle;
             _isDelta = false;
+            raycastTarget = false;
             InvalidateLayout();
         }
 
@@ -148,6 +181,7 @@ namespace TimingShow.HUD
             _stats = stats;
             _isAngle = isAngle;
             _isDelta = true;
+            raycastTarget = false;
             InvalidateLayout();
         }
 
@@ -178,9 +212,11 @@ namespace TimingShow.HUD
         {
             ApplyFontTo(_yLabels);
             ApplyFontTo(_xLabels);
+            ApplyFontTo(_legendLabels);
             ApplyFontTo(_yAxisTitle);
             ApplyFontTo(_xAxisTitle);
             ApplyFontTo(_meanLabel);
+            ApplyFontTo(_medianLabel);
             ApplyFontTo(_sigmaHighLabel);
             ApplyFontTo(_sigmaLowLabel);
             ApplyFontTo(_clipLabel);
@@ -269,9 +305,12 @@ namespace TimingShow.HUD
                 for (int i = 0; i < _yLabels.Length; i++) MarkDirty(_yLabels[i]);
             if (_xLabels != null)
                 for (int i = 0; i < _xLabels.Length; i++) MarkDirty(_xLabels[i]);
+            if (_legendLabels != null)
+                for (int i = 0; i < _legendLabels.Length; i++) MarkDirty(_legendLabels[i]);
             MarkDirty(_yAxisTitle);
             MarkDirty(_xAxisTitle);
             MarkDirty(_meanLabel);
+            MarkDirty(_medianLabel);
             MarkDirty(_sigmaHighLabel);
             MarkDirty(_sigmaLowLabel);
             MarkDirty(_clipLabel);
@@ -297,7 +336,7 @@ namespace TimingShow.HUD
             if (_stats != null && _stats.HasData)
             {
                 float maxCount = _stats.MaxBinCount;
-                float curveMax = _stats.HasCurve ? _stats.CurveMax : 0f;
+                float curveMax = _stats.HasCurve && (_isDelta || _showNormalFit) ? _stats.CurveMax : 0f;
                 float top = Mathf.Max(maxCount, curveMax);
                 if (!(top > 0f) || float.IsNaN(top) || float.IsInfinity(top)) top = 1f;
                 _yMax = top * 1.10f;
@@ -310,7 +349,7 @@ namespace TimingShow.HUD
 
             float left = labelWidth + gap + margin;
             float bottom = _fontSize * 1.30f + _fontSize * 1.30f + margin * 2f;
-            float topPad = _fontSize * 1.85f;
+            float topPad = _isDelta ? _fontSize * 1.85f : LayoutStackedHeader(width, height, pad);
             float right = gap + margin;
 
             float plotWidth = Mathf.Max(1f, width - pad * 2f - left - right);
@@ -319,9 +358,146 @@ namespace TimingShow.HUD
             _hasPlot = plotWidth > 4f && plotHeight > 4f;
         }
 
+        private float LayoutStackedHeader(float width, float height, float pad)
+        {
+            _legendEntries.Clear();
+            if (_stats == null || !_stats.HasData) return _fontSize * 1.85f;
+
+            BuildLegendEntries();
+            float lineHeight = _fontSize * 1.5f;
+            float swatch = Mathf.Max(6f, 8f * _uiScale);
+            float gap = 4f * _uiScale;
+            float entryGap = 12f * _uiScale;
+            float x = pad;
+            float top = height - pad;
+            int row = 0;
+            for (int i = 0; i < _legendEntries.Count; i++)
+            {
+                LegendEntry entry = _legendEntries[i];
+                float labelWidth = Mathf.Max(EstimateTextWidth(entry.Label, _fontSize * 0.9f), _fontSize * 2f) + 1f;
+                float entryWidth = swatch + gap + labelWidth;
+                if (x > pad && x + entryWidth > width - pad)
+                {
+                    row++;
+                    x = pad;
+                }
+
+                float rowTop = top - row * lineHeight;
+                entry.SwatchRect = new Rect(x, rowTop - (lineHeight + swatch) * 0.5f, swatch, swatch);
+                entry.LabelRect = new Rect(x + swatch + gap, rowTop - lineHeight, labelWidth, lineHeight);
+                x += entryWidth + entryGap;
+            }
+
+            if (_legendLabels != null)
+            {
+                for (int i = 0; i < _legendLabels.Length; i++)
+                {
+                    TextMeshProUGUI label = _legendLabels[i];
+                    if (label == null) continue;
+                    if (i >= _legendEntries.Count)
+                    {
+                        if (label.gameObject.activeSelf) label.gameObject.SetActive(false);
+                        continue;
+                    }
+
+                    LegendEntry entry = _legendEntries[i];
+                    if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
+                    SetText(label, entry.Label);
+                    label.color = TipTextColor;
+                    label.fontSize = _fontSize * 0.9f;
+                    label.alignment = TextAlignmentOptions.MidlineLeft;
+                    Place(label, new Vector2(entry.LabelRect.xMin, entry.LabelRect.center.y),
+                        new Vector2(entry.LabelRect.width, entry.LabelRect.height), new Vector2(0f, 0.5f));
+                }
+            }
+
+            return pad + (row + 1) * lineHeight + lineHeight + 4f * _uiScale;
+        }
+
+        private void BuildLegendEntries()
+        {
+            _legendEntries.Clear();
+            if (_stats == null || _stats.Series == null) return;
+
+            bool[] added = new bool[_stats.Series.Length];
+            for (int order = 0; order < JudgeOrder.Length; order++)
+            {
+                HitMan judge = (HitMan)JudgeOrder[order];
+                for (int i = 0; i < _stats.Series.Length; i++)
+                {
+                    if (added[i] || _stats.Series[i].Judge != judge) continue;
+                    AddLegendEntry(_stats.Series[i], added, i);
+                }
+            }
+
+            for (int i = 0; i < _stats.Series.Length; i++)
+            {
+                if (added[i]) continue;
+                AddLegendEntry(_stats.Series[i], added, i);
+            }
+        }
+
+        private void AddLegendEntry(DistributionSeries series, bool[] added, int index)
+        {
+            if (series == null || series.Total <= 0) return;
+            added[index] = true;
+            _legendEntries.Add(new LegendEntry
+            {
+                Judge = series.Judge,
+                Label = JudgeLabel(series.Judge),
+                Color = JudgeColor(series.Judge),
+                Series = series
+            });
+        }
+
+        private string JudgeLabel(HitMan judge)
+        {
+            switch (judge)
+            {
+                case HitMan.PerfectMinus:
+                    return _stats != null && _stats.IsR150 ? "PerfectMinus" : "Perfect";
+                default:
+                    return judge.ToString();
+            }
+        }
+
+        private static Color JudgeColor(HitMan judge)
+        {
+            switch (judge)
+            {
+                case HitMan.TooEarly: return new Color32(255, 0, 0, 255);
+                case HitMan.VeryEarly: return new Color32(255, 111, 78, 255);
+                case HitMan.EarlyPerfect: return new Color32(160, 255, 78, 255);
+                case HitMan.PerfectMinus: return new Color32(96, 255, 78, 255);
+                case HitMan.XPerfect: return new Color32(77, 204, 255, 255);
+                case HitMan.PerfectPlus: return new Color32(96, 255, 78, 255);
+                case HitMan.LatePerfect: return new Color32(160, 255, 78, 255);
+                case HitMan.VeryLate: return new Color32(255, 111, 78, 255);
+                case HitMan.TooLate: return new Color32(255, 0, 0, 255);
+                case HitMan.Multipress: return new Color32(0, 255, 237, 255);
+                case HitMan.FailMiss:
+                case HitMan.FailOverload:
+                case HitMan.OverPress:
+                case HitMan.FailedFloor: return new Color32(217, 88, 255, 255);
+                case HitMan.Auto: return new Color32(255, 255, 255, 255);
+                case HitMan.Midspin: return new Color32(136, 136, 136, 255);
+                default: return new Color32(204, 204, 204, 255);
+            }
+        }
+
         private void ApplyTextLayout(float width, float height)
         {
             if (!_initialized) return;
+            if (!_isDelta)
+            {
+                ApplyStackedTextLayout(width, height);
+                return;
+            }
+
+            _meanLabel.alignment = TextAlignmentOptions.BottomLeft;
+            SetActive(_medianLabel, false);
+            if (_legendLabels != null)
+                for (int i = 0; i < _legendLabels.Length; i++) SetActive(_legendLabels[i], false);
 
             bool hasData = _stats != null && _stats.HasData && _hasPlot;
             SetActive(_emptyLabel, !hasData);
@@ -432,6 +608,149 @@ namespace TimingShow.HUD
             }
         }
 
+        private void ApplyStackedTextLayout(float width, float height)
+        {
+            bool hasData = _stats != null && _stats.HasData && _hasPlot;
+            SetActive(_emptyLabel, !hasData);
+            SetActive(_yAxisTitle, hasData);
+            SetActive(_xAxisTitle, hasData);
+            for (int i = 0; i < YTickCount; i++) SetActive(_yLabels[i], hasData);
+            for (int i = 0; i < XTickCount; i++) SetActive(_xLabels[i], hasData);
+            for (int i = 0; i < LegendLabelMax; i++)
+                SetActive(_legendLabels[i], hasData && i < _legendEntries.Count && i < _legendLabels.Length);
+
+            if (!hasData)
+            {
+                SetText(_emptyLabel, i18n.T("LogGraph_DistNoData"));
+                _emptyLabel.color = AxisTextColor;
+                _emptyLabel.fontSize = _fontSize;
+                Place(_emptyLabel, new Vector2(width * 0.5f, height * 0.5f),
+                    new Vector2(Mathf.Max(40f, width - 20f), _fontSize * 2f), new Vector2(0.5f, 0.5f));
+                SetActive(_meanLabel, false);
+                SetActive(_medianLabel, false);
+                SetActive(_sigmaHighLabel, false);
+                SetActive(_sigmaLowLabel, false);
+                SetActive(_clipLabel, false);
+                return;
+            }
+
+            float axisMin = _stats.AxisMin;
+            float axisMax = _stats.AxisMax;
+            for (int i = 0; i < YTickCount; i++)
+            {
+                TextMeshProUGUI text = _yLabels[i];
+                float y = _plot.yMin + _plot.height * i / (YTickCount - 1);
+                Place(text, new Vector2(_plot.xMin - AxisLabelGap, y),
+                    new Vector2(Mathf.Max(30f, _labelWidth + 8f), _fontSize * 1.6f), new Vector2(1f, 0.5f));
+                SetText(text, YLabelContent(i));
+                text.color = AxisTextColor;
+                text.fontSize = _fontSize * 0.95f;
+            }
+
+            for (int i = 0; i < XTickCount; i++)
+            {
+                TextMeshProUGUI text = _xLabels[i];
+                float t = i / (float)(XTickCount - 1);
+                float x = _plot.xMin + _plot.width * t;
+                Place(text, new Vector2(x, _plot.yMin - 1f * _uiScale),
+                    new Vector2(_plot.width, _fontSize * 1.5f), new Vector2(0.5f, 1f));
+                SetText(text, FormatAxisValue(axisMin + (axisMax - axisMin) * t));
+                text.color = AxisTextColor;
+                text.fontSize = _fontSize * 0.95f;
+            }
+
+            SetText(_yAxisTitle, i18n.T("LogGraph_DistAxisCount"));
+            _yAxisTitle.color = AxisTextColor;
+            _yAxisTitle.fontSize = _fontSize * 0.95f;
+            Place(_yAxisTitle, new Vector2(_plot.xMin, _plot.yMax + 2f * _uiScale),
+                new Vector2(Mathf.Max(40f, _plot.width * 0.6f), _fontSize * 1.5f), new Vector2(0f, 0f));
+
+            SetText(_xAxisTitle, string.Format(i18n.T("LogGraph_DistAxisOffset"), UnitSuffix));
+            _xAxisTitle.color = AxisTextColor;
+            _xAxisTitle.fontSize = _fontSize * 0.95f;
+            Place(_xAxisTitle, new Vector2(_plot.center.x, _plot.yMin - _fontSize * 1.45f),
+                new Vector2(_plot.width, _fontSize * 1.5f), new Vector2(0.5f, 1f));
+
+            float mean = (float)_stats.Mean;
+            bool meanVisible = IsFinite(mean) && mean >= axisMin && mean <= axisMax;
+            SetActive(_meanLabel, meanVisible);
+            if (meanVisible)
+            {
+                string content = i18n.T("LogGraph_DistMean") + " " + FormatSignedValue(_stats.Mean) + UnitSuffix;
+                LayoutStackedTag(_meanLabel, mean, content, true, ref _meanTagRect);
+            }
+
+            float median = (float)_stats.Median;
+            bool medianVisible = IsFinite(median) && median >= axisMin && median <= axisMax;
+            SetActive(_medianLabel, medianVisible);
+            if (medianVisible)
+            {
+                string content = i18n.T("LogGraph_DistMedian") + " " + FormatSignedValue(_stats.Median) + UnitSuffix;
+                LayoutStackedTag(_medianLabel, median, content, false, ref _medianTagRect);
+            }
+
+            bool clipped = _stats.ClippedCount > 0;
+            SetActive(_clipLabel, clipped);
+            if (clipped)
+            {
+                SetText(_clipLabel, string.Format(i18n.T("LogGraph_DistClipped"), _stats.ClippedCount));
+                _clipLabel.color = ClipWarningColor;
+                _clipLabel.fontSize = _fontSize * 0.9f;
+                _clipLabel.alignment = TextAlignmentOptions.TopRight;
+                Place(_clipLabel, new Vector2(_plot.xMax, _plot.yMax + 2f * _uiScale),
+                    new Vector2(Mathf.Max(60f, _plot.width), _fontSize * 1.5f), new Vector2(1f, 0f));
+            }
+
+            SetActive(_sigmaHighLabel, false);
+            SetActive(_sigmaLowLabel, false);
+        }
+
+        private void LayoutStackedTag(TextMeshProUGUI label, float xValue, string content, bool top, ref Rect tagRect)
+        {
+            float fontSize = _fontSize * 0.92f;
+            float padX = 5f * _uiScale;
+            float tagHeight = _fontSize * 1.55f;
+            float tagWidth = Mathf.Min(Mathf.Max(_plot.width, 10f),
+                EstimateTextWidth(content, fontSize) + padX * 2f + 2f);
+            float x = XToPx(xValue) + 5f * _uiScale;
+            if (x + tagWidth > _plot.xMax - 2f * _uiScale)
+                x = XToPx(xValue) - 5f * _uiScale - tagWidth;
+            x = Mathf.Clamp(x, _plot.xMin + 2f * _uiScale,
+                Mathf.Max(_plot.xMin + 2f * _uiScale, _plot.xMax - tagWidth - 2f * _uiScale));
+            float y = top ? _plot.yMax - tagHeight - 2f * _uiScale : _plot.yMin + 2f * _uiScale;
+            tagRect = new Rect(x, y, tagWidth, tagHeight);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.color = TipTextColor;
+            label.fontSize = fontSize;
+            SetText(label, content);
+            Place(label, new Vector2(x + padX, y + tagHeight * 0.5f),
+                new Vector2(Mathf.Max(10f, tagWidth - padX), tagHeight), new Vector2(0f, 0.5f));
+        }
+
+        private static string FormatSignedValue(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) return "-";
+            string formatted = value.ToString("F2", CultureInfo.InvariantCulture);
+            return value >= 0.0 ? "+" + formatted : formatted;
+        }
+
+        internal bool CanShowNormalFit
+        {
+            get { return _stats != null && _stats.HasData && _stats.HasCurve && _stats.StdDev > 0.0; }
+        }
+
+        internal bool NormalFitActive
+        {
+            get { return _showNormalFit && CanShowNormalFit; }
+        }
+
+        internal void ToggleNormalFit()
+        {
+            if (_isDelta || !CanShowNormalFit) return;
+            _showNormalFit = !_showNormalFit;
+            InvalidateLayout();
+        }
+
         private void UpdateHover()
         {
             int bin = -1;
@@ -513,11 +832,34 @@ namespace TimingShow.HUD
 
             HistogramBin bin = _stats.Bins[_hoverBin];
             int valid = _stats.ValidCount > 0 ? _stats.ValidCount : 1;
-            float share = 100f * bin.Count / valid;
+            int binTotal = _stats.BinTotals != null && _hoverBin < _stats.BinTotals.Length
+                ? _stats.BinTotals[_hoverBin] : bin.Count;
+            float share = 100f * binTotal / valid;
 
             string line1 = string.Format(i18n.T("LogGraph_DistTipRange"), FormatValue(bin.Start), FormatValue(bin.End), UnitSuffix);
-            string line2 = string.Format(i18n.T("LogGraph_DistTipCount"), bin.Count, share.ToString("F1", CultureInfo.InvariantCulture));
-            string content = line1 + "\n" + line2;
+            string line2 = string.Format(i18n.T("LogGraph_DistTipCount"), binTotal, share.ToString("F1", CultureInfo.InvariantCulture));
+            StringBuilder builder = new StringBuilder(128);
+            builder.Append(line1).Append('\n').Append(line2);
+            float fallbackWidth = Mathf.Max(EstimateTextWidth(line1, _fontSize * 0.92f), EstimateTextWidth(line2, _fontSize * 0.92f));
+            int lineCount = 2;
+            if (!_isDelta)
+            {
+                for (int i = 0; i < _legendEntries.Count; i++)
+                {
+                    LegendEntry entry = _legendEntries[i];
+                    if (entry.Series == null || entry.Series.BinCounts == null
+                        || _hoverBin >= entry.Series.BinCounts.Length) continue;
+                    int count = entry.Series.BinCounts[_hoverBin];
+                    if (count <= 0) continue;
+                    string shareText = (100f * count / Mathf.Max(1, binTotal)).ToString("F1", CultureInfo.InvariantCulture);
+                    string line = "<color=#" + ColorUtility.ToHtmlStringRGB(entry.Color) + ">" + entry.Label
+                        + "  " + count.ToString(CultureInfo.InvariantCulture) + " (" + shareText + "%)</color>";
+                    builder.Append('\n').Append(line);
+                    fallbackWidth = Mathf.Max(fallbackWidth, EstimateTextWidth(entry.Label, _fontSize * 0.92f) + 60f);
+                    lineCount++;
+                }
+            }
+            string content = builder.ToString();
 
             float tipFontSize = _fontSize * 0.92f;
             SetText(_tipLabel, content);
@@ -537,8 +879,8 @@ namespace TimingShow.HUD
             }
             else
             {
-                contentWidth = Mathf.Max(EstimateTextWidth(line1, tipFontSize), EstimateTextWidth(line2, tipFontSize));
-                contentHeight = tipFontSize * 2.2f;
+                contentWidth = fallbackWidth;
+                contentHeight = tipFontSize * (lineCount * 1.2f);
             }
 
             float boxWidth = contentWidth + padX * 2f;
@@ -635,6 +977,139 @@ namespace TimingShow.HUD
             return _plot.yMin + Mathf.Clamp01(count / _yMax) * _plot.height;
         }
 
+        private void PopulateStackedMesh(VertexHelper vh)
+        {
+            if (_stats.HasCentralZone && _stats.CentralZoneHalfWidth > 0f)
+            {
+                float bandLeft = XToPx(-_stats.CentralZoneHalfWidth);
+                float bandRight = XToPx(_stats.CentralZoneHalfWidth);
+                DrawQuad(vh, new Vector2(bandLeft, _plot.yMin), new Vector2(bandRight, _plot.yMax), CentralZoneColor);
+            }
+
+            Color grid = GridColor;
+            grid.a *= 0.75f;
+            float gridHalf = 0.6f * _uiScale;
+            for (int i = 0; i <= YGridDivisions; i++)
+            {
+                float y = _plot.yMin + _plot.height * i / YGridDivisions;
+                DrawSegment(vh, new Vector2(_plot.xMin, y), new Vector2(_plot.xMax, y), gridHalf, grid);
+            }
+            for (int i = 0; i < XTickCount; i++)
+            {
+                float x = _plot.xMin + _plot.width * i / (XTickCount - 1);
+                DrawSegment(vh, new Vector2(x, _plot.yMin), new Vector2(x, _plot.yMax), gridHalf, grid);
+            }
+
+            HistogramBin[] bins = _stats.Bins;
+            int[] totals = _stats.BinTotals;
+            for (int i = 0; i < bins.Length; i++)
+            {
+                int total = totals != null && i < totals.Length ? totals[i] : bins[i].Count;
+                if (total <= 0) continue;
+                float x0;
+                float x1;
+                if (!BinXRange(i, out x0, out x1)) continue;
+                float gap = (x1 - x0) * 0.03f;
+                float left = x0 + gap;
+                float right = x1 - gap;
+                bool hovered = i == _hoverBin;
+                float bottom = _plot.yMin;
+                int cumulative = 0;
+                for (int s = 0; s < _legendEntries.Count; s++)
+                {
+                    LegendEntry entry = _legendEntries[s];
+                    if (entry.Series == null || entry.Series.BinCounts == null
+                        || i >= entry.Series.BinCounts.Length) continue;
+                    int count = entry.Series.BinCounts[i];
+                    if (count <= 0) continue;
+                    cumulative += count;
+                    float top = YToPx(cumulative);
+                    Color color = hovered ? Color.Lerp(entry.Color, Color.white, 0.16f) : entry.Color;
+                    color.a = 1f;
+                    DrawQuad(vh, new Vector2(left, bottom), new Vector2(right, top), color);
+                    bottom = top;
+                }
+            }
+
+            if (_showNormalFit && CanShowNormalFit && _stats.CurveX != null && _stats.CurveY != null)
+            {
+                int count = Mathf.Min(_stats.CurveX.Length, _stats.CurveY.Length);
+                Vector2 previous = Vector2.zero;
+                bool hasPrevious = false;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 point = new Vector2(XToPx(_stats.CurveX[i]), YToPx(_stats.CurveY[i]));
+                    if (hasPrevious) DrawSegment(vh, previous, point, 1.125f * _uiScale, CurveColor);
+                    previous = point;
+                    hasPrevious = true;
+                }
+            }
+
+            float axisMin = _stats.AxisMin;
+            float axisMax = _stats.AxisMax;
+            if (0f >= axisMin && 0f <= axisMax)
+            {
+                float zeroX = XToPx(0f);
+                DrawSegment(vh, new Vector2(zeroX, _plot.yMin), new Vector2(zeroX, _plot.yMax),
+                    0.625f * _uiScale, new Color(1f, 1f, 1f, 0.78f));
+            }
+
+            float mean = (float)_stats.Mean;
+            bool meanVisible = IsFinite(mean) && mean >= axisMin && mean <= axisMax;
+            if (meanVisible)
+            {
+                float meanX = XToPx(mean);
+                DrawSegment(vh, new Vector2(meanX, _plot.yMin), new Vector2(meanX, _plot.yMax),
+                    1f * _uiScale, MeanLineColor);
+            }
+
+            float median = (float)_stats.Median;
+            bool medianVisible = IsFinite(median) && median >= axisMin && median <= axisMax;
+            if (medianVisible)
+                DrawDashedVertical(vh, XToPx(median), 5f * _uiScale, 4f * _uiScale, 0.875f * _uiScale, MedianLineColor);
+
+            if (meanVisible)
+                DrawQuad(vh, new Vector2(_meanTagRect.xMin, _meanTagRect.yMin),
+                    new Vector2(_meanTagRect.xMax, _meanTagRect.yMax), MeanTagColor);
+            if (medianVisible)
+                DrawQuad(vh, new Vector2(_medianTagRect.xMin, _medianTagRect.yMin),
+                    new Vector2(_medianTagRect.xMax, _medianTagRect.yMax), MedianTagColor);
+
+            Color frame = GridColor;
+            frame.a = Mathf.Clamp01(frame.a);
+            float frameHalf = 0.7f * _uiScale;
+            Vector2 bl = new Vector2(_plot.xMin, _plot.yMin);
+            Vector2 br = new Vector2(_plot.xMax, _plot.yMin);
+            Vector2 tr = new Vector2(_plot.xMax, _plot.yMax);
+            Vector2 tl = new Vector2(_plot.xMin, _plot.yMax);
+            DrawSegment(vh, bl, br, frameHalf, frame);
+            DrawSegment(vh, br, tr, frameHalf, frame);
+            DrawSegment(vh, tr, tl, frameHalf, frame);
+            DrawSegment(vh, tl, bl, frameHalf, frame);
+
+            for (int i = 0; i < _legendEntries.Count; i++)
+            {
+                LegendEntry entry = _legendEntries[i];
+                DrawCircle(vh, entry.SwatchRect.center, entry.SwatchRect.width * 0.5f, entry.Color);
+            }
+
+            if (_hoverBin >= 0 && _tipMax.x > _tipMin.x && _tipMax.y > _tipMin.y)
+            {
+                DrawQuad(vh, _tipMin, _tipMax, TipBgColor);
+                Color tipBorder = GridColor;
+                tipBorder.a = 0.75f;
+                float tipHalf = 0.6f * _uiScale;
+                Vector2 tipBl = new Vector2(_tipMin.x, _tipMin.y);
+                Vector2 tipBr = new Vector2(_tipMax.x, _tipMin.y);
+                Vector2 tipTr = new Vector2(_tipMax.x, _tipMax.y);
+                Vector2 tipTl = new Vector2(_tipMin.x, _tipMax.y);
+                DrawSegment(vh, tipBl, tipBr, tipHalf, tipBorder);
+                DrawSegment(vh, tipBr, tipTr, tipHalf, tipBorder);
+                DrawSegment(vh, tipTr, tipTl, tipHalf, tipBorder);
+                DrawSegment(vh, tipTl, tipBl, tipHalf, tipBorder);
+            }
+        }
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -654,6 +1129,12 @@ namespace TimingShow.HUD
             float axisMax = _stats.AxisMax;
             float axisSpan = axisMax - axisMin;
             if (!IsFinite(axisSpan) || !(axisSpan > 0f)) return;
+
+            if (!_isDelta)
+            {
+                PopulateStackedMesh(vh);
+                return;
+            }
 
             Color grid = GridColor;
             grid.a *= 0.75f;
@@ -796,6 +1277,21 @@ namespace TimingShow.HUD
             vh.AddVert(new Vector3(max.x, min.y), color, Vector2.zero);
             vh.AddTriangle(start, start + 1, start + 2);
             vh.AddTriangle(start, start + 2, start + 3);
+        }
+
+        private static void DrawCircle(VertexHelper vh, Vector2 center, float radius, Color color)
+        {
+            if (!IsFinite(center) || !(radius > 0.1f)) return;
+            const int segments = 20;
+            int start = vh.currentVertCount;
+            vh.AddVert(new Vector3(center.x, center.y), color, Vector2.zero);
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = 2f * Mathf.PI * i / segments;
+                vh.AddVert(new Vector3(center.x + Mathf.Cos(angle) * radius, center.y + Mathf.Sin(angle) * radius), color, Vector2.zero);
+            }
+            for (int i = 0; i < segments; i++)
+                vh.AddTriangle(start, start + 1 + i, start + 1 + (i + 1) % segments);
         }
 
         private static void DrawSegment(VertexHelper vh, Vector2 from, Vector2 to, float halfWidth, Color color)

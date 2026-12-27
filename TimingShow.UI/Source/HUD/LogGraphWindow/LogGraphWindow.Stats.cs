@@ -24,11 +24,22 @@ namespace TimingShow.HUD.LogGraphWindow
             "LogGraph_DistMean",
             "LogGraph_DistStdDev",
             "LogGraph_DistSkewness",
-            "LogGraph_DistKurtosis"
+            "LogGraph_DistKurtosis",
+            "LogGraph_DistMedian",
+            "LogGraph_DistXPerfectRate",
+            "LogGraph_DistCentralZone",
+            "LogGraph_DistNonXPerfectEarly"
         };
 
-        private static readonly string[] StatsActionLabelKeys =
+        private static readonly string[] BaseStatsActionLabelKeys =
         {
+            "LogGraph_StatsImport",
+            "LogGraph_StatsResetScale"
+        };
+
+        private static readonly string[] DistributionStatsActionLabelKeys =
+        {
+            "LogGraph_DistNormalFit",
             "LogGraph_StatsImport",
             "LogGraph_StatsResetScale",
             "LogGraph_StatsNoClip"
@@ -40,7 +51,8 @@ namespace TimingShow.HUD.LogGraphWindow
 
             for (int i = 0; i < StatsRowCount; i++)
             {
-                _statLabels[i] = CreateStatsText(parent, "StatLabel" + i, (i18n.T(StatLabelKeys[i]) ?? "").ToUpperInvariant(), StatsLabelFontSize, StatsLabelColor, font);
+                string key = i < StatLabelKeys.Length ? StatLabelKeys[i] : "";
+                _statLabels[i] = CreateStatsText(parent, "StatLabel" + i, (i18n.T(key) ?? "").ToUpperInvariant(), StatsLabelFontSize, StatsLabelColor, font);
                 _statValues[i] = CreateStatsText(parent, "StatValue" + i, "", StatsValueFontSize, StatsValueColor, font);
             }
 
@@ -108,6 +120,8 @@ namespace TimingShow.HUD.LogGraphWindow
                     UpdateStatTexts();
                     break;
             }
+
+            SetStatsSidebarVisible(StatsVisible);
         }
 
         private void ComputeStats()
@@ -167,8 +181,10 @@ namespace TimingShow.HUD.LogGraphWindow
                 }
             }
 
+            bool isAngle = _data != null && _data.IsAngle;
+            bool isR150 = _data != null && string.Equals(_data.HitMarginVersionText, "r150", StringComparison.OrdinalIgnoreCase);
             _distributionStats = DistributionStats.Compute(FilteredSamples(samples), DistributionStats.DefaultBinCount,
-                !_distributionNoClip);
+                !_distributionNoClip, isAngle, isR150);
             _statsComputed = true;
         }
 
@@ -224,6 +240,7 @@ namespace TimingShow.HUD.LogGraphWindow
             }
 
             for (int i = 0; i < 4; i++) SetStatsText(_statValues[i], _statTexts[i]);
+            for (int i = 4; i < StatsRowCount; i++) SetStatsText(_statValues[i], "");
         }
 
         private static string ComputeRatioText(int total, int normalPerfect, int perfectFamily, int xPerfect, int ratioMode, int ratioDigits)
@@ -276,7 +293,8 @@ namespace TimingShow.HUD.LogGraphWindow
             for (int i = 0; i < StatsRowCount; i++)
             {
                 if (_statLabels[i] == null) continue;
-                SetStatsText(_statLabels[i], (i18n.T(StatLabelKeys[i]) ?? "").ToUpperInvariant());
+                string key = i < StatLabelKeys.Length ? StatLabelKeys[i] : "";
+                SetStatsText(_statLabels[i], (i18n.T(key) ?? "").ToUpperInvariant());
             }
 
             SetStatsText(_statsTitleText, i18n.T("LogGraph_StatsTitle"));
@@ -299,12 +317,18 @@ namespace TimingShow.HUD.LogGraphWindow
             values[1] = hasData ? FormatStat(stats.StdDev, 2) + unit : "-";
             values[2] = hasData ? FormatStat(stats.Skewness, 3) : "-";
             values[3] = hasData ? FormatStat(stats.ExcessKurtosis, 3) : "-";
+            int valid = hasData ? stats.ValidCount : 0;
+            values[4] = hasData ? FormatStat(stats.Median, 2) + unit : "-";
+            values[5] = hasData && valid > 0 ? FormatStat(100.0 * stats.XPerfectCount / valid, 2) + "%" : "-";
+            values[6] = hasData && stats.HasCentralZone && valid > 0
+                ? FormatStat(100.0 * stats.CentralZoneCount / valid, 2) + "%" : "-";
+            values[7] = hasData && valid > 0
+                ? FormatStat(100.0 * stats.NonXPerfectEarlyCount / valid, 2) + "%" : "-";
 
             for (int i = 0; i < StatsRowCount; i++) SetStatsText(_statValues[i], values[i]);
 
             if (_statsTitleText != null)
             {
-                int valid = hasData ? stats.ValidCount : 0;
                 int clipped = hasData ? stats.ClippedCount : 0;
                 string title = string.Format(i18n.T("LogGraph_DistSampleCount"), valid);
                 if (clipped > 0) title = title + "  |  " + string.Format(i18n.T("LogGraph_DistClipped"), clipped);
@@ -428,6 +452,26 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void ExecuteStatsAction(int index)
         {
+            if (_view == GraphView.Distribution)
+            {
+                switch (index)
+                {
+                    case DistributionActionNormalFit:
+                        ToggleDistributionNormalFit();
+                        break;
+                    case DistributionActionImport:
+                        ImportLogFile();
+                        break;
+                    case DistributionActionResetScale:
+                        ResetUiScale();
+                        break;
+                    case DistributionActionNoClip:
+                        ToggleDistributionNoClip();
+                        break;
+                }
+                return;
+            }
+
             switch (index)
             {
                 case 0:
@@ -435,9 +479,6 @@ namespace TimingShow.HUD.LogGraphWindow
                     break;
                 case 1:
                     ResetUiScale();
-                    break;
-                case 2:
-                    ToggleDistributionNoClip();
                     break;
             }
         }
@@ -482,6 +523,15 @@ namespace TimingShow.HUD.LogGraphWindow
             RefreshStats();
             if (_windowRect != null) ApplyLayout(_windowRect.sizeDelta, _windowRect.anchoredPosition);
             Trace("stats action: clipping " + (_distributionNoClip ? "enabled" : "disabled"));
+        }
+
+        private void ToggleDistributionNormalFit()
+        {
+            if (_view != GraphView.Distribution || _distributionDrawer == null) return;
+
+            _distributionDrawer.ToggleNormalFit();
+            if (_windowRect != null) ApplyLayout(_windowRect.sizeDelta, _windowRect.anchoredPosition);
+            Trace("stats action: normal fit");
         }
 
         private string UnitSuffix

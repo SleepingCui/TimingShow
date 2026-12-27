@@ -80,11 +80,12 @@ namespace TimingShow.HUD.LogGraphWindow
 
             for (int i = 0; i < StatsRowCount; i++)
             {
-                if (_statLabels[i] != null && _statLabels[i].gameObject.activeSelf != visible)
-                    _statLabels[i].gameObject.SetActive(visible);
+                bool rowVisible = visible && i < ActiveStatsRowCount;
+                if (_statLabels[i] != null && _statLabels[i].gameObject.activeSelf != rowVisible)
+                    _statLabels[i].gameObject.SetActive(rowVisible);
 
-                if (_statValues[i] != null && _statValues[i].gameObject.activeSelf != visible)
-                    _statValues[i].gameObject.SetActive(visible);
+                if (_statValues[i] != null && _statValues[i].gameObject.activeSelf != rowVisible)
+                    _statValues[i].gameObject.SetActive(rowVisible);
             }
 
             if (!visible)
@@ -348,7 +349,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (!StatsVisible) return -1;
 
             Rect[] actions = StatsActionRects(SidebarRect(size.x, size.y, true), UiScale,
-                StatsActionCount(_view == GraphView.Distribution));
+                StatsActionCount(_view == GraphView.Distribution), ActiveStatsRowCount);
             if (actions == null) return -1;
 
             for (int i = 0; i < actions.Length; i++)
