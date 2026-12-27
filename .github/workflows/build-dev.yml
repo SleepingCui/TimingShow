@@ -27,6 +27,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      - name: Record build start
+        shell: pwsh
+        run: |
+          "BUILD_STARTED_UTC=$([DateTimeOffset]::UtcNow.ToString('o'))" >> $env:GITHUB_ENV
+
       - name: Checkout TimingShow
         uses: actions/checkout@v4
         with:
@@ -152,6 +157,7 @@ jobs:
           retention-days: 14
 
       - name: Publish preview release
+        id: publish
         if: ${{ inputs.branch == 'master' }}
         shell: pwsh
         env:
@@ -210,3 +216,75 @@ jobs:
 
           "### Preview $tag published" >> $env:GITHUB_STEP_SUMMARY
           "Repository: https://raw.githubusercontent.com/$env:PREVIEW_REPOSITORY/$env:PREVIEW_BRANCH/Repository.json" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Remove previous preview releases and tags
+        id: cleanup
+        if: ${{ inputs.branch == 'master' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.TS_CI }}
+          PREVIEW_TAG: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uri = "repos/$env:PREVIEW_REPOSITORY/contents/Repository.json?ref=$env:PREVIEW_BRANCH"
+          $encoded = gh api $uri --jq .content
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to read the published manifest.' }
+          $manifest = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($encoded -join ''))) | ConvertFrom-Json
+          $entries = @($manifest.Releases)
+          if ($entries.Count -ne 2 -or @($entries | Where-Object { $_.Version -ne $env:PREVIEW_TAG -or $_.DownloadUrl -notlike "*/releases/download/$env:PREVIEW_TAG/*" }).Count -gt 0) {
+            throw 'The published manifest does not reference the new version. Cleanup stopped.'
+          }
+
+          $releasePages = gh api --paginate --slurp "repos/$env:PREVIEW_REPOSITORY/releases?per_page=100" | ConvertFrom-Json -NoEnumerate
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to list releases.' }
+          foreach ($page in $releasePages) {
+            foreach ($release in $page) {
+              if ($release.tag_name -eq $env:PREVIEW_TAG) { continue }
+              Write-Host "Removing release and tag $($release.tag_name)"
+              gh release delete $release.tag_name --repo $env:PREVIEW_REPOSITORY --cleanup-tag --yes
+              if ($LASTEXITCODE -ne 0) { throw "Failed to remove release $($release.tag_name)." }
+            }
+          }
+
+          $tagPages = gh api --paginate --slurp "repos/$env:PREVIEW_REPOSITORY/tags?per_page=100" | ConvertFrom-Json -NoEnumerate
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to list tags.' }
+          foreach ($page in $tagPages) {
+            foreach ($tag in $page) {
+              if ($tag.name -eq $env:PREVIEW_TAG) { continue }
+              $name = [Uri]::EscapeDataString($tag.name)
+              Write-Host "Removing remaining tag $($tag.name)"
+              gh api --method DELETE "repos/$env:PREVIEW_REPOSITORY/git/refs/tags/$name"
+              if ($LASTEXITCODE -ne 0) { throw "Failed to remove tag $($tag.name)." }
+            }
+          }
+
+      - name: Write build summary
+        if: ${{ always() && steps.repository.outcome == 'success' }}
+        shell: pwsh
+        env:
+          MANIFEST_PATH: ${{ steps.repository.outputs.path }}
+          PREVIEW_TAG: ${{ steps.version.outputs.version }}
+          BUILD_BRANCH: ${{ inputs.branch }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          CLEANUP_OUTCOME: ${{ steps.cleanup.outcome }}
+        run: |
+          $now = [DateTimeOffset]::UtcNow
+          $started = [DateTimeOffset]::Parse($env:BUILD_STARTED_UTC)
+          $commit = git rev-parse HEAD
+          $manifest = Get-Content -LiteralPath $env:MANIFEST_PATH -Raw | ConvertFrom-Json
+          "### TimingShow CI $env:PREVIEW_TAG" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "- Branch: $env:BUILD_BRANCH" >> $env:GITHUB_STEP_SUMMARY
+          "- Commit: $commit" >> $env:GITHUB_STEP_SUMMARY
+          "- Publish: $env:PUBLISH_OUTCOME" >> $env:GITHUB_STEP_SUMMARY
+          "- Cleanup: $env:CLEANUP_OUTCOME" >> $env:GITHUB_STEP_SUMMARY
+          "- Started (UTC): $($started.ToString('yyyy-MM-dd HH:mm:ss'))" >> $env:GITHUB_STEP_SUMMARY
+          "- Summary time (UTC): $($now.ToString('yyyy-MM-dd HH:mm:ss'))" >> $env:GITHUB_STEP_SUMMARY
+          "- Elapsed: $([Math]::Round(($now - $started).TotalSeconds, 1)) s" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          '| Name | Size (bytes) | SHA-256 |' >> $env:GITHUB_STEP_SUMMARY
+          '| --- | ---: | --- |' >> $env:GITHUB_STEP_SUMMARY
+          foreach ($entry in $manifest.Releases) {
+            $name = ($entry.DownloadUrl -split '/')[-1]
+            "| $name | $($entry.Size) | $($entry.Sha256) |" >> $env:GITHUB_STEP_SUMMARY
+          }
