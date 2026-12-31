@@ -336,6 +336,7 @@ namespace TimingShow
             Map("Advanced.AnalyzerBridge.Enabled", nameof(Settings.AnalyzerBridgeEnabled));
             Map("Advanced.AnalyzerBridge.Port", nameof(Settings.AnalyzerBridgePort));
             Map("Advanced.AnalyzerBridge.TimeoutSec", nameof(Settings.AnalyzerBridgeTimeoutSec));
+            Map("Advanced.JipperOverlayerTags.Enabled", nameof(Settings.JipperOverlayerTagsEnabled));
             Map("Advanced.LiveServer.Enabled", nameof(Settings.LiveServerEnabled));
             Map("Advanced.LiveServer.Address", nameof(Settings.LiveServerAddress));
             Map("Advanced.LiveServer.Port", nameof(Settings.LiveServerPort));

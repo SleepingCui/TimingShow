@@ -515,6 +515,8 @@
     "Label_ThemeElement": "Control Color",
     "Label_ThemeText": "Text Color",
     "Btn_ThemeReset": "Restore Default Theme",
-    "Hint_ThemeApply": "Changes apply immediately"
+    "Hint_ThemeApply": "Changes apply immediately",
+    "Toggle_JipperOverlayerTags": "Enable JipperOverlayer tags",
+    "Desc_JipperOverlayerTags": "Register TimingShow values as tags in JipperOverlayer overlays"
   }
 }

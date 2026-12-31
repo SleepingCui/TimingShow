@@ -495,6 +495,8 @@
     "Label_ThemeElement": "控件底色",
     "Label_ThemeText": "文字色",
     "Btn_ThemeReset": "恢复默认主题",
-    "Hint_ThemeApply": "修改后立即生效"
+    "Hint_ThemeApply": "修改后立即生效",
+    "Toggle_JipperOverlayerTags": "启用 JipperOverlayer 标签",
+    "Desc_JipperOverlayerTags": "将 TimingShow 数据注册为 JipperOverlayer 叠加层标签"
   }
 }

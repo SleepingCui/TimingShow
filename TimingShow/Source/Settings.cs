@@ -293,6 +293,8 @@ namespace TimingShow
         public int AnalyzerBridgePort;
         public int AnalyzerBridgeTimeoutSec = LogAnalyzerBridge.DefaultTimeoutSeconds;
 
+        public bool JipperOverlayerTagsEnabled;
+
         public bool LiveServerEnabled;
         public string LiveServerAddress = LiveHitServer.DefaultAddress;
         public int LiveServerPort = LiveHitServer.DefaultPort;
@@ -369,7 +371,7 @@ namespace TimingShow
         public const int MinScatterRenderPoints = 20;
         public const int DefaultScatterRenderPoints = 3000;
         public const int MaxScatterRenderPoints = 6000;
-        public const int CurrentSettingsVersion = 17;
+        public const int CurrentSettingsVersion = 18;
         public const string UpdateChannelStable = "stable";
         public const string UpdateChannelPreview = "preview";
         public const string UpdateChannelCustom = "custom";

@@ -39,6 +39,7 @@ namespace TimingShow
             if (ModContext.IsEnabled) return;
             ModContext.IsEnabled = true;
             Patch();
+            Bridge.JipperOverlayerBridge.ApplySettings();
             SessionReport.SessionReportHotkey.EnsureHost();
             Ui.UiBridge.SetEnabled(true);
             Bridge.LiveHitServer.ApplySettings();
@@ -65,6 +66,7 @@ namespace TimingShow
         public static void Disable()
         {
             ModContext.IsEnabled = false;
+            Bridge.JipperOverlayerBridge.Stop();
             Bridge.LiveHitServer.Stop();
             Patches.InputPatches.Uninstall(ModContext.HarmonyInstance);
             Diagnostics.CrashInspector.Uninstall(ModContext.HarmonyInstance);
@@ -108,6 +110,7 @@ namespace TimingShow
                 return;
             }
             ModContext.Settings.Save(ModContext.DataDirectory);
+            Bridge.JipperOverlayerBridge.ApplySettings();
             Bridge.LiveHitServer.ApplySettings();
         }
     }

@@ -636,6 +636,13 @@ namespace TimingShow.Options
                         else InputPatches.Install(ModContext.HarmonyInstance);
                     }
 
+                    bool jipperTagsEnabled = NewUIWidgets.Toggle("Toggle_JipperOverlayerTags", s.JipperOverlayerTagsEnabled, "Desc_JipperOverlayerTags");
+                    if (jipperTagsEnabled != s.JipperOverlayerTagsEnabled)
+                    {
+                        s.JipperOverlayerTagsEnabled = jipperTagsEnabled;
+                        JipperOverlayerBridge.ApplySettings();
+                    }
+
                     bool previousAnalyzerEnabled = s.AnalyzerBridgeEnabled;
                     s.AnalyzerBridgeEnabled = NewUIWidgets.Toggle("Toggle_AnalyzerBridge", s.AnalyzerBridgeEnabled, "Desc_AnalyzerBridge");
                     if (previousAnalyzerEnabled && !s.AnalyzerBridgeEnabled) LogAnalyzerBridge.Stop();

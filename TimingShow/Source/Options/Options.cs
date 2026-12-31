@@ -698,6 +698,20 @@ namespace TimingShow.Options
 
                 GUILayout.Space(5);
 
+                bool jipperTagsEnabled = ToggleWithDescription(
+                ModContext.Settings.JipperOverlayerTagsEnabled,
+                "Toggle_JipperOverlayerTags",
+                "Desc_JipperOverlayerTags",
+                indent: 0f
+                );
+                if (jipperTagsEnabled != ModContext.Settings.JipperOverlayerTagsEnabled)
+                {
+                ModContext.Settings.JipperOverlayerTagsEnabled = jipperTagsEnabled;
+                JipperOverlayerBridge.ApplySettings();
+                }
+
+                GUILayout.Space(5);
+
                 bool previousAnalyzerEnabled = ModContext.Settings.AnalyzerBridgeEnabled;
                 bool analyzerEnabled = ToggleWithDescription(
                 ModContext.Settings.AnalyzerBridgeEnabled,
