@@ -670,7 +670,7 @@ namespace TimingShow.Bridge
         {
             var builder = new StringBuilder(192);
             builder.Append("{\"t\":\"hit\",\"seq\":").Append(seq).Append(",\"session\":").Append(_session).Append(",\"p\":").Append(playerId).Append(",\"d\":[");
-            double songTime = ModContext.LastSongTimeMs;
+            double songTime = Players.Get(playerId).LastSongTimeMs;
             if (double.IsNaN(songTime) || double.IsInfinity(songTime) || songTime < 0) builder.Append("null");
             else builder.Append(songTime.ToString("F3", CultureInfo.InvariantCulture));
             builder.Append(',').Append((_sessionAngle ? angle : timing).ToString("F" + precision, CultureInfo.InvariantCulture));

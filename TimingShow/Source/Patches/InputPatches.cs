@@ -186,9 +186,9 @@ namespace TimingShow.Patches
             return BlockKeys(key, ref __result);
         }
 
-        private static bool GetKeyName(ref bool __result)
+        private static bool GetKeyName(string name, ref bool __result)
         {
-            return BlockKeys(ref __result);
+            return BlockKeys(name, ref __result);
         }
 
         private static bool GetKeyDownCode(KeyCode key, ref bool __result)
@@ -196,9 +196,9 @@ namespace TimingShow.Patches
             return BlockKeys(key, ref __result);
         }
 
-        private static bool GetKeyDownName(ref bool __result)
+        private static bool GetKeyDownName(string name, ref bool __result)
         {
-            return BlockKeys(ref __result);
+            return BlockKeys(name, ref __result);
         }
 
         private static bool GetKeyUpCode(KeyCode key, ref bool __result)
@@ -206,9 +206,9 @@ namespace TimingShow.Patches
             return BlockKeys(key, ref __result);
         }
 
-        private static bool GetKeyUpName(ref bool __result)
+        private static bool GetKeyUpName(string name, ref bool __result)
         {
-            return BlockKeys(ref __result);
+            return BlockKeys(name, ref __result);
         }
 
         private static bool GetButton(ref bool __result)
@@ -268,6 +268,20 @@ namespace TimingShow.Patches
             if (!InputGate.BlocksKeys) return true;
             __result = false;
             return false;
+        }
+
+        private static bool BlockKeys(string name, ref bool __result)
+        {
+            if (IsConfigKeyName(name)) return true;
+            if (!InputGate.BlocksKeys) return true;
+            __result = false;
+            return false;
+        }
+
+        private static bool IsConfigKeyName(string name)
+        {
+            return string.Equals(name, "f9", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "f10", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool BlockPointer(ref bool __result)

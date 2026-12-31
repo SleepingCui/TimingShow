@@ -1,6 +1,7 @@
 using HarmonyLib;
 using System;
 using System.Diagnostics;
+using System.Reflection;
 using UnityEngine.SceneManagement;
 using static TimingShow.Patches.TimingCalcPatches;
 using TimingShow.HUD;
@@ -13,6 +14,8 @@ namespace TimingShow.Patches
     {
         private static readonly Stopwatch SessionTimer = new Stopwatch();
         private static bool _isGamePaused;
+        private static bool _applicationQuitHooked;
+        private static readonly FieldInfo WinTimeField = typeof(scrController).GetField("winTime", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
         public static double GetSessionTimeMs()
         {
@@ -72,6 +75,11 @@ namespace TimingShow.Patches
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            if (!_applicationQuitHooked)
+            {
+                _applicationQuitHooked = true;
+                UnityEngine.Application.quitting += OnApplicationQuitting;
+            }
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -82,6 +90,12 @@ namespace TimingShow.Patches
                 return;
 
             LevelEditor.EditorHitSnapshot.ClearPending();
+            EndSession();
+        }
+
+        private static void OnApplicationQuitting()
+        {
+            if (!ModContext.IsEnabled) return;
             EndSession();
         }
 
@@ -223,14 +237,60 @@ namespace TimingShow.Patches
             }
         }
 
+        [HarmonyPatch(typeof(scrMarginTracker), "Reset")]
+        public static class MarginTrackerResetPatch
+        {
+            public static void Postfix(scrMarginTracker __instance)
+            {
+                if (!ModContext.IsEnabled || !ModContext.IsPlaying) return;
+                int playerId = Players.ResolvePlayerId(__instance);
+                Players.Get(playerId).ResetSession();
+                ModContext.TrimXAccHistory(playerId, 0);
+                ModContext.TrimTimingScatterSamplesForPlayer(playerId, 0);
+                MarginTrackerAddHitPatch.SyncFromTracker(__instance);
+                ModContext.UIDirty = true;
+            }
+        }
+
         // ckpoint
         [HarmonyPatch(typeof(scrMarginTracker), "RevertToLastCheckpoint")]
         public static class MarginTrackerRevertPatch
         {
             public static void Postfix(scrMarginTracker __instance)
             {
-                ModContext.ClearTimingScatterSamples();
+                if (!ModContext.IsEnabled || !ModContext.IsPlaying) return;
+                int playerId = Players.ResolvePlayerId(__instance);
+                PlayerSession player = Players.Get(playerId);
+                int keptHits = (int)__instance.GetTotalHits();
+                int xAccCount;
+                int scatterCount;
+                if (player.RestoreToHit(keptHits, out xAccCount, out scatterCount))
+                {
+                    ModContext.TrimXAccHistory(playerId, xAccCount);
+                    ModContext.TrimTimingScatterSamplesForPlayer(playerId, scatterCount);
+                }
+                else
+                {
+                    ModContext.ClearTimingScatterSamples();
+                }
                 MarginTrackerAddHitPatch.SyncFromTracker(__instance);
+                ModContext.UIDirty = true;
+            }
+        }
+
+        [HarmonyPatch(typeof(scrMarginTracker), "RegisterDeadTiles")]
+        public static class MarginTrackerDeadTilesPatch
+        {
+            public static void Postfix(scrMarginTracker __instance)
+            {
+                if (!ModContext.IsEnabled || !ModContext.IsPlaying) return;
+                int playerId = Players.ResolvePlayerId(__instance);
+                Players.Get(playerId).RecordHits(
+                    (int)__instance.GetTotalHits(),
+                    ModContext.FullXAccHistory[playerId].Count,
+                    ModContext.CountTimingScatterSamplesForPlayer(playerId));
+                MarginTrackerAddHitPatch.SyncFromTracker(__instance);
+                ModContext.UIDirty = true;
             }
         }
 
@@ -238,16 +298,38 @@ namespace TimingShow.Patches
         [HarmonyPatch(typeof(scrController), "Fail2Action")]
         public static class FailPatch
         {
-            public static void Postfix()
+            public static void Prefix(scrController __instance, out bool __state)
             {
-                if (!ModContext.IsPlaying || !IsPlayableScene()) return;
+                __state = __instance != null && __instance.state == States.Fail;
+            }
+
+            public static void Postfix(scrController __instance, bool __state)
+            {
+                if (!__state || __instance == null || __instance.state != States.Fail2) return;
+                if (!ModContext.IsPlaying || !IsPlayableScene() || ModContext.IsLevelFinished) return;
 
                 ModContext.IsLevelFinished = true;
                 ModContext.XAccVersion++;
                 ModContext.TimingScatterVersion++;
                 ModContext.UIDirty = true;
-                SessionReport.LastSessionReport.Capture("fail");
-                PerfStatsRecorder.EndSession("fail");
+                try
+                {
+                    try
+                    {
+                        UIPatches.FailTextRenderer.Apply(__instance);
+                    }
+                    catch (Exception e)
+                    {
+                        if (!PatchGuard.Enabled) throw;
+                        PatchGuard.Report("scrController.Fail2Action", e);
+                    }
+                    SessionReport.LastSessionReport.Capture("fail");
+                }
+                finally
+                {
+                    TimingLogger.CloseSession();
+                    PerfStatsRecorder.EndSession("fail");
+                }
             }
         }
 
@@ -255,18 +337,51 @@ namespace TimingShow.Patches
         [HarmonyPatch(typeof(scrController), "OnLandOnPortal")]
         public static class OnLandOnPortalPatch
         {
-            public static void Postfix()
+            private static bool TryGetWinTime(scrController controller, out float winTime)
             {
-                if (!ModContext.IsPlaying || !IsPlayableScene()) return;
+                winTime = 0f;
+                if (WinTimeField == null) return false;
+                object value = WinTimeField.GetValue(controller);
+                if (!(value is float)) return false;
+                winTime = (float)value;
+                return true;
+            }
+
+            public static void Prefix(scrController __instance, out bool __state)
+            {
+                __state = ModContext.IsPlaying && !ModContext.IsLevelFinished && __instance != null;
+                if (__state && TryGetWinTime(__instance, out float winTime))
+                    __state = winTime == 0f;
+            }
+
+            public static void Postfix(scrController __instance, bool __state)
+            {
+                if (!__state || __instance == null || !ModContext.IsPlaying || !IsPlayableScene() || ModContext.IsLevelFinished) return;
+                if (TryGetWinTime(__instance, out float winTime) && winTime == 0f) return;
 
                 ModContext.IsLevelFinished = true;
                 ModContext.XAccVersion++;
                 ModContext.TimingScatterVersion++;
                 ModContext.UIDirty = true;
-                scrController completedController = scrController.instance;
-                TimingLogger.MarkLevelCompleted(completedController != null && completedController.startedFromCheckpoint, GCS.practiceMode);
-                SessionReport.LastSessionReport.Capture("complete");
-                PerfStatsRecorder.EndSession("complete");
+                try
+                {
+                    TimingLogger.MarkLevelCompleted(__instance.startedFromCheckpoint, GCS.practiceMode);
+                    try
+                    {
+                        UIPatches.WinPageTextRenderer.Apply(__instance);
+                    }
+                    catch (Exception e)
+                    {
+                        if (!PatchGuard.Enabled) throw;
+                        PatchGuard.Report("scrController.OnLandOnPortal", e);
+                    }
+                    SessionReport.LastSessionReport.Capture("complete");
+                }
+                finally
+                {
+                    TimingLogger.CloseSession();
+                    PerfStatsRecorder.EndSession("complete");
+                }
             }
         }
     }

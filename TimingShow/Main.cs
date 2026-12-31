@@ -66,6 +66,7 @@ namespace TimingShow
         public static void Disable()
         {
             ModContext.IsEnabled = false;
+            Patches.PlayStatePatches.EndSession();
             Bridge.JipperOverlayerBridge.Stop();
             Bridge.LiveHitServer.Stop();
             Patches.InputPatches.Uninstall(ModContext.HarmonyInstance);

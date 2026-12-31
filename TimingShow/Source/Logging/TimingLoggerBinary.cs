@@ -112,7 +112,7 @@ namespace TimingShow.Logging
                 _hitCount++;
                 if (playerId < 0 || playerId >= _playerCount) playerId = 0;
                 _writer.Write((byte)playerId);
-                WriteXorDouble(_writer, ModContext.LastSongTimeMs, ref _prevTimeBits);
+                WriteXorDouble(_writer, Players.Get(playerId).LastSongTimeMs, ref _prevTimeBits);
                 WriteXorDouble(_writer, _isAngle ? angle : timing, ref _prevValueBits);
 
                 VarInt.Write(_writer, rawMarginCode);

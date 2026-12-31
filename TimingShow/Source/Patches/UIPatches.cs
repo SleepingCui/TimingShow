@@ -16,18 +16,26 @@ namespace TimingShow.Patches
         [HarmonyPatch(typeof(scrHitTextManager), "ShowHitText")]
         public static class HitTextManagerShowPatch
         {
+            public struct ShowTextState
+            {
+                public int PlayerId;
+                public int HitMargin;
+            }
+
+            public static int CurrentPlayerId = Players.Unset;
             public static int CurrentHitMargin = -1;
 
-            public static void Prefix(HitMargin hitMargin, scrPlanet planet)
+            public static void Prefix(HitMargin hitMargin, scrPlanet planet, out ShowTextState __state)
             {
-                Players.CurrentId = Players.ResolvePlayerId(planet);
+                __state = new ShowTextState { PlayerId = CurrentPlayerId, HitMargin = CurrentHitMargin };
+                CurrentPlayerId = Players.ResolvePlayerId(planet);
                 CurrentHitMargin = (int)hitMargin;
             }
 
-            public static void Postfix()
+            public static void Postfix(ShowTextState __state)
             {
-                Players.CurrentId = Players.Unset;
-                CurrentHitMargin = -1;
+                CurrentPlayerId = __state.PlayerId;
+                CurrentHitMargin = __state.HitMargin;
             }
         }
 
@@ -69,7 +77,7 @@ namespace TimingShow.Patches
                 }
 
                 PlayerSession player = HitTextManagerShowPatch.CurrentHitMargin == rawMargin
-                    ? Players.Current
+                    ? Players.Get(HitTextManagerShowPatch.CurrentPlayerId)
                     : Players.Get(0);
 
                 Color targetColor = JColors.GetReplacementTextColor(judge, player.IsXPerfect(judge), ModContext.Settings.Planet_EnableXPerfect, player.LastTiming);
@@ -197,18 +205,11 @@ namespace TimingShow.Patches
         }
 
         // fail text
-        [HarmonyPatch(typeof(scrController), "Fail2Action")]
-        public static class Fail2ActionPatch
+        internal static class FailTextRenderer
         {
-            public static void Postfix(scrController __instance)
+            public static void Apply(scrController __instance)
             {
-                if (!ModContext.IsEnabled)
-                {
-                    TimingLogger.CloseSession();
-                    Players.ResetAll();
-                    return;
-                }
-
+                if (!ModContext.IsEnabled || ModContext.Settings == null) return;
                 if (ModContext.Settings.ShowOnDeath && __instance.txtTryCalibrating != null)
                 {
                     string lines = Coop.JoinLines(BuildDeathLine);
@@ -218,8 +219,6 @@ namespace TimingShow.Patches
                         __instance.txtTryCalibrating.text = $"<size={fontSize}%>{lines}</size>";
                     }
                 }
-
-                TimingLogger.CloseSession();
             }
 
             private static string BuildDeathLine(PlayerSession player)
@@ -274,13 +273,11 @@ namespace TimingShow.Patches
         }
 
         // finish text
-        [HarmonyPatch(typeof(scrController), "OnLandOnPortal")]
-        public static class WinPagePatch
+        internal static class WinPageTextRenderer
         {
-            public static void Postfix(scrController __instance)
+            public static void Apply(scrController __instance)
             {
-                TimingLogger.CloseSession();
-                if (!ModContext.IsEnabled) return;
+                if (!ModContext.IsEnabled || ModContext.Settings == null) return;
                 if (!ModContext.Settings.ShowInWinPage) return;
 
                 if (__instance.detailedResults != null && __instance.detailedResults.textComponent != null && __instance.detailedResults.gameObject.activeSelf)

@@ -25,6 +25,12 @@ namespace TimingShow.Patches
         private static int _pendingScatterSampleFrame = -1;
         private static int _scatterUnresolvedWarnings;
         private static int _scatterLimitWarnings;
+        private static int _activePlayerId = -1;
+        private static scrPlanet _activePlanet;
+        private static int _activeFrame = -1;
+        private static bool _activeHasTiming;
+        private static double _activeTiming;
+        private static double _activeAngle;
 
         private struct PendingHitContext
         {
@@ -42,6 +48,16 @@ namespace TimingShow.Patches
         }
 
         private static PendingHitContext _pendingHit;
+
+        private static void ClearActiveHitContext()
+        {
+            _activePlayerId = -1;
+            _activePlanet = null;
+            _activeFrame = -1;
+            _activeHasTiming = false;
+            _activeTiming = 0.0;
+            _activeAngle = 0.0;
+        }
 
         internal static void InvalidatePendingScatterSample()
         {
@@ -201,7 +217,13 @@ namespace TimingShow.Patches
                 if (!ModContext.IsEnabled || !ModContext.IsPlaying || scrController.instance == null) return;
                 if (!PlayStatePatches.IsPlayableScene()) return;
 
-                Players.CurrentId = Players.ResolvePlayerId(__instance);
+                int playerId = Players.ResolvePlayerId(__instance);
+                _activePlayerId = playerId;
+                _activePlanet = __instance;
+                _activeFrame = Time.frameCount;
+                _activeHasTiming = false;
+                _activeTiming = 0.0;
+                _activeAngle = 0.0;
 
                 PlanetarySystem system = __instance.planetarySystem;
                 bool hasParams = __instance.conductor != null
@@ -217,7 +239,7 @@ namespace TimingShow.Patches
                     hasParams && bpm > 0.0 && speed > 0.0 && pitch > 0.0,
                     hasDirection, hasDirection && system.isCW);
 
-                PlayerSession player = Players.Current;
+                PlayerSession player = Players.Get(playerId);
                 player.LastFloorId = _pendingHit.FloorId;
                 player.LastBpm = bpm;
                 player.LastSpeed = speed;
@@ -231,24 +253,27 @@ namespace TimingShow.Patches
 
                 if (bpm * speed * pitch == 0) return;
                 double diff = (__instance.angle - __instance.targetExitAngle) * (isCW ? 1.0 : -1.0) * 60000.0 / (Math.PI * bpm * speed * pitch);
+                double angle = (__instance.angle - __instance.targetExitAngle) * (isCW ? 1.0 : -1.0) * 180.0 / Math.PI;
 
                 player.HasHit = true;
                 player.LastTiming = diff;
                 player.LastSongTimeMs = PlayStatePatches.GetSessionTimeMs();
-                player.LastAngle = (__instance.angle - __instance.targetExitAngle) * (isCW ? 1.0 : -1.0) * 180.0 / Math.PI;
+                player.LastAngle = angle;
                 ModContext.UIDirty = true;
-
+                _activeHasTiming = true;
+                _activeTiming = diff;
+                _activeAngle = angle;
 
                 if (!HitMarginCompat.IsR150)
                 {
                     player.LastIsXP = Calc.IsLegacyXPerfect(diff, bpm, speed, pitch);
-                    RecordSample(diff, player.LastAngle, __instance);
                 }
             }
 
             public static void Postfix()
             {
-                Players.CurrentId = Players.Unset;
+                ClearActiveHitContext();
+                InvalidatePendingScatterSample();
             }
         }
 
@@ -304,51 +329,15 @@ namespace TimingShow.Patches
 
         private static void OnR150Timing(double timing, double angle)
         {
-            PlayerSession player = Players.Current;
+            if (_activePlayerId < 0 || _activePlanet == null || _activeFrame != Time.frameCount || !_activeHasTiming) return;
+
+            PlayerSession player = Players.Get(_activePlayerId);
             player.HasHit = true;
             player.LastTiming = timing;
             player.LastAngle = angle;
             ModContext.UIDirty = true;
-            RecordSample(timing, angle, null);
-        }
-
-        internal static void RecordSample(double timing, double angle, scrPlanet planet)
-        {
-            if (!ModContext.IsPlaying || ModContext.Settings == null) return;
-
-            PerfStatsRecorder.HitBegin();
-            try
-            {
-                RecordSampleCore(timing, angle, planet);
-            }
-            finally
-            {
-                PerfStatsRecorder.HitEnd();
-            }
-        }
-
-        private static void RecordSampleCore(double timing, double angle, scrPlanet planet)
-        {
-            bool isAuto = RDC.auto;
-            bool needRecord = ModContext.Settings.ShowInWinPage || ModContext.Settings.ShowAvgHUD || ModContext.Settings.ShowURHUD || !isAuto || ModContext.Settings.LogAutoplay || ModContext.Settings.ShowXACCGraph || ModContext.Settings.ShowTimingScatter;
-
-            PlayerSession player = Players.Current;
-            if (needRecord && !isAuto && !IsAutoFloor(planet))
-                player.AddSample(timing);
-
-            // Editor hit markers need every sample, independent of the HUD options.
-            AppendTimingScatterSample(timing, angle, player.PlayerId);
-
-            if (TryGetPercentXAcc(player.PlayerId, out float curXAcc))
-            {
-                ModContext.FullXAccHistory[player.PlayerId].Add(curXAcc);
-                ModContext.XAccVersion++;
-            }
-
-            if (isAuto)
-            {
-                MarginTrackerAddHitPatch.ApplyAutoHit(timing, angle, ModContext.Settings.EnableLogging || Bridge.LiveHitServer.IsRunning);
-            }
+            _activeTiming = timing;
+            _activeAngle = angle;
         }
 
         private static bool IsAutoFloor(scrPlanet planet)
@@ -400,18 +389,23 @@ namespace TimingShow.Patches
         [HarmonyPatch(typeof(scrMarginTracker), "AddHit")]
         public static class MarginTrackerAddHitPatch
         {
-            public static void Prefix(HitMargin hit, scrMarginTracker __instance)
+            public static void Postfix(HitMargin hit, scrMarginTracker __instance)
             {
                 if (!ModContext.IsEnabled || !ModContext.IsPlaying) return;
 
-                Players.CurrentId = Players.ResolvePlayerId(__instance);
-
+                int playerId = Players.ResolvePlayerId(__instance);
                 int raw = HitMarginCompat.ToRawCode(hit);
 
                 PerfStatsRecorder.HitBegin();
                 try
                 {
-                    ApplyHit(raw, allowLog: !RDC.auto);
+                    bool hasHitContext = _activePlayerId == playerId
+                        && _activeFrame == Time.frameCount
+                        && _activeHasTiming;
+                    ApplyHit(Players.Get(playerId), playerId, raw, hasHitContext);
+                    Players.Get(playerId).RecordHit(
+                        ModContext.FullXAccHistory[playerId].Count,
+                        ModContext.CountTimingScatterSamplesForPlayer(playerId));
                 }
                 finally
                 {
@@ -419,38 +413,55 @@ namespace TimingShow.Patches
                 }
             }
 
-
-            public static void ApplyAutoHit(double timing, double angle, bool allowLog)
-            {
-                int raw = HitMarginCompat.RawAutoCode;
-                ApplyHit(raw, allowLog: allowLog, countHit: false, timingOverride: timing, angleOverride: angle);
-            }
-
-            private static void ApplyHit(int rawMargin, bool allowLog, bool countHit = true, double? timingOverride = null, double? angleOverride = null)
+            private static void ApplyHit(PlayerSession player, int playerId, int rawMargin, bool hasHitContext)
             {
                 HitMan judge = HitMarginCompat.ToJudgeKind(rawMargin);
 
-                PlayerSession player = Players.Current;
                 player.HasHit = true;
                 player.LastRawMargin = rawMargin;
                 player.LastJudge = judge;
                 player.LastIsXP = DetermineIsXPerfect(judge, player);
 
-                MarkPendingTimingScatterSample(judge, player.LastIsXP, rawMargin);
+                player.TotalHitsCount++;
+                if (HitMarginCompat.IsPerfectFamily(judge)) player.PerfectFamilyCount++;
+                if (HitMarginCompat.IsNormalPerfect(judge)) player.NormalPerfectCount++;
+                if (player.LastIsXP) player.XPerfectCount++;
 
-                if (countHit)
+                if (!hasHitContext)
                 {
-                    player.TotalHitsCount++;
-                    if (HitMarginCompat.IsPerfectFamily(judge)) player.PerfectFamilyCount++;
-                    if (HitMarginCompat.IsNormalPerfect(judge)) player.NormalPerfectCount++;
-                    if (player.LastIsXP) player.XPerfectCount++;
+                    if (!RDC.auto)
+                        TimingLogger.LogHit(player.LastTiming, player.LastAngle, rawMargin, judge, player.LastIsXP,
+                            player.LastFloorId, player.LastBpm * player.LastSpeed * player.LastPitch, player.LastCbpm,
+                            player.LastSpeed, player.LastPitch, player.LastMarginScale, playerId);
+                    return;
                 }
 
+                _activeHasTiming = false;
+                bool isAuto = RDC.auto;
+                int recordedRaw = isAuto ? HitMarginCompat.RawAutoCode : rawMargin;
+                HitMan recordedJudge = isAuto ? HitMarginCompat.ToJudgeKind(recordedRaw) : judge;
+                bool recordedIsXP = !isAuto && player.LastIsXP;
+
+                AppendTimingScatterSample(_activeTiming, _activeAngle, playerId);
+                MarkPendingTimingScatterSample(recordedJudge, recordedIsXP, recordedRaw);
+
+                if (!isAuto && !IsAutoFloor(_activePlanet))
+                    player.AddSample(_activeTiming);
+
+                if (TryGetPercentXAcc(playerId, out float curXAcc))
+                {
+                    ModContext.FullXAccHistory[playerId].Add(curXAcc);
+                    ModContext.XAccVersion++;
+                }
+
+                bool allowLog = !isAuto
+                    || (ModContext.Settings != null && ModContext.Settings.EnableLogging)
+                    || Bridge.LiveHitServer.IsRunning;
                 if (allowLog)
                 {
-                    TimingLogger.LogHit(timingOverride ?? player.LastTiming, angleOverride ?? player.LastAngle, rawMargin, judge, player.LastIsXP,
+                    TimingLogger.LogHit(_activeTiming, _activeAngle, recordedRaw, recordedJudge, recordedIsXP,
                         player.LastFloorId, player.LastBpm * player.LastSpeed * player.LastPitch, player.LastCbpm,
-                        player.LastSpeed, player.LastPitch, player.LastMarginScale);
+                        player.LastSpeed, player.LastPitch, player.LastMarginScale, playerId);
                 }
             }
 

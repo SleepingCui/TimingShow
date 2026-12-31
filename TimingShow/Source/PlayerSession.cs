@@ -92,6 +92,32 @@ namespace TimingShow
         public int XPerfectCount;
         public int TotalHitsCount;
 
+        private struct HitSnapshot
+        {
+            public int OffsetCount;
+            public int XAccCount;
+            public int ScatterCount;
+            public bool HasHit;
+            public double LastTiming;
+            public double LastAngle;
+            public double LastSongTimeMs;
+            public HitMan LastJudge;
+            public int LastRawMargin;
+            public bool LastIsXP;
+            public double LastBpm;
+            public double LastSpeed;
+            public double LastPitch;
+            public double LastCbpm;
+            public float LastMarginScale;
+            public int LastFloorId;
+            public int NormalPerfectCount;
+            public int PerfectFamilyCount;
+            public int XPerfectCount;
+            public int TotalHitsCount;
+        }
+
+        private readonly List<HitSnapshot> _hitHistory = new List<HitSnapshot>();
+
         public PlayerSession(int playerId)
         {
             PlayerId = playerId;
@@ -135,8 +161,94 @@ namespace TimingShow
             Recent.Add(timing);
         }
 
+        public void RecordHit(int xAccCount, int scatterCount)
+        {
+            _hitHistory.Add(CaptureHit(xAccCount, scatterCount));
+        }
+
+        public void RecordHits(int totalHitCount, int xAccCount, int scatterCount)
+        {
+            while (_hitHistory.Count < totalHitCount)
+                _hitHistory.Add(CaptureHit(xAccCount, scatterCount));
+        }
+
+        private HitSnapshot CaptureHit(int xAccCount, int scatterCount)
+        {
+            return new HitSnapshot
+            {
+                OffsetCount = Offsets.Count,
+                XAccCount = xAccCount,
+                ScatterCount = scatterCount,
+                HasHit = HasHit,
+                LastTiming = LastTiming,
+                LastAngle = LastAngle,
+                LastSongTimeMs = LastSongTimeMs,
+                LastJudge = LastJudge,
+                LastRawMargin = LastRawMargin,
+                LastIsXP = LastIsXP,
+                LastBpm = LastBpm,
+                LastSpeed = LastSpeed,
+                LastPitch = LastPitch,
+                LastCbpm = LastCbpm,
+                LastMarginScale = LastMarginScale,
+                LastFloorId = LastFloorId,
+                NormalPerfectCount = NormalPerfectCount,
+                PerfectFamilyCount = PerfectFamilyCount,
+                XPerfectCount = XPerfectCount,
+                TotalHitsCount = TotalHitsCount
+            };
+        }
+
+        public bool RestoreToHit(int hitCount, out int xAccCount, out int scatterCount)
+        {
+            xAccCount = 0;
+            scatterCount = 0;
+            if (hitCount < 0) return false;
+            if (hitCount == 0)
+            {
+                ResetSession();
+                return true;
+            }
+            if (hitCount > _hitHistory.Count) return false;
+
+            HitSnapshot snapshot = _hitHistory[hitCount - 1];
+            _hitHistory.RemoveRange(hitCount, _hitHistory.Count - hitCount);
+
+            if (Offsets.Count > snapshot.OffsetCount)
+                Offsets.RemoveRange(snapshot.OffsetCount, Offsets.Count - snapshot.OffsetCount);
+            Ur.Reset();
+            Recent.Reset();
+            for (int i = 0; i < Offsets.Count; i++)
+            {
+                Ur.Add(Offsets[i]);
+                Recent.Add(Offsets[i]);
+            }
+
+            HasHit = snapshot.HasHit;
+            LastTiming = snapshot.LastTiming;
+            LastAngle = snapshot.LastAngle;
+            LastSongTimeMs = snapshot.LastSongTimeMs;
+            LastJudge = snapshot.LastJudge;
+            LastRawMargin = snapshot.LastRawMargin;
+            LastIsXP = snapshot.LastIsXP;
+            LastBpm = snapshot.LastBpm;
+            LastSpeed = snapshot.LastSpeed;
+            LastPitch = snapshot.LastPitch;
+            LastCbpm = snapshot.LastCbpm;
+            LastMarginScale = snapshot.LastMarginScale;
+            LastFloorId = snapshot.LastFloorId;
+            NormalPerfectCount = snapshot.NormalPerfectCount;
+            PerfectFamilyCount = snapshot.PerfectFamilyCount;
+            XPerfectCount = snapshot.XPerfectCount;
+            TotalHitsCount = snapshot.TotalHitsCount;
+            xAccCount = snapshot.XAccCount;
+            scatterCount = snapshot.ScatterCount;
+            return true;
+        }
+
         public void ResetSession()
         {
+            _hitHistory.Clear();
             ResetLastHit();
             ResetCounters();
             Offsets.Clear();

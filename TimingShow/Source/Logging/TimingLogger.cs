@@ -193,14 +193,14 @@ namespace TimingShow.Logging
         }
         
         public static void LogHit(double timing, double angle, int rawMarginCode, HitMan judge, bool isXP,
-            int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale)
+            int floorId, double tbpm, double cbpm, double speed, double pitch, float marginScale, int playerId)
         {
             int judgeCode = (int)judge;
 
             bool logXP = isXP && (HitMarginCompat.IsR150 || ModContext.Settings.Logger_EnableXPerfect);
 
-            int playerId = Players.Current.PlayerId;
-            if (playerId < 0) playerId = 0;
+            PlayerSession player = Players.Get(playerId);
+            playerId = player.PlayerId;
 
             Bridge.LiveHitServer.PublishHit(playerId, timing, angle, rawMarginCode, judgeCode, isXP, floorId, tbpm, cbpm, speed, pitch, marginScale);
 
@@ -218,13 +218,18 @@ namespace TimingShow.Logging
             {
                 _hitCount++;
 
-                if (playerId >= _playerCount) playerId = 0;
+                if (playerId >= _playerCount)
+                {
+                    playerId = 0;
+                    player = Players.Get(0);
+                }
 
                 string fmt = "F" + Math.Max(0, ModContext.Settings.PercLog);
                 string formattedTiming = (_isCurrentSessionAngle ? angle : timing).ToString(fmt);
-                string formattedSongTime = double.IsNaN(ModContext.LastSongTimeMs) || double.IsInfinity(ModContext.LastSongTimeMs) || ModContext.LastSongTimeMs < 0
+                double songTimeMs = player.LastSongTimeMs;
+                string formattedSongTime = double.IsNaN(songTimeMs) || double.IsInfinity(songTimeMs) || songTimeMs < 0
                     ? "null"
-                    : ModContext.LastSongTimeMs.ToString("F3", CultureInfo.InvariantCulture);
+                    : songTimeMs.ToString("F3", CultureInfo.InvariantCulture);
 
                 StringBuilder buffer = _playerBuffers[playerId];
                 if (buffer.Length > 0) buffer.Append(',');

@@ -191,7 +191,8 @@ namespace TimingShow.HUD
             {
             }
 
-            double fallback = ModContext.LastBpm * ModContext.LastSpeed * ModContext.LastPitch;
+            PlayerSession player = Players.Get(0);
+            double fallback = player.LastBpm * player.LastSpeed * player.LastPitch;
             if (double.IsNaN(fallback) || fallback <= 0.0) return 0f;
             return (float)fallback;
         }

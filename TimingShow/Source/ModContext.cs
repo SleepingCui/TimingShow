@@ -166,6 +166,15 @@ namespace TimingShow
                 FullXAccHistory[i].Clear();
         }
 
+        public static void TrimXAccHistory(int playerId, int keepCount)
+        {
+            if (playerId < 0 || playerId >= FullXAccHistory.Length) return;
+            List<float> history = FullXAccHistory[playerId];
+            if (keepCount < 0) keepCount = 0;
+            if (history.Count > keepCount) history.RemoveRange(keepCount, history.Count - keepCount);
+            XAccVersion++;
+        }
+
         public static bool IsLevelFinished = false;
         public static bool IsPlaying { get; set; } = false;
 
@@ -179,6 +188,37 @@ namespace TimingShow
         public static void ClearTimingScatterSamples()
         {
             TimingScatterSamples.Clear();
+            Patches.TimingCalcPatches.InvalidatePendingScatterSample();
+            TimingScatterVersion++;
+        }
+
+        public static int CountTimingScatterSamplesForPlayer(int playerId)
+        {
+            int count = 0;
+            for (int i = 0; i < TimingScatterSamples.Count; i++)
+            {
+                if (TimingScatterSamples[i].PlayerId == playerId) count++;
+            }
+            return count;
+        }
+
+        public static void TrimTimingScatterSamplesForPlayer(int playerId, int keepCount)
+        {
+            if (keepCount < 0) keepCount = 0;
+            int kept = 0;
+            int write = 0;
+            int count = TimingScatterSamples.Count;
+            for (int read = 0; read < count; read++)
+            {
+                TimingScatterSample sample = TimingScatterSamples[read];
+                if (sample.PlayerId == playerId)
+                {
+                    if (kept >= keepCount) continue;
+                    kept++;
+                }
+                TimingScatterSamples[write++] = sample;
+            }
+            if (write < count) TimingScatterSamples.RemoveRange(write, count - write);
             Patches.TimingCalcPatches.InvalidatePendingScatterSample();
             TimingScatterVersion++;
         }
