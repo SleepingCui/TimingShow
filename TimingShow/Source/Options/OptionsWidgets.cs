@@ -48,7 +48,9 @@ namespace TimingShow.Options
             switch (version)
             {
             case HitMarginVersion.r150: return i18n.T("Btn_JudgeR150");
-            case HitMarginVersion.Legacy: return i18n.T("Btn_JudgeLegacy");
+            case HitMarginVersion.Legacy:
+                string gameVersion = Application.version;
+                return string.IsNullOrWhiteSpace(gameVersion) ? i18n.T("Label_Unknown") : gameVersion.Trim();
             default: return i18n.T("Label_Unknown");
             }
         }
