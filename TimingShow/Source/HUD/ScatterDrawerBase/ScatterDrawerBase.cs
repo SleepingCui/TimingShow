@@ -47,6 +47,9 @@ namespace TimingShow.HUD
 
         protected virtual bool RobustYViewport => false;
 
+        protected virtual float MaxZoomOutXFactor => float.PositiveInfinity;
+        protected virtual float MaxZoomOutYFactor => float.PositiveInfinity;
+
         protected virtual int RobustViewportMinSamples => 24;
 
         protected virtual float RobustLowerPercentile => 0.02f;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace TimingShow.GeometryTests
 {
@@ -115,6 +116,7 @@ namespace TimingShow.GeometryTests
             RunSliderResetChecks();
             RunChromeChecks();
             RunStableSampleChecks();
+            RunZoomRangeChecks();
 
             Console.WriteLine();
             Console.WriteLine("cases             : " + cases);
@@ -456,13 +458,13 @@ namespace TimingShow.GeometryTests
                     Check(settingsBox.Width >= 1 - Eps, id + " : SettingsRect width invalid " + settingsBox);
                     Check(settingsBox.X1 <= sidebar.X0 + Eps, id + " : SettingsRect overlaps SidebarRect " + settingsBox + " / " + sidebar);
 
-                    object[] metrics = { (float)ch, 0f, 0f, 0f, 0f, 0f };
+                    object[] metrics = { (float)ch, 4, 0f, 0f, 0f, 0f, 0f };
                     statsRowMetrics.Invoke(null, metrics);
-                    double mHeader = Convert.ToDouble(metrics[1]);
-                    double mRowsTop = Convert.ToDouble(metrics[2]);
-                    double mRow = Convert.ToDouble(metrics[3]);
-                    double mLabel = Convert.ToDouble(metrics[4]);
-                    double mValue = Convert.ToDouble(metrics[5]);
+                    double mHeader = Convert.ToDouble(metrics[2]);
+                    double mRowsTop = Convert.ToDouble(metrics[3]);
+                    double mRow = Convert.ToDouble(metrics[4]);
+                    double mLabel = Convert.ToDouble(metrics[5]);
+                    double mValue = Convert.ToDouble(metrics[6]);
                     Check(mHeader >= 1 - Eps, id + " : stats header height invalid " + mHeader);
                     Check(Math.Abs(mRowsTop - mHeader) < Eps, id + " : stats rowsTop != headerHeight " + mRowsTop);
                     Check(mRow >= 1 - Eps, id + " : stats row height invalid " + mRow);
@@ -612,6 +614,123 @@ namespace TimingShow.GeometryTests
             MethodInfo m = type.GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             if (m == null) throw new InvalidOperationException("missing static method " + name + " (pure-function layout entry point)");
             return m;
+        }
+
+        private static void RunZoomRangeChecks()
+        {
+            Type drawer = FindType("TimingShow.HUD.ScatterDrawerBase");
+            Type logDrawer = FindType("TimingShow.HUD.LogScatterDrawer");
+            Type liveDrawer = FindType("TimingShow.HUD.TimingScatterDrawer");
+            const BindingFlags instanceFlags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            PropertyInfo xLimit = drawer.GetProperty("MaxZoomOutXFactor", instanceFlags);
+            PropertyInfo yLimit = drawer.GetProperty("MaxZoomOutYFactor", instanceFlags);
+            Check(xLimit != null && yLimit != null, "scatter zoom-out options missing");
+            if (xLimit != null && yLimit != null)
+            {
+                object log = RuntimeHelpers.GetUninitializedObject(logDrawer);
+                object live = RuntimeHelpers.GetUninitializedObject(liveDrawer);
+                Check(Math.Abs((float)xLimit.GetValue(log) - 1.25f) < Eps, "log scatter x zoom-out limit changed");
+                Check(Math.Abs((float)yLimit.GetValue(log) - 2f) < Eps, "log scatter y zoom-out limit changed");
+                Check(float.IsPositiveInfinity((float)xLimit.GetValue(live)), "live HUD scatter x zoom-out limit changed");
+                Check(float.IsPositiveInfinity((float)yLimit.GetValue(live)), "live HUD scatter y zoom-out limit changed");
+
+                SetDrawerFields(log, 0f, 125000f, 0f, true, -50f, 50f, -2000f, 2000f);
+                object[] xLimits = InvokeLimits(drawer.GetMethod("GetXViewLimits", instanceFlags), log);
+                Check(Math.Abs((float)xLimits[0] + 15625f) < Eps && Math.Abs((float)xLimits[1] - 140625f) < Eps
+                    && Math.Abs((float)xLimits[2] - 125f) < Eps && Math.Abs((float)xLimits[3] - 156250f) < Eps,
+                    "log scatter x manual limits changed");
+                object[] yLimits = InvokeLimits(drawer.GetMethod("GetYViewLimits", instanceFlags), log);
+                Check(Math.Abs((float)yLimits[0] + 100f) < Eps && Math.Abs((float)yLimits[1] - 100f) < Eps
+                    && Math.Abs((float)yLimits[2] - 0.1f) < Eps && Math.Abs((float)yLimits[3] - 200f) < Eps,
+                    "log scatter y manual limits changed");
+
+                SetDrawerFields(live, 0f, 125000f, 0f, true, -50f, 50f, -2000f, 2000f);
+                object[] liveXLimits = InvokeLimits(drawer.GetMethod("GetXViewLimits", instanceFlags), live);
+                Check(Math.Abs((float)liveXLimits[0] + 6250f) < Eps && Math.Abs((float)liveXLimits[1] - 131250f) < Eps
+                    && Math.Abs((float)liveXLimits[2] - 125f) < Eps && Math.Abs((float)liveXLimits[3] - 137500f) < Eps,
+                    "live scatter x limits changed");
+                object[] liveYLimits = InvokeLimits(drawer.GetMethod("GetYViewLimits", instanceFlags), live);
+                Check(Math.Abs((float)liveYLimits[0] + 10000f) < Eps && Math.Abs((float)liveYLimits[1] - 10000f) < Eps
+                    && Math.Abs((float)liveYLimits[2] - 0.1f) < Eps && Math.Abs((float)liveYLimits[3] - 20000f) < Eps,
+                    "live scatter y limits changed");
+
+                Check(logDrawer.GetMethod("ResetView", instanceFlags) != null, "scatter reset view entry point missing");
+            }
+
+            MethodInfo zoomAxis = drawer.GetMethod("ZoomAxis", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(zoomAxis != null, "scatter zoom helper missing");
+            if (zoomAxis == null) return;
+
+            string logId = "log scatter zoom";
+            float xMin = 0f;
+            float xMax = 125000f;
+            InvokeZoomAxis(zoomAxis, ref xMin, ref xMax, 0.625f, 1.08f, -15625f, 140625f, 125f, 156250f);
+            Check(Math.Abs(xMin + 6250f) < Eps && Math.Abs(xMax - 128750f) < Eps, logId + " : wheel out did not zoom from the default x view " + xMin + ".." + xMax);
+            for (int i = 0; i < 100; i++)
+                InvokeZoomAxis(zoomAxis, ref xMin, ref xMax, 0.625f, 1.08f, -15625f, 140625f, 125f, 156250f);
+            Check(Math.Abs(xMin + 15625f) < Eps && Math.Abs(xMax - 140625f) < Eps, logId + " : x zoom-out did not stop at its limit " + xMin + ".." + xMax);
+            InvokeZoomAxis(zoomAxis, ref xMin, ref xMax, 0.625f, 10f, -15625f, 140625f, 125f, 156250f);
+            Check(Math.Abs(xMin + 15625f) < Eps && Math.Abs(xMax - 140625f) < Eps, logId + " : further x zoom-out moved beyond its limit " + xMin + ".." + xMax);
+
+            xMin = 0f;
+            xMax = 125000f;
+            InvokeZoomAxis(zoomAxis, ref xMin, ref xMax, 0.625f, 0.9f, -15625f, 140625f, 125f, 156250f);
+            Check(Math.Abs(xMin - 7812.5f) < Eps && Math.Abs(xMax - 120312.5f) < Eps, logId + " : anchored x zoom-in changed " + xMin + ".." + xMax);
+
+            float yMin = -50f;
+            float yMax = 50f;
+            InvokeZoomAxis(zoomAxis, ref yMin, ref yMax, 0.5f, 1.08f, -100f, 100f, 0.1f, 200f);
+            Check(Math.Abs(yMin + 54f) < Eps && Math.Abs(yMax - 54f) < Eps, logId + " : wheel out did not zoom from the default y view " + yMin + ".." + yMax);
+            for (int i = 0; i < 100; i++)
+                InvokeZoomAxis(zoomAxis, ref yMin, ref yMax, 0.5f, 1.08f, -100f, 100f, 0.1f, 200f);
+            Check(Math.Abs(yMin + 100f) < Eps && Math.Abs(yMax - 100f) < Eps, logId + " : y zoom-out did not stop at its limit " + yMin + ".." + yMax);
+            InvokeZoomAxis(zoomAxis, ref yMin, ref yMax, 0.5f, 10f, -100f, 100f, 0.1f, 200f);
+            Check(Math.Abs(yMin + 100f) < Eps && Math.Abs(yMax - 100f) < Eps, logId + " : further y zoom-out moved beyond its limit " + yMin + ".." + yMax);
+            yMin = -50f;
+            yMax = 50f;
+            InvokeZoomAxis(zoomAxis, ref yMin, ref yMax, 0.5f, 0.9f, -100f, 100f, 0.1f, 200f);
+            Check(Math.Abs(yMin + 45f) < Eps && Math.Abs(yMax - 45f) < Eps, logId + " : anchored y zoom-in changed " + yMin + ".." + yMax);
+
+            float liveMin = 0f;
+            float liveMax = 125000f;
+            InvokeZoomAxis(zoomAxis, ref liveMin, ref liveMax, 0.625f, 10f, -6250f, 131250f, 125f, 137500f);
+            Check(Math.Abs(liveMin + 6250f) < Eps && Math.Abs(liveMax - 131250f) < Eps, "live scatter zoom-out range changed " + liveMin + ".." + liveMax);
+        }
+
+        private static void InvokeZoomAxis(MethodInfo zoomAxis, ref float min, ref float max, float anchorRatio, float factor,
+            float hardMin, float hardMax, float minSpan, float maxSpan)
+        {
+            object[] args =
+            {
+                min, max, anchorRatio, factor, hardMin, hardMax, minSpan, maxSpan,
+            };
+            zoomAxis.Invoke(null, args);
+            min = (float)args[0];
+            max = (float)args[1];
+        }
+
+        private static void SetDrawerFields(object instance, float autoXMin, float autoXMax, float dataXMin, bool useTimeAxis,
+            float autoYMin, float autoYMax, float dataYMin, float dataYMax)
+        {
+            Type type = instance.GetType().BaseType;
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            type.GetField("_autoXMin", flags).SetValue(instance, autoXMin);
+            type.GetField("_autoXMax", flags).SetValue(instance, autoXMax);
+            type.GetField("_dataXMin", flags).SetValue(instance, dataXMin);
+            type.GetField("_dataXMax", flags).SetValue(instance, 125000f);
+            type.GetField("_useTimeAxis", flags).SetValue(instance, useTimeAxis);
+            type.GetField("_autoYMin", flags).SetValue(instance, autoYMin);
+            type.GetField("_autoYMax", flags).SetValue(instance, autoYMax);
+            type.GetField("_dataYMin", flags).SetValue(instance, dataYMin);
+            type.GetField("_dataYMax", flags).SetValue(instance, dataYMax);
+            type.GetField("_hasData", flags).SetValue(instance, true);
+        }
+
+        private static object[] InvokeLimits(MethodInfo method, object instance)
+        {
+            object[] args = { 0f, 0f, 0f, 0f };
+            method.Invoke(instance, args);
+            return args;
         }
 
         private static void RunCase(MethodInfo contentCore, MethodInfo containerCore, MethodInfo rectsCore,

@@ -5,10 +5,16 @@ namespace TimingShow.HUD.LogGraphWindow
 {
     public partial class LogGraphWindow
     {
+        private const float ScatterDoubleClickSeconds = 0.3f;
+        private const float ScatterDoubleClickDistance = 6f;
+        private float _lastScatterClickTime = -10f;
+        private Vector2 _lastScatterClickScreen;
+
         public void OnPanelPointerDown(PointerEventData eventData)
         {
             if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
             if (_windowRect == null) return;
+            if (_view != GraphView.Scatter) _lastScatterClickTime = -10f;
 
             Vector2 screen = eventData != null ? eventData.position : (Vector2)Input.mousePosition;
             if (_ignoreNextClick)
@@ -143,6 +149,7 @@ namespace TimingShow.HUD.LogGraphWindow
                 else
                 {
                     if (_graphPanRunning) Trace("Graph gesture ended");;
+                    if (_drawer != null && _drawer.IsGesturePanning) _lastScatterClickTime = -10f;
                     _graphPanRunning = false;
                     _graphPanActive = false;
                     if (_drawer != null) _drawer.EndPan();
@@ -183,6 +190,7 @@ namespace TimingShow.HUD.LogGraphWindow
 
             if (_windowRect == null) return;
 
+            if (_view != GraphView.Scatter) _lastScatterClickTime = -10f;
             if (Input.GetMouseButtonDown(1) && HandleLogContextRightClick(screen)) return;
 
             float wheel = Input.mouseScrollDelta.y;
@@ -411,6 +419,17 @@ namespace TimingShow.HUD.LogGraphWindow
                 && !IsPointerInsideScatterSearch(screen))
             {
                 if (_drawer.TryPlayerLegendClick(screen)) return;
+                float elapsed = Time.unscaledTime - _lastScatterClickTime;
+                bool doubleClick = elapsed >= 0f && elapsed <= ScatterDoubleClickSeconds
+                    && (screen - _lastScatterClickScreen).sqrMagnitude <= ScatterDoubleClickDistance * ScatterDoubleClickDistance;
+                if (doubleClick)
+                {
+                    _lastScatterClickTime = -10f;
+                    _drawer.ResetView();
+                    return;
+                }
+                _lastScatterClickTime = Time.unscaledTime;
+                _lastScatterClickScreen = screen;
                 _graphPanActive = true;
                 _drawer.BeginPan(screen);
                 return;

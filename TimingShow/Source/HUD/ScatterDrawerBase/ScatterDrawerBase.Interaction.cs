@@ -59,6 +59,14 @@ namespace TimingShow.HUD
             return true;
         }
 
+        public void ResetView()
+        {
+            if (!DetailInteractive) return;
+            ResetManualView();
+            RefreshViewGeometry();
+            _hintHideTime = Time.unscaledTime + HintShowSeconds;
+        }
+
         private const float MinTimeAxisRangeMs = 1f;
         private const float GestureDragThreshold = 5f;
         private const float WheelZoomSpeed = 0.08f;
@@ -369,18 +377,41 @@ namespace TimingShow.HUD
             float dataMax = Mathf.Max(_dataXMin, _dataXMax);
             float dataSpan = Mathf.Max(1e-4f, dataMax - dataMin);
             float margin = dataSpan * ViewMarginRatio;
+            minSpan = _useTimeAxis
+                ? Mathf.Max(MinTimeAxisRangeMs, dataSpan * MinViewSpanRatio)
+                : Mathf.Max(1f, dataSpan * MinViewSpanRatio);
+
+            if (!float.IsInfinity(MaxZoomOutXFactor) && MaxZoomOutXFactor > 0f)
+            {
+                float autoSpan = Mathf.Abs(_autoXMax - _autoXMin);
+                float autoCenter = (_autoXMin + _autoXMax) * 0.5f;
+                if (autoSpan < minSpan) autoSpan = minSpan;
+                maxSpan = autoSpan * MaxZoomOutXFactor;
+                hardMin = autoCenter - maxSpan * 0.5f;
+                hardMax = autoCenter + maxSpan * 0.5f;
+                minSpan = Mathf.Min(minSpan, maxSpan);
+                return;
+            }
 
             hardMin = dataMin - margin;
             hardMax = dataMax + margin;
             maxSpan = hardMax - hardMin;
-            minSpan = _useTimeAxis
-                ? Mathf.Max(MinTimeAxisRangeMs, dataSpan * MinViewSpanRatio)
-                : Mathf.Max(1f, dataSpan * MinViewSpanRatio);
         }
         
         private void GetYViewLimits(out float hardMin, out float hardMax, out float minSpan, out float maxSpan)
         {
-            float autoSpan = Mathf.Max(1e-4f, _autoYMax - _autoYMin);
+            float autoSpan = Mathf.Max(MinYViewSpanMs, _autoYMax - _autoYMin);
+            minSpan = Mathf.Max(MinYViewSpanMs, autoSpan * MinViewSpanRatio);
+
+            if (!float.IsInfinity(MaxZoomOutYFactor) && MaxZoomOutYFactor > 0f)
+            {
+                float autoCenter = (_autoYMin + _autoYMax) * 0.5f;
+                maxSpan = autoSpan * MaxZoomOutYFactor;
+                hardMin = autoCenter - maxSpan * 0.5f;
+                hardMax = autoCenter + maxSpan * 0.5f;
+                minSpan = Mathf.Min(minSpan, maxSpan);
+                return;
+            }
 
             float reachMin = _hasData ? Mathf.Min(_autoYMin, _dataYMin) : _autoYMin;
             float reachMax = _hasData ? Mathf.Max(_autoYMax, _dataYMax) : _autoYMax;
@@ -390,7 +421,6 @@ namespace TimingShow.HUD
             hardMin = reachMin - margin;
             hardMax = reachMax + margin;
             maxSpan = reachSpan * MaxYViewSpanRatio;
-            minSpan = Mathf.Max(MinYViewSpanMs, autoSpan * MinViewSpanRatio);
         }
 
         private void ClampViewX()

@@ -283,7 +283,7 @@
     "Toggle_ShowXpBand": "Show XP Band",
     "Toggle_ShowHitDetails": "Show Detailed Hit Info",
     "Label_BandXpColor": "XP Band Color",
-    "Hint_GraphGesture": "Pause or finish: drag to pan · scroll to zoom",
+    "Hint_GraphGesture": "Drag to pan · scroll to zoom · double-click to reset",
     "Hint_GraphSampled": "Sampled: showing {0} / {1} points",
     "Detail_Hit": "Hit",
     "Detail_Player": "Player",

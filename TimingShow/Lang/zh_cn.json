@@ -277,7 +277,7 @@
     "Toggle_ShowXpBand": "显示 XPerfect 色带",
     "Toggle_ShowHitDetails": "显示详细信息",
     "Label_BandXpColor": "XPerfect 色带颜色",
-    "Hint_GraphGesture": "拖动平移 · 滚轮缩放",
+    "Hint_GraphGesture": "拖动平移 · 滚轮缩放 · 双击重置",
     "Hint_GraphSampled": "已抽样：显示 {0} / {1} 点",
     "Detail_Hit": "击打",
     "Detail_Player": "玩家",

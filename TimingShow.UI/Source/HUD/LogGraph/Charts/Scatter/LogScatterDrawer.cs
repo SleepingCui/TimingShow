@@ -168,6 +168,8 @@ namespace TimingShow.HUD
         protected override bool ResetViewOnSizeChange => false;
         
         protected override bool RobustYViewport => true;
+        protected override float MaxZoomOutXFactor => 1.25f;
+        protected override float MaxZoomOutYFactor => 2f;
         protected override bool ShowOutOfRangeIndicators => true;
         protected override bool DrawPlotFrame => true;
         protected override bool AxisLabelsInside => true;
