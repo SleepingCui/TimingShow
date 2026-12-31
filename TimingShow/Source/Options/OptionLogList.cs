@@ -680,7 +680,7 @@ namespace TimingShow.Options
 
                 if (read >= probe.Length && entry.Timestamp < 0 && string.IsNullOrEmpty(entry.SongName))
                 {
-                    entry.Timestamp = TimestampFromFileName(entry.FileName);
+                    entry.Timestamp = TimingLogger.TimestampFromLogFileName(entry.FileName);
                 }
             }
             catch
@@ -724,17 +724,6 @@ namespace TimingShow.Options
             catch (JsonException)
             {
             }
-        }
-
-        private static long TimestampFromFileName(string fileName)
-        {
-            if (string.IsNullOrEmpty(fileName)) return -1;
-            int end = fileName.IndexOf('_');
-            if (end <= 0) end = fileName.IndexOf('.');
-            if (end <= 0) return -1;
-
-            long value;
-            return long.TryParse(fileName.Substring(0, end), out value) ? value : -1;
         }
 
         private static DateTime SafeFromTicks(long ticks)

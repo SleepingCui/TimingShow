@@ -46,16 +46,9 @@ namespace TimingShow.Logging
 
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-                string safeSongName = "Unknown";
-                if (!string.IsNullOrEmpty(songName))
-                {
-                    safeSongName = Path.GetFileNameWithoutExtension(songName);
-                    foreach (char c in Path.GetInvalidFileNameChars()) safeSongName = safeSongName.Replace(c, '_');
-                    safeSongName = safeSongName.Replace(' ', '_');
-                }
-
-                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                _currentFilePath = Path.Combine(dir, $"{timestamp}_{safeSongName}.tlog.gz");
+                string safeSongName;
+                long timestamp;
+                _currentFilePath = TimingLogger.BuildLogFilePath(dir, songName, ".tlog.gz", out safeSongName, out timestamp);
 
                 int bufferSizeBytes = Math.Max(4, bufferSize) * 1024;
                 _fs = new FileStream(_currentFilePath, FileMode.Create, FileAccess.Write, FileShare.Read, bufferSizeBytes);

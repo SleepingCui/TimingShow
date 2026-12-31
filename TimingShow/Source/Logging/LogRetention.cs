@@ -97,7 +97,7 @@ namespace TimingShow.Logging
                     continue;
                 }
 
-                long timestamp = TimestampFromFileName(info.Name);
+                long timestamp = TimingLogger.TimestampFromLogFileName(info.Name);
                 if (timestamp < 0)
                 {
                     try { timestamp = new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero).ToUnixTimeSeconds(); }
@@ -148,18 +148,6 @@ namespace TimingShow.Logging
 
             result = b.Timestamp.CompareTo(a.Timestamp);
             return result != 0 ? result : StringComparer.OrdinalIgnoreCase.Compare(a.FileName, b.FileName);
-        }
-
-        private static long TimestampFromFileName(string fileName)
-        {
-            if (string.IsNullOrEmpty(fileName)) return -1;
-
-            int end = fileName.IndexOf('_');
-            if (end <= 0) end = fileName.IndexOf('.');
-            if (end <= 0) return -1;
-
-            long value;
-            return long.TryParse(fileName.Substring(0, end), out value) ? value : -1;
         }
 
         private static string SongNameFromFileName(string fileName)

@@ -28,19 +28,6 @@ A hit-timing analysis mod for *A Dance of Fire and Ice*. Supports MelonLoader an
 
 - Configure the mod in game. When loaded through MelonLoader, press F9 by default to open the settings.
 
-### JipperOverlayer tags
-
-JipperOverlayer tag registration is off by default. In TimingShow settings, under **Advanced Features** in the classic interface or **Advanced** in the new interface, turn on **Enable JipperOverlayer tags** to register the tags below for use when [JipperOverlayer](https://github.com/adofaiex/JipperOverlayer) is installed. Changes take effect immediately; turning the option off removes the tags registered by TimingShow. The tags are gated to active, unpaused gameplay.
-
-| Tag | Value |
-| --- | --- |
-| `{TimingShowTiming}` | Last hit timing offset |
-| `{TimingShowAngle}` | Last hit angle |
-| `{TimingShowAvg}` | Recent average timing offset |
-| `{TimingShowUR}` | Session unstable rate (UR) |
-| `{TimingShowRatio}` | Current Perfect (XPerfect) ratio |
-
-Every tag accepts an optional zero-based `player` argument for local multiplayer. When it is omitted, JipperOverlayer's current player context is used. For example, `{TimingShowTiming}` shows the current player's last timing, while `{TimingShowRatio(1)}` shows the second local player's ratio. The ratio tag follows TimingShow's configured ratio mode and precision.
 
 ## Updates
 

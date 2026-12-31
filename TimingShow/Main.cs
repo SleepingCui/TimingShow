@@ -58,8 +58,7 @@ namespace TimingShow
                 ModContext.Logger.Error($"PatchAll failed: {e.GetType().Name}: {e.Message}");
             }
             Diagnostics.CrashInspector.Install(ModContext.HarmonyInstance);
-            if (ModContext.Settings == null || !ModContext.Settings.DisableInputHooks)
-                Patches.InputPatches.Install(ModContext.HarmonyInstance);
+            if (ModContext.Settings == null || !ModContext.Settings.DisableInputHooks) Patches.InputPatches.Install(ModContext.HarmonyInstance);
             if (patched) ModContext.Logger.Log("Patched");
         }
 

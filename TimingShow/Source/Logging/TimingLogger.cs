@@ -144,16 +144,9 @@ namespace TimingShow.Logging
 
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-                string safeSongName = "Unknown";
-                if (!string.IsNullOrEmpty(songName))
-                {
-                    safeSongName = Path.GetFileNameWithoutExtension(songName);
-                    foreach (char c in Path.GetInvalidFileNameChars()) safeSongName = safeSongName.Replace(c, '_');
-                    safeSongName = safeSongName.Replace(' ', '_');
-                }
-
-                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                filePath = Path.Combine(dir, $"{timestamp}_{safeSongName}.json");
+                string safeSongName;
+                long timestamp;
+                filePath = BuildLogFilePath(dir, songName, ".json", out safeSongName, out timestamp);
                 fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
                 try { ModLog.UnityLog($"created {filePath}"); }
                 catch (Exception) { }
@@ -349,6 +342,42 @@ namespace TimingShow.Logging
         {
             if (string.IsNullOrEmpty(str)) return "";
             return str.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        }
+
+        internal static string BuildLogFilePath(string directory, string songName, string extension, out string safeSongName, out long timestamp)
+        {
+            safeSongName = "Unknown";
+            if (!string.IsNullOrEmpty(songName))
+            {
+                safeSongName = Path.GetFileNameWithoutExtension(songName);
+                foreach (char c in Path.GetInvalidFileNameChars()) safeSongName = safeSongName.Replace(c, '_');
+                safeSongName = safeSongName.Replace(' ', '_');
+            }
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            timestamp = now.ToUnixTimeSeconds();
+            string stamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            return Path.Combine(directory, $"{stamp}_{safeSongName}{extension}");
+        }
+
+        internal static long TimestampFromLogFileName(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)) return -1;
+
+            int end = fileName.IndexOf('_');
+            if (end <= 0) end = fileName.IndexOf('.');
+            if (end <= 0) return -1;
+
+            string stamp = fileName.Substring(0, end);
+            long value;
+            if (long.TryParse(stamp, NumberStyles.None, CultureInfo.InvariantCulture, out value)) return value;
+            if (stamp.Length != 15) return -1;
+
+            DateTime localTime;
+            if (!DateTime.TryParseExact(stamp, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out localTime)) return -1;
+
+            try { return new DateTimeOffset(localTime).ToUnixTimeSeconds(); }
+            catch (ArgumentOutOfRangeException) { return -1; }
         }
     }
 }

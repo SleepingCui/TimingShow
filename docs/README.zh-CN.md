@@ -28,20 +28,6 @@
 
 - 可在游戏内配置模组。使用 MelonLoader 加载时，默认按 F9 打开设置界面。
 
-### JipperOverlayer 标签
-
-JipperOverlayer 标签注册默认关闭。安装 [JipperOverlayer](https://github.com/adofaiex/JipperOverlayer) 后，在 TimingShow 设置的“高级功能”（旧版界面）或“高级”（新版界面）中开启“启用 JipperOverlayer 标签”，即可注册以下标签并在叠加层模板中使用。切换后立即生效；关闭开关会移除由 TimingShow 注册的标签。这些标签仅在游戏进行中且未暂停时显示。
-
-| 标签 | 值 |
-| --- | --- |
-| `{TimingShowTiming}` | 最近一次击打的 Timing 偏移 |
-| `{TimingShowAngle}` | 最近一次击打的角度 |
-| `{TimingShowAvg}` | 近期平均 Timing 偏移 |
-| `{TimingShowUR}` | 本局不稳定度（UR） |
-| `{TimingShowRatio}` | 当前 Perfect（XPerfect）比例 |
-
-所有标签都支持可选的、从 0 开始的 `player` 参数，用于指定本地多人中的玩家；省略时使用 JipperOverlayer 当前的玩家上下文。例如，`{TimingShowTiming}` 显示当前玩家的最近 Timing，`{TimingShowRatio(1)}` 显示第二位本地玩家的比例。比例标签使用 TimingShow 中已设置的 Perfect 比例模式与显示精度。
-
 ## 更新
 
 TimingShow 支持在游戏内检查正式版和 CI 开发构建。更新检查和自动更新默认关闭；下载的更新会在重启游戏后生效。
