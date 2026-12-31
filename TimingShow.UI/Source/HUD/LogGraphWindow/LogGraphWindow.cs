@@ -25,6 +25,9 @@ namespace TimingShow.HUD.LogGraphWindow
         private const string ComboAreaObjectName = "ComboArea";
         private const string AcfAreaObjectName = "AcfArea";
         private const string OverviewAreaObjectName = "OverviewArea";
+        private const string SegmentedAreaObjectName = "SegmentedArea";
+        private const string StabilityAreaObjectName = "StabilityArea";
+        private const string FatigueAreaObjectName = "FatigueArea";
 
         private const int CanvasSortingOrder = 320;
 
@@ -158,13 +161,15 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private const int StatsRowCount = 8;
         private const int BaseStatsRowCount = 4;
+        private const int StabilityStatsRowCount = 3;
         private const int StatsActionMax = 4;
         private const int DistributionActionNormalFit = 0;
         private const int DistributionActionImport = 1;
         private const int DistributionActionResetScale = 2;
         private const int DistributionActionNoClip = 3;
 
-        private static int StatsRowCountFor(GraphView view) => view == GraphView.Distribution ? StatsRowCount : BaseStatsRowCount;
+        private static int StatsRowCountFor(GraphView view) =>
+            view == GraphView.Distribution ? StatsRowCount : view == GraphView.Stability ? StabilityStatsRowCount : BaseStatsRowCount;
 
         private int ActiveStatsRowCount => StatsRowCountFor(_view);
         
@@ -721,6 +726,18 @@ namespace TimingShow.HUD.LogGraphWindow
                 out window._overviewRect);
             window._overviewDrawer = overviewGo.AddComponent<LogOverviewDrawer>();
 
+            GameObject segmentedGo = CreateChartArea(graphContainerGo.transform, SegmentedAreaObjectName,
+                out window._phaseRect);
+            window._phaseDrawer = segmentedGo.AddComponent<LogPhaseDrawer>();
+
+            GameObject stabilityGo = CreateChartArea(graphContainerGo.transform, StabilityAreaObjectName,
+                out window._stabilityRect);
+            window._stabilityDrawer = stabilityGo.AddComponent<LogStabilityDrawer>();
+
+            GameObject fatigueGo = CreateChartArea(graphContainerGo.transform, FatigueAreaObjectName,
+                out window._fatigueRect);
+            window._fatigueDrawer = fatigueGo.AddComponent<LogFatigueDrawer>();
+
             TMP_FontAsset graphFont = null;
             if (drawer != null)
             {
@@ -738,6 +755,9 @@ namespace TimingShow.HUD.LogGraphWindow
             if (window._comboDrawer != null) window._comboDrawer.Initialize(graphFont);
             if (window._acfDrawer != null) window._acfDrawer.Initialize(graphFont);
             if (window._overviewDrawer != null) window._overviewDrawer.Initialize(graphFont);
+            if (window._phaseDrawer != null) window._phaseDrawer.Initialize(graphFont);
+            if (window._stabilityDrawer != null) window._stabilityDrawer.Initialize(graphFont);
+            if (window._fatigueDrawer != null) window._fatigueDrawer.Initialize(graphFont);
 
             window._viewAreas = new RectTransform[ViewCount];
             window._viewAreas[(int)GraphView.Scatter] = plotAreaRect;
@@ -749,6 +769,9 @@ namespace TimingShow.HUD.LogGraphWindow
             window._viewAreas[(int)GraphView.Combo] = window._comboRect;
             window._viewAreas[(int)GraphView.Acf] = window._acfRect;
             window._viewAreas[(int)GraphView.Overview] = window._overviewRect;
+            window._viewAreas[(int)GraphView.Segmented] = window._phaseRect;
+            window._viewAreas[(int)GraphView.Stability] = window._stabilityRect;
+            window._viewAreas[(int)GraphView.Fatigue] = window._fatigueRect;
 
             for (int i = 0; i < window._viewAreas.Length; i++)
             {

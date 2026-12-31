@@ -116,6 +116,15 @@ namespace TimingShow.HUD.LogGraphWindow
                 case GraphView.Acf:
                     UpdateAcfStatTexts();
                     break;
+                case GraphView.Segmented:
+                    UpdatePhaseStatTexts();
+                    break;
+                case GraphView.Stability:
+                    UpdateStabilityStatTexts();
+                    break;
+                case GraphView.Fatigue:
+                    UpdateFatigueStatTexts();
+                    break;
                 default:
                     UpdateStatTexts();
                     break;
@@ -425,6 +434,68 @@ namespace TimingShow.HUD.LogGraphWindow
             ApplyChartStats(
                 new[] { "LogGraph_AcfPairs", "LogGraph_AcfLag1", "LogGraph_AcfStrongest", "LogGraph_AcfStrongestR" },
                 new[] { lag1Pairs, lag1R, strongestLag, strongestR });
+        }
+
+        private void UpdatePhaseStatTexts()
+        {
+            PhaseData data = _phaseData;
+            bool hasData = data != null && data.HasData;
+            ApplyChartStats(
+                new[]
+                {
+                    "LogGraph_PhaseStatOverallUr",
+                    "LogGraph_PhaseStatXPerfectRate",
+                    "LogGraph_PhaseStatSevere",
+                    "LogGraph_PhaseStatLateShare"
+                },
+                new[]
+                {
+                    hasData ? FormatStat(data.Ur, 2) : "-",
+                    hasData ? FormatStat(data.XPerfectRate, 2) + "%" : "-",
+                    hasData ? data.SevereCount.ToString() : "-",
+                    hasData && data.SevereCount > 0 ? FormatStat(data.LateSevereShare, 2) + "%" : "-"
+                });
+        }
+
+        private void UpdateStabilityStatTexts()
+        {
+            StabilityData data = _stabilityData;
+            bool hasData = data != null && data.HasData && data.Points != null && data.Points.Length > 0;
+            ApplyChartStats(
+                new[]
+                {
+                    "LogGraph_StabilityStatMean",
+                    "LogGraph_StabilityStatMax",
+                    "LogGraph_StabilityStatWindowSize"
+                },
+                new[]
+                {
+                    hasData ? FormatStat(data.MeanUr, 2) : "-",
+                    hasData ? FormatStat(data.MaxUr, 2) : "-",
+                    StabilityData.WindowSize.ToString()
+                });
+        }
+
+        private void UpdateFatigueStatTexts()
+        {
+            FatigueData data = _fatigueData;
+            bool hasData = data != null && data.Buckets != null && data.Buckets.Length > 0;
+            bool hasSlope = hasData && data.SlopeAvailable;
+            ApplyChartStats(
+                new[]
+                {
+                    "LogGraph_FatigueStatSlope",
+                    "LogGraph_FatigueStatR2",
+                    "LogGraph_FatigueStatMaxCombo",
+                    "LogGraph_FatigueStatBuckets"
+                },
+                new[]
+                {
+                    hasSlope ? FormatSigned(data.SlopePer100, 2) + " ms" : "-",
+                    hasSlope && data.R2Available ? FormatStat(data.R2, 3) : "-",
+                    hasData ? data.MaxCombo.ToString() : "-",
+                    hasData ? data.Buckets.Length.ToString() : "-"
+                });
         }
 
         private void ApplyChartStats(string[] labelKeys, string[] values)

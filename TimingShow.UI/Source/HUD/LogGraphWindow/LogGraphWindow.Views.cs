@@ -15,10 +15,13 @@ namespace TimingShow.HUD.LogGraphWindow
             ReturnMap = 5,
             Combo = 6,
             Acf = 7,
-            Overview = 8
+            Segmented = 8,
+            Stability = 9,
+            Fatigue = 10,
+            Overview = 11
         }
 
-        private const int ViewCount = 9;
+        private const int ViewCount = 12;
 
         private static readonly string[] ViewLabelKeys =
         {
@@ -30,6 +33,9 @@ namespace TimingShow.HUD.LogGraphWindow
             "LogGraph_ViewReturn",
             "LogGraph_ViewCombo",
             "LogGraph_ViewAcf",
+            "LogGraph_ViewSegmented",
+            "LogGraph_ViewStability",
+            "LogGraph_ViewFatigue",
             "LogGraph_ViewOverview"
         };
 
@@ -72,6 +78,18 @@ namespace TimingShow.HUD.LogGraphWindow
         private LogOverviewDrawer _overviewDrawer;
         private RectTransform _overviewRect;
         private OverviewData _overviewData;
+
+        private LogPhaseDrawer _phaseDrawer;
+        private RectTransform _phaseRect;
+        private PhaseData _phaseData;
+
+        private LogStabilityDrawer _stabilityDrawer;
+        private RectTransform _stabilityRect;
+        private StabilityData _stabilityData;
+
+        private LogFatigueDrawer _fatigueDrawer;
+        private RectTransform _fatigueRect;
+        private FatigueData _fatigueData;
 
         private LogPillButton _chartButton;
         private LogPillButton _playerButton;
@@ -172,6 +190,21 @@ namespace TimingShow.HUD.LogGraphWindow
                     if (_overviewDrawer != null)
                         _overviewDrawer.SetData(_overviewData, _data);
                     break;
+                case GraphView.Segmented:
+                    EnsurePhaseData();
+                    if (_phaseDrawer != null)
+                        _phaseDrawer.SetData(_phaseData);
+                    break;
+                case GraphView.Stability:
+                    EnsureStabilityData();
+                    if (_stabilityDrawer != null)
+                        _stabilityDrawer.SetData(_stabilityData);
+                    break;
+                case GraphView.Fatigue:
+                    EnsureFatigueData();
+                    if (_fatigueDrawer != null)
+                        _fatigueDrawer.SetData(_fatigueData);
+                    break;
             }
         }
 
@@ -184,6 +217,9 @@ namespace TimingShow.HUD.LogGraphWindow
             _comboData = null;
             _acfData = null;
             _overviewData = null;
+            _phaseData = null;
+            _stabilityData = null;
+            _fatigueData = null;
         }
 
         private void EnsureXaccData()
@@ -243,6 +279,24 @@ namespace TimingShow.HUD.LogGraphWindow
                 _data != null ? _data.Samples : null,
                 EffectivePlayerId,
                 _data != null && _data.IsAngle);
+        }
+
+        private void EnsurePhaseData()
+        {
+            if (_phaseData != null) return;
+            _phaseData = PhaseData.Compute(_data != null ? _data.Samples : null, EffectivePlayerId);
+        }
+
+        private void EnsureStabilityData()
+        {
+            if (_stabilityData != null) return;
+            _stabilityData = StabilityData.Compute(_data != null ? _data.Samples : null, EffectivePlayerId);
+        }
+
+        private void EnsureFatigueData()
+        {
+            if (_fatigueData != null) return;
+            _fatigueData = FatigueData.Compute(_data != null ? _data.Samples : null, EffectivePlayerId);
         }
 
         private void OnRollingWindowChanged(int size)

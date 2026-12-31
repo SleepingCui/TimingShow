@@ -18,7 +18,7 @@ A hit-timing analysis mod for *A Dance of Fire and Ice*. Supports MelonLoader an
 
 - Record Timing logs and view detailed reports with offset scatter plots, distributions, XACC, and other metrics in [Offset Analyzer](https://sleepingcui.github.io/adofai_offset_analyzer).
 - View a live Timing scatter plot during a run, or open a log's scatter plot from the log list. Both support pan, zoom, per-hit details, and judgement bands.
-- Explore nine log-analysis views: overview, scatter plot, offset distribution, delta, rolling average, return map, combo heatmap, autocorrelation, and XACC. Filter by player and inspect statistics and individual hits.
+- Explore twelve log-analysis views: overview, scatter plot, offset distribution, delta, rolling average, return map, combo heatmap, autocorrelation, XACC, segmented performance, rolling UR stability, and combo fatigue curve. Filter by player and inspect statistics and individual hits.
 - Review the previous run's hit markers in the level editor, inspect them on hover, or import markers from a log.
 - Use the floating editor-hit panel (F6 by default) to search and filter by floor, time, player, offset, and judgement.
 - Open the last-session report with F10 by default, even when log recording is disabled.

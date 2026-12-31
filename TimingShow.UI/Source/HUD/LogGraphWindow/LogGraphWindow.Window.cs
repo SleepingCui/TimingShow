@@ -166,6 +166,21 @@ namespace TimingShow.HUD.LogGraphWindow
                 _overviewDrawer.SetFont(font);
                 _overviewDrawer.ReloadAppearance();
             }
+            if (_phaseDrawer != null)
+            {
+                _phaseDrawer.SetFont(font);
+                _phaseDrawer.ReloadAppearance();
+            }
+            if (_stabilityDrawer != null)
+            {
+                _stabilityDrawer.SetFont(font);
+                _stabilityDrawer.ReloadAppearance();
+            }
+            if (_fatigueDrawer != null)
+            {
+                _fatigueDrawer.SetFont(font);
+                _fatigueDrawer.ReloadAppearance();
+            }
             if (_chartButton != null)
             {
                 _chartButton.SetFont(font);
