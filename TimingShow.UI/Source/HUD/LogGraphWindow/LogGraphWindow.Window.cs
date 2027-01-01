@@ -136,6 +136,7 @@ namespace TimingShow.HUD.LogGraphWindow
             }
 
             TMP_FontAsset font = _drawer != null ? _drawer.GraphFontAsset : null;
+            ApplyWindowFont(font);
             if (_deltaDrawer != null)
             {
                 _deltaDrawer.SetFont(font);
@@ -181,27 +182,6 @@ namespace TimingShow.HUD.LogGraphWindow
                 _fatigueDrawer.SetFont(font);
                 _fatigueDrawer.ReloadAppearance();
             }
-            if (_chartButton != null)
-            {
-                _chartButton.SetFont(font);
-                _chartButton.SetVerticesDirty();
-            }
-            if (_playerButton != null)
-            {
-                _playerButton.SetFont(font);
-                _playerButton.SetVerticesDirty();
-            }
-            if (_chartMenu != null)
-            {
-                _chartMenu.SetFont(font);
-                _chartMenu.SetVerticesDirty();
-            }
-            if (_playerMenu != null)
-            {
-                _playerMenu.SetFont(font);
-                _playerMenu.SetVerticesDirty();
-            }
-
             ApplyScatterSearchFont(font);
             ApplyJudgeLegendFont(font);
             SyncJudgeLegendVisible();

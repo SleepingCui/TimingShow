@@ -44,6 +44,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             public bool ByteDisplay;
             public TextMeshProUGUI Label;
             public TextMeshProUGUI Value;
+            public Rect ActionRect;
+            public TextMeshProUGUI ActionLabel;
             public string LabelText;
             public Action OnPress;
             public Func<bool> IsEnabled;
@@ -380,6 +382,11 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             {
                 row.ResetRect = ColorResetRect(r, scale);
             }
+            else if (row.Kind == RowKind.TextField && row.OnPress != null)
+            {
+                float width = Mathf.Min(BaseActionButtonWidth * scale, r.width * 0.45f);
+                row.ActionRect = new Rect(r.xMax - width, r.y, width, r.height);
+            }
         }
 
         private void AddRowText(Row row, float fontSize)
@@ -393,6 +400,12 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             if (row.Kind == RowKind.TextField)
             {
                 row.Field = CreateField(row, fontSize);
+                if (row.ActionRect.width > 0f && !string.IsNullOrEmpty(row.LabelKey))
+                {
+                    row.ActionLabel = CreateText("RowAction" + _rows.Count, i18n.T(row.LabelKey),
+                        TextAlignmentOptions.Center, fontSize, TextColor);
+                    PlaceText(row.ActionLabel, row.ActionRect, false);
+                }
                 return;
             }
 
@@ -570,8 +583,12 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.zero;
             rt.pivot = Vector2.zero;
-            rt.anchoredPosition = new Vector2(row.Rect.xMin, row.Rect.yMin);
-            rt.sizeDelta = new Vector2(Mathf.Max(1f, row.Rect.width), Mathf.Max(1f, row.Rect.height));
+            Rect rect = row.Rect;
+            if (row.ActionRect.width > 0f)
+                rect.width = Mathf.Max(1f, row.ActionRect.x - BaseRowGap * UiScale - rect.x);
+
+            rt.anchoredPosition = new Vector2(rect.xMin, rect.yMin);
+            rt.sizeDelta = new Vector2(Mathf.Max(1f, rect.width), Mathf.Max(1f, rect.height));
 
             LogRangeField field = go.AddComponent<LogRangeField>();
             field.InitializeText(_font, fontSize, i18n.T("LogGraph_FontFieldHint"), OnFontPathChanged, OnFontPathCommitted);

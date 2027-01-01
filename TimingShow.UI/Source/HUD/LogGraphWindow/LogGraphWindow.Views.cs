@@ -275,10 +275,13 @@ namespace TimingShow.HUD.LogGraphWindow
         private void EnsureOverviewData()
         {
             if (_overviewData != null) return;
+            Settings settings = ModContext.Settings;
+            int ratioMode = settings != null ? settings.Ratio_Mode : Settings.RatioMode_NormalPerfect;
             _overviewData = OverviewData.Compute(
                 _data != null ? _data.Samples : null,
+                _data,
                 EffectivePlayerId,
-                _data != null && _data.IsAngle);
+                ratioMode);
         }
 
         private void EnsurePhaseData()

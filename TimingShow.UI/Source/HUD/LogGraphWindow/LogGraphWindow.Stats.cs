@@ -86,6 +86,14 @@ namespace TimingShow.HUD.LogGraphWindow
             return text;
         }
 
+        private void ApplyStatsFont(TMP_FontAsset font)
+        {
+            ApplyTextFont(_statsTitleText, font);
+            for (int i = 0; i < _statLabels.Length; i++) ApplyTextFont(_statLabels[i], font);
+            for (int i = 0; i < _statValues.Length; i++) ApplyTextFont(_statValues[i], font);
+            for (int i = 0; i < _statsActionLabels.Length; i++) ApplyTextFont(_statsActionLabels[i], font);
+        }
+
 
         private void RefreshStats()
         {

@@ -48,21 +48,33 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void ApplyHeaderFonts(TMP_FontAsset asset)
         {
-            ApplyTitleFont(_titleText, asset);
-            ApplyTitleFont(_fileText, asset);
-            ApplyTitleFont(_metaText, asset);
+            ApplyTextFont(_titleText, asset);
+            ApplyTextFont(_fileText, asset);
+            ApplyTextFont(_metaText, asset);
             if (_chartButton != null) _chartButton.SetFont(asset);
+            if (_analyzerButton != null) _analyzerButton.SetFont(asset);
             if (_playerButton != null) _playerButton.SetFont(asset);
             if (_chartMenu != null) _chartMenu.SetFont(asset);
             if (_playerMenu != null) _playerMenu.SetFont(asset);
         }
 
-        private static void ApplyTitleFont(TextMeshProUGUI text, TMP_FontAsset asset)
+        private void ApplyWindowFont(TMP_FontAsset font)
+        {
+            if (font == null) return;
+            _graphFont = font;
+            ApplyHeaderFonts(font);
+            ApplyStatsFont(font);
+            ApplyDialogFont(font);
+            ApplyLogListFont(font);
+        }
+
+        private static void ApplyTextFont(TMP_Text text, TMP_FontAsset asset)
         {
             if (text == null || asset == null) return;
             if (text.font == asset) return;
 
             text.font = asset;
+            LogGraphFont.EnsureGlyphs(asset, text.text);
             text.SetVerticesDirty();
             text.SetLayoutDirty();
         }

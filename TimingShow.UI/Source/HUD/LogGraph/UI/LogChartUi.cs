@@ -99,12 +99,16 @@ namespace TimingShow.HUD
         {
             if (_label == null || font == null || _label.font == font) return;
             _label.font = font;
+            LogGraphFont.EnsureGlyphs(font, _label.text);
+            _label.SetVerticesDirty();
+            _label.SetLayoutDirty();
         }
 
         internal void SetLabel(string text)
         {
             if (_label == null) return;
             if (_label.text != text) _label.text = text;
+            LogGraphFont.EnsureGlyphs(_label.font, _label.text);
         }
 
         internal void SetLabelOverflow(TextOverflowModes mode)
@@ -435,6 +439,9 @@ namespace TimingShow.HUD
                 TextMeshProUGUI text = _labels[i];
                 if (text == null || target == null || text.font == target) continue;
                 text.font = target;
+                LogGraphFont.EnsureGlyphs(target, text.text);
+                text.SetVerticesDirty();
+                text.SetLayoutDirty();
             }
         }
 
@@ -460,7 +467,11 @@ namespace TimingShow.HUD
                 if (text == null) continue;
                 bool active = i < _itemCount;
                 if (text.gameObject.activeSelf != active) text.gameObject.SetActive(active);
-                if (active) text.text = _itemBuffer[i];
+                if (active)
+                {
+                    text.text = _itemBuffer[i];
+                    LogGraphFont.EnsureGlyphs(text.font, text.text);
+                }
                 text.color = i == _selected ? SelectedTextColor : NormalTextColor;
             }
 

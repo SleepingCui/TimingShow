@@ -145,6 +145,11 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                         case RowKind.Toggle:
                             DrawToggle(vh, row, scale);
                             break;
+
+                        case RowKind.TextField:
+                            if (row.ActionRect.width > 0f)
+                                DrawButton(vh, row, Snap(row.ActionRect), scale, ReferenceEquals(row, _owner._hoverActionRow));
+                            break;
                     }
                 }
             }

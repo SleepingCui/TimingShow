@@ -92,9 +92,9 @@ namespace TimingShow.HUD
             return _primary;
         }
 
-        internal static TMP_FontAsset ResolveSettingsFont()
+        internal static TMP_FontAsset ResolveSettingsFont(TMP_FontAsset graphFont)
         {
-            return Resolve();
+            return graphFont != null ? graphFont : Resolve();
         }
 
         internal static void EnsureGlyphs(TMP_FontAsset font, string text)

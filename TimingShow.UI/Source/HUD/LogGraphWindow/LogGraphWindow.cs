@@ -436,11 +436,11 @@ namespace TimingShow.HUD.LogGraphWindow
             return _resolvedPlotRect;
         }
         
-        private static readonly Color PanelTopColor = LogGraphTheme.Panel;
-        private static readonly Color PanelBottomColor = LogGraphTheme.Panel;
+        private static readonly Color PanelTopColor = LogGraphTheme.PanelTop;
+        private static readonly Color PanelBottomColor = LogGraphTheme.PanelBottom;
         private static readonly Color WindowBorderColor = LogGraphTheme.Border;
-        private static readonly Color TitleBarTopColor = LogGraphTheme.Header;
-        private static readonly Color TitleBarBottomColor = LogGraphTheme.Header;
+        private static readonly Color TitleBarTopColor = LogGraphTheme.HeaderTop;
+        private static readonly Color TitleBarBottomColor = LogGraphTheme.HeaderBottom;
         private static readonly Color HeaderEdgeColor = LogGraphTheme.Separator;
         private static readonly Color CloseNormalColor = LogGraphTheme.ChipBackground;
         private static readonly Color CloseHoverColor = LogGraphTheme.DangerHover;

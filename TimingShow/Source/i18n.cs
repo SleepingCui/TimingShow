@@ -11,6 +11,7 @@ namespace TimingShow
     {
         public const string LanguageDirectoryName = "Lang";
         public const string DefaultLanguageCode = "en_us";
+        private const string LegacyLanguageFileName = "lang.json";
 
         private const string StartupHintLanguageField = "StartupHintLanguage";
 
@@ -65,7 +66,10 @@ namespace TimingShow
                     foreach (string file in files) LoadLanguageFile(file);
                 }
 
-                if (_languageCodes.Count == 0)
+                int loadedLanguageCount = _languageCodes.Count;
+                int loadedEntryCount = 0;
+                foreach (Dictionary<string, string> table in _strings.Values) loadedEntryCount += table.Count;
+                if (loadedLanguageCount == 0)
                 {
                     ModContext.Logger.Error(LanguageDirectoryName + " contains no language files!");
                     _strings[DefaultLanguageCode] = new Dictionary<string, string>();
@@ -80,7 +84,8 @@ namespace TimingShow
                 }
 
                 _defaultLanguage = _strings.ContainsKey(DefaultLanguageCode) ? DefaultLanguageCode : _languageCodes[0];
-                ModLog.UnityLog("Languages loaded successfully");
+                DeleteLegacyLanguageFile(modPath);
+                ModContext.Logger.Log($"Loaded {loadedLanguageCount} languages with {loadedEntryCount} entries.");
             }
             catch (Exception e)
             {
@@ -88,6 +93,24 @@ namespace TimingShow
             }
 
             ApplyAutoLanguage();
+        }
+
+        private static void DeleteLegacyLanguageFile(string modPath)
+        {
+            if (string.IsNullOrEmpty(modPath) || !_strings.ContainsKey(DefaultLanguageCode)) return;
+
+            string path = Path.Combine(modPath, LegacyLanguageFileName);
+            if (!File.Exists(path)) return;
+
+            try
+            {
+                File.Delete(path);
+                ModContext.Logger.Log("Removed legacy " + LegacyLanguageFileName + ".");
+            }
+            catch (Exception e)
+            {
+                ModContext.Logger.Warning("Failed to remove legacy " + LegacyLanguageFileName + ": " + e.Message);
+            }
         }
 
         public static void ApplyAutoLanguage()
