@@ -11,6 +11,7 @@ namespace TimingShow
     {
         public const string LanguageDirectoryName = "Lang";
         public const string DefaultLanguageCode = "en_us";
+        private const string LegacyLanguageFileName = "lang.json";
 
         private const string StartupHintLanguageField = "StartupHintLanguage";
 
@@ -80,6 +81,7 @@ namespace TimingShow
                 }
 
                 _defaultLanguage = _strings.ContainsKey(DefaultLanguageCode) ? DefaultLanguageCode : _languageCodes[0];
+                DeleteLegacyLanguageFile(modPath);
                 ModLog.UnityLog("Languages loaded successfully");
             }
             catch (Exception e)
@@ -88,6 +90,24 @@ namespace TimingShow
             }
 
             ApplyAutoLanguage();
+        }
+
+        private static void DeleteLegacyLanguageFile(string modPath)
+        {
+            if (string.IsNullOrEmpty(modPath) || !_strings.ContainsKey(DefaultLanguageCode)) return;
+
+            string path = Path.Combine(modPath, LegacyLanguageFileName);
+            if (!File.Exists(path)) return;
+
+            try
+            {
+                File.Delete(path);
+                ModContext.Logger.Log("Removed legacy " + LegacyLanguageFileName + ".");
+            }
+            catch (Exception e)
+            {
+                ModContext.Logger.Warning("Failed to remove legacy " + LegacyLanguageFileName + ": " + e.Message);
+            }
         }
 
         public static void ApplyAutoLanguage()
