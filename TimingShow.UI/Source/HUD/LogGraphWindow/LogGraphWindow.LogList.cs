@@ -178,6 +178,17 @@ namespace TimingShow.HUD.LogGraphWindow
             columnGo.SetActive(false);
         }
 
+        private void ApplyLogListFont(TMP_FontAsset font)
+        {
+            ApplyTextFont(_logListTitle, font);
+            if (_logListRowLabels != null) for (int i = 0; i < _logListRowLabels.Length; i++) ApplyTextFont(_logListRowLabels[i], font);
+            if (_logListRowMetaLabels != null) for (int i = 0; i < _logListRowMetaLabels.Length; i++) ApplyTextFont(_logListRowMetaLabels[i], font);
+            if (_logSearchField != null) _logSearchField.SetFont(font);
+            if (_logSortMenu != null) _logSortMenu.SetFont(font);
+            if (_logContextMenu != null) _logContextMenu.SetFont(font);
+            ApplyTextFont(_logTooltipText, font);
+        }
+
         private static TextMeshProUGUI CreateLogListText(Transform parent, string name, TMP_FontAsset font,
             TextAlignmentOptions alignment)
         {

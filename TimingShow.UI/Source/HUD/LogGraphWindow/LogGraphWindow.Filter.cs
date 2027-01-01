@@ -114,15 +114,8 @@ namespace TimingShow.HUD.LogGraphWindow
 
         private void ApplyScatterSearchFont(TMP_FontAsset font)
         {
-            ApplySearchFont(_searchStatusText, font);
+            ApplyTextFont(_searchStatusText, font);
             if (_searchField != null) _searchField.SetFont(font);
-        }
-
-        private static void ApplySearchFont(TMP_Text text, TMP_FontAsset font)
-        {
-            if (text == null || font == null || text.font == font) return;
-            text.font = font;
-            text.SetVerticesDirty();
         }
 
         private void SyncScatterSearchVisible()

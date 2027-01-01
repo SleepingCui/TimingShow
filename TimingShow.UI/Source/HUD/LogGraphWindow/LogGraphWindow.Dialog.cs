@@ -90,6 +90,14 @@ namespace TimingShow.HUD.LogGraphWindow
             return text;
         }
 
+        private void ApplyDialogFont(TMP_FontAsset font)
+        {
+            ApplyTextFont(_dialogTitleText, font);
+            ApplyTextFont(_dialogMessageText, font);
+            if (_dialogOkButton != null) _dialogOkButton.SetFont(font);
+            if (_dialogCancelButton != null) _dialogCancelButton.SetFont(font);
+        }
+
         private static void Stretch(RectTransform rect)
         {
             if (rect == null) return;

@@ -28,6 +28,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private const float BaseResetButtonSize = 16f;
         private const float BaseResetButtonInset = 2f;
         private const float BaseResetValueGap = 2f;
+        private const float BaseActionButtonWidth = 88f;
         private const float BaseLabelRatio = 0.40f;
         private const float BaseScrollStep = 52f;
         private const float LineHeightRatio = 1.4f;
@@ -70,6 +71,7 @@ namespace TimingShow.HUD.LogGraphSettingsUI
         private int _activeBar = -1;
         private Row _hoverRow;
         private Row _hoverResetRow;
+        private Row _hoverActionRow;
         private bool _pendingRebuild;
         private float _lastLeft = float.NaN;
         private float _lastBottom = float.NaN;
@@ -118,8 +120,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
             LogGraphSettingsUI ui = go.AddComponent<LogGraphSettingsUI>();
             ui._host = host;
-            ui._font = LogGraphFont.ResolveSettingsFont()
-                ?? (font != null ? font : TMP_Settings.defaultFontAsset);
+            ui._font = LogGraphFont.ResolveSettingsFont(font)
+                ?? TMP_Settings.defaultFontAsset;
 
             ui._graphic = go.AddComponent<SettingsPanelGraphic>();
             ui._graphic.Bind(ui);
@@ -155,8 +157,8 @@ namespace TimingShow.HUD.LogGraphSettingsUI
 
         public void SetFont(TMP_FontAsset font)
         {
-            TMP_FontAsset target = LogGraphFont.ResolveSettingsFont()
-                ?? (font != null ? font : TMP_Settings.defaultFontAsset);
+            TMP_FontAsset target = LogGraphFont.ResolveSettingsFont(font)
+                ?? TMP_Settings.defaultFontAsset;
             if (target == null || target == _font) return;
 
             _font = target;
@@ -349,6 +351,14 @@ namespace TimingShow.HUD.LogGraphSettingsUI
                 MarkDirty();
             }
 
+            Row hoverAction = hover != null && hover.ActionRect.width > 0f
+                && hover.ActionRect.Contains(local) ? hover : null;
+            if (!ReferenceEquals(hoverAction, _hoverActionRow))
+            {
+                _hoverActionRow = hoverAction;
+                MarkDirty();
+            }
+
             if (_notifyPending && Time.unscaledTime >= _notifyReadyAt) FlushNotify();
             if (_savePending && Time.unscaledTime >= _saveReadyAt)
             {
@@ -409,6 +419,13 @@ namespace TimingShow.HUD.LogGraphSettingsUI
             switch (row.Kind)
             {
                 case RowKind.Button:
+                    if (row.IsEnabled != null && !row.IsEnabled()) return;
+
+                    EndEditingFields();
+                    if (row.OnPress != null) row.OnPress();
+                    return;
+                case RowKind.TextField:
+                    if (row.ActionRect.width <= 0f || !row.ActionRect.Contains(local)) return;
                     if (row.IsEnabled != null && !row.IsEnabled()) return;
 
                     EndEditingFields();

@@ -144,6 +144,7 @@ namespace TimingShow.HUD.LogGraphWindow
             text.fontSize = fontSize;
             text.color = color;
             text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.richText = false;
             text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
@@ -161,7 +162,12 @@ namespace TimingShow.HUD.LogGraphWindow
             if (font == null) return;
             SetLabelFont(_text, font);
             SetLabelFont(_hint, font);
-            if (_text != null) _text.ForceMeshUpdate();
+            if (_text != null)
+            {
+                LogGraphFont.EnsureGlyphs(_text.font, ToDisplayText(_value));
+                _text.ForceMeshUpdate();
+            }
+            if (_hint != null) LogGraphFont.EnsureGlyphs(_hint.font, _hint.text);
             UpdateScroll();
             SetVerticesDirty();
         }
@@ -198,12 +204,7 @@ namespace TimingShow.HUD.LogGraphWindow
             _value = next;
             _caret = _value.Length;
             _selectionAnchor = _caret;
-            if (_text != null)
-            {
-                _text.text = _value;
-                _text.ForceMeshUpdate();
-            }
-
+            RefreshValueText();
             UpdateHintVisibility();
             UpdateScroll();
             SetVerticesDirty();
@@ -396,14 +397,60 @@ namespace TimingShow.HUD.LogGraphWindow
             ApplyValue();
         }
 
+        private void RefreshValueText()
+        {
+            if (_text == null) return;
+            string display = ToDisplayText(_value);
+            LogGraphFont.EnsureGlyphs(_text.font, display);
+            _text.text = display;
+            _text.ForceMeshUpdate();
+        }
+
+        private static string ToDisplayText(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            StringBuilder display = null;
+            for (int i = 0; i < value.Length; i++)
+            {
+                string escaped = EscapeCharacter(value[i]);
+                if (escaped == null)
+                {
+                    if (display != null) display.Append(value[i]);
+                    continue;
+                }
+                if (display == null)
+                {
+                    display = new StringBuilder(value.Length + 8);
+                    display.Append(value, 0, i);
+                }
+                display.Append(escaped);
+            }
+            return display != null ? display.ToString() : value;
+        }
+
+        private static string EscapeCharacter(char c)
+        {
+            if (c == '\t') return "\\t";
+            if (c == '\r') return "\\r";
+            if (c == '\n') return "\\n";
+            return char.IsControl(c) ? "\\u" + ((int)c).ToString("X4") : null;
+        }
+
+        private int DisplayIndex(int index)
+        {
+            int count = Mathf.Clamp(index, 0, _value.Length);
+            int display = count;
+            for (int i = 0; i < count; i++)
+            {
+                string escaped = EscapeCharacter(_value[i]);
+                if (escaped != null) display += escaped.Length - 1;
+            }
+            return display;
+        }
+
         private void ApplyValue()
         {
-            if (_text != null)
-            {
-                _text.text = _value;
-                _text.ForceMeshUpdate();
-            }
-
+            RefreshValueText();
             UpdateHintVisibility();
             MarkCaretActive();
             UpdateScroll();
@@ -711,7 +758,7 @@ namespace TimingShow.HUD.LogGraphWindow
             TMP_TextInfo info = _text != null ? _text.textInfo : null;
             if (info == null || info.characterCount == 0) return MeasureOffset(index);
 
-            int count = Mathf.Clamp(index, 0, info.characterCount);
+            int count = Mathf.Clamp(DisplayIndex(index), 0, info.characterCount);
             float offset = 0f;
             for (int i = 0; i < count; i++) offset += info.characterInfo[i].xAdvance;
             return offset;
@@ -733,7 +780,7 @@ namespace TimingShow.HUD.LogGraphWindow
             if (count <= 0) return 0f;
 
             float size = _text != null ? _text.fontSize : 11f;
-            return HitOverlaySkin.EstimateTextWidth(_value.Substring(0, count), size);
+            return HitOverlaySkin.EstimateTextWidth(ToDisplayText(_value.Substring(0, count)), size);
         }
 
         private bool UpdateScroll()
